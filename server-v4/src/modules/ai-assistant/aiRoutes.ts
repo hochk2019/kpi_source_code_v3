@@ -15,7 +15,7 @@ export function buildAiRouter(options: { service: AiService; authStore?: AuthSto
   const readActor = async (req: Request): Promise<AiActor | null> => {
     const account = await readSessionAccount(options.authStore, readSessionTokenFromRequest(req));
     if (!account) return null;
-    return { username: account.username, role: account.role, name: account.name ?? account.username, permissions: account.permissions ?? {}, memberName: account.memberName ?? null };
+    return { username: account.username, role: account.role, name: account.name ?? account.username, permissions: account.permissions ?? {}, memberName: account.memberName ?? null, teamName: account.teamName ?? null };
   };
 
   const handle = (run: (actor: AiActor | null, req: Request) => Promise<unknown>) => (req: Request, res: Response) => {
@@ -35,6 +35,10 @@ export function buildAiRouter(options: { service: AiService; authStore?: AuthSto
   const id = (req: Request) => `${req.params.id ?? ''}`;
 
   router.get('/status', handle((actor) => service.status(actor)));
+  router.post('/evidence', handle((actor, req) => service.evidence(actor,req.body)));
+  router.get('/notes', handle((actor) => service.notes(actor)));
+  router.post('/notes', handle((actor, req) => service.saveNote(actor, req.body)));
+  router.delete('/notes/:id', handle((actor, req) => service.removeNote(actor, id(req))));
   router.post('/chat', handle((actor, req) => service.chat(actor, req.body)));
   router.get('/conversations', handle((actor) => service.listConversations(actor)));
   router.get('/conversations/:id', handle((actor, req) => service.readConversation(actor, id(req))));

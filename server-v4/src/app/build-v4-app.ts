@@ -62,6 +62,7 @@ import { createDefaultCoDiscrepancyRunner, type CoDiscrepancyRunner } from '../m
 import type { DeclarationsImportJobStore } from '../modules/declarations/declarationsImportJobStore.js';
 import { buildAiRouter, startAiBriefingTicker } from '../modules/ai-assistant/aiRoutes.js';
 import { AiService, type AiServiceDeps } from '../modules/ai-assistant/aiService.js';
+import {createEvidenceReader} from '../modules/ai-assistant/aiEvidence.js';
 import { createMemoryAiStore } from '../modules/ai-assistant/aiStore.js';
 import { createPostgresAiStore } from '../modules/ai-assistant/postgresAiStore.js';
 import type { ReportView } from '../modules/ai-assistant/aiTools.js';
@@ -667,11 +668,12 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
       { periodsReader: persistence.mstPeriodsReader, teamsReader: persistence.teamsReader, reapplyStore: persistence.mstReapplyStore },
     );
     const aiDeps: AiServiceDeps = {
+      ...(declarationsPagePool?{readEvidence:createEvidenceReader(declarationsPagePool,persistence)}:{}),
       store: declarationsPagePool ? createPostgresAiStore(declarationsPagePool) : createMemoryAiStore(),
-      readReport: async (from, to) => {
+      readReport: async (from, to, ruleId) => {
         const service = reportingServiceOut.current;
         if (!service) throw new Error('Dịch vụ báo cáo chưa sẵn sàng.');
-        return (await service.getView({ from, to, rows: false })) as unknown as ReportView;
+        return (await service.getView({ from, to, ...(ruleId ? {ruleId} : {}), rows: false })) as unknown as ReportView;
       },
       assignMst: (actor, body) => mstService.applyChanges({ username: actor.username, permissions: actor.permissions as never }, body),
       readAssignedTaxCodes: async () =>
@@ -681,7 +683,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
       listAccounts: async () =>
         (await persistence.authStore.listAccounts())
           .filter((account) => (account as { disabled?: boolean }).disabled !== true)
-          .map((account) => ({ username: account.username, role: account.role, name: account.name ?? account.username, permissions: account.permissions ?? {}, memberName: account.memberName ?? null })),
+          .map((account) => ({ username: account.username, role: account.role, name: account.name ?? account.username, permissions: account.permissions ?? {}, memberName: account.memberName ?? null, teamName: account.teamName ?? null })),
       events: systemEvents,
       ...options.ai,
     };

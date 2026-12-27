@@ -11,6 +11,7 @@ export type AiActor = {
   name: string;
   permissions: Record<string, boolean | undefined>;
   memberName?: string | null;
+  teamName?: string | null;
 };
 
 type Row = Record<string, unknown>;
@@ -21,6 +22,7 @@ export type AiCard =
   | { type: 'action'; id: string; kind: 'assign_mst'; from: string; rows: Array<{ mst: string; company: string; person: string; team: string }>; status: string };
 
 export type AiToolContext = {
+  scope?:string;
   actor: AiActor;
   store: AiStore;
   settings: AiSettings;
@@ -70,7 +72,7 @@ const fn = (name: string, description: string, properties: Row, required: string
 export function buildAiTools(ctx: Pick<AiToolContext, 'canAssignMst'>): ChatTool[] {
   const tools = [
     fn('tong_quan_kpi', 'Số liệu tổng của một kỳ: tờ khai, điểm KPI, theo tổ, so với kỳ trước, số tờ chưa gán nhân viên.', PERIOD_PROPS),
-    fn('kpi_nhan_vien', 'Bảng KPI theo nhân viên của một kỳ (tờ khai, điểm, điểm cộng trừ, hạng). Truyền "ten" để xem một người kèm các doanh nghiệp của người đó.', {
+    fn('kpi_nhan_vien', 'Bảng KPI nhân viên. Dùng tong_diem để trả lời điểm cuối cùng, đã gồm diem_kpi (điểm tờ khai) và diem_cong_tru. Người chỉ đếm tờ có hang = null, không xếp hạng. Truyền "ten" để xem một người kèm doanh nghiệp.', {
       ...PERIOD_PROPS,
       ten: { type: 'string', description: 'Tên hoặc một phần tên nhân viên.' },
     }),
@@ -122,9 +124,11 @@ function staffRows(view: ReportView) {
         decls: num(stats.decls),
         imports: num(stats.import),
         exports: num(stats.export),
-        kpi: round1(num(stats.kpi)),
+        // Báo cáo đã cộng phiếu được duyệt vào stats.kpi. Giữ nguyên độ chính xác khi xếp hạng.
+        kpi: round1(num(stats.kpi) - adjust),
         adjust: round1(adjust),
-        total: round1(num(stats.kpi) + adjust),
+        total: num(stats.kpi),
+        countOnly: item.countOnly === true,
         companies: list(item.companies),
       };
     })
@@ -199,7 +203,8 @@ async function toolTongQuan(args: Row, ctx: AiToolContext): Promise<AiToolOutcom
 async function toolNhanVien(args: Row, ctx: AiToolContext): Promise<AiToolOutcome> {
   const period = resolvePeriod(args, ctx);
   const view = await ctx.readReport(period.from, period.to);
-  const all = staffRows(view).map((row, index) => ({ ...row, rank: index + 1 }));
+  let rank = 0;
+  const all = staffRows(view).map((row) => ({ ...row, rank: row.countOnly ? null : ++rank }));
   const needle = foldText(args.ten);
   const picked = needle ? all.filter((row) => foldText(row.name).includes(needle)) : all;
   return {
@@ -216,7 +221,7 @@ async function toolNhanVien(args: Row, ctx: AiToolContext): Promise<AiToolOutcom
         xuat: row.exports,
         diem_kpi: row.kpi,
         diem_cong_tru: row.adjust,
-        tong_diem: row.total,
+        tong_diem: round1(row.total),
         so_doanh_nghiep: row.companies.length,
         ...(needle
           ? {
@@ -265,13 +270,16 @@ async function toolDoanhNghiep(args: Row, ctx: AiToolContext): Promise<AiToolOut
   const picked = rows
     .filter(tests[filter] ?? tests.tat_ca)
     .filter((row) => !needle || foldText(`${row.name} ${row.mst}`).includes(needle));
-  const assigned = filter === 'chua_gan' ? new Set((await ctx.readAssignedTaxCodes?.()) ?? []) : new Set<string>();
   const sorted = picked.slice().sort((a, b) => {
     if (filter === 'giam') return (a.diff ?? 0) - (b.diff ?? 0);
     if (filter === 'tang') return (b.diff ?? 0) - (a.diff ?? 0);
     if (filter === 'chua_gan') return b.unassigned - a.unassigned;
     return b.decls - a.decls;
   });
+  const shown = sorted.slice(0, limit);
+  const assigned = shown.some((row) => row.unassigned > 0) && ctx.readAssignedTaxCodes
+    ? new Set(await ctx.readAssignedTaxCodes())
+    : null;
   return {
     label,
     result: {
@@ -279,7 +287,7 @@ async function toolDoanhNghiep(args: Row, ctx: AiToolContext): Promise<AiToolOut
       ky_so_sanh: view.summary.comparison ?? null,
       tong_so: picked.length,
       tong_doanh_nghiep_trong_ky: rows.length,
-      doanh_nghiep: sorted.slice(0, limit).map((row) => ({
+      doanh_nghiep: shown.map((row) => ({
         ten: row.name,
         mst: row.mst,
         to_khai: row.decls,
@@ -292,7 +300,7 @@ async function toolDoanhNghiep(args: Row, ctx: AiToolContext): Promise<AiToolOut
               to_chua_gan: row.unassigned,
               nguoi_lam_nhieu_nhat: row.staff[0]?.[0] ?? '',
               ty_le_nguoi_do: row.staff[0] ? Math.round((row.staff[0][1] / Math.max(1, row.decls - row.unassigned)) * 100) : 0,
-              da_co_dong_gan_mst: assigned.has(row.mst),
+              da_co_dong_gan_mst: assigned?.has(row.mst) ?? null,
             }
           : {}),
         ...(row.status ? { trang_thai: STATUS_TEXT[row.status] } : {}),
@@ -334,14 +342,20 @@ async function toolDiemCongTru(args: Row, ctx: AiToolContext): Promise<AiToolOut
   const adjustments = obj(view.summary.adjustments);
   const needle = foldText(args.ten);
   const slips = list(adjustments.list).filter((slip) => !needle || foldText(slip.staffName).includes(needle));
+  const totals = needle ? {
+    pendingCount: slips.filter((slip) => slip.status === 'pending').length,
+    approvedCount: slips.filter((slip) => slip.status === 'approved').length,
+    rejectedCount: slips.filter((slip) => slip.status === 'rejected').length,
+    totalPoints: slips.reduce((sum, slip) => sum + (slip.status === 'approved' ? num(slip.totalPoints) : 0), 0),
+  } : adjustments;
   return {
     label: `Đọc phiếu điểm cộng trừ kỳ ${dmy(period.from)}–${dmy(period.to)}`,
     result: {
       ky: period,
-      cho_duyet: num(adjustments.pendingCount),
-      da_duyet: num(adjustments.approvedCount),
-      tu_choi: num(adjustments.rejectedCount),
-      tong_diem_da_tinh: round1(num(adjustments.totalPoints)),
+      cho_duyet: num(totals.pendingCount),
+      da_duyet: num(totals.approvedCount),
+      tu_choi: num(totals.rejectedCount),
+      tong_diem_da_tinh: round1(num(totals.totalPoints)),
       so_phieu: slips.length,
       phieu: slips.slice(0, 25).map((slip) => ({
         nhan_vien: text(slip.staffName), thang: text(slip.month), diem: round1(num(slip.totalPoints)), trang_thai: text(slip.status),
@@ -362,7 +376,7 @@ async function toolTimHoiThoai(args: Row, ctx: AiToolContext): Promise<AiToolOut
 
 async function toolXemCachLam(args: Row, ctx: AiToolContext): Promise<AiToolOutcome> {
   const needle = foldText(args.ten);
-  const skills = (await ctx.store.listLearnings()).filter((item) => item.kind === 'skill' && item.status === 'approved');
+  const skills = (await ctx.store.listLearnings()).filter((item) => item.kind === 'skill' && item.status === 'approved' && (!item.id.startsWith('private-')||item.createdBy===ctx.actor.username));
   const skill = skills.find((item) => foldText(item.title) === needle) ?? skills.find((item) => foldText(item.title).includes(needle));
   if (!skill) return { label: `Tìm cách làm "${text(args.ten)}"`, result: { loi: 'Không có cách làm nào tên như vậy.' } };
   await ctx.store.bumpLearning(skill.id, 'uses');
@@ -411,7 +425,7 @@ async function toolGanMst(args: Row, ctx: AiToolContext): Promise<AiToolOutcome>
   if (!rows.length) return { label, result: { loi: 'Không có dòng nào hợp lệ.', bi_loai: rejected } };
   const action: AiAction = {
     id: ctx.newId(), username: ctx.actor.username, conversationId: ctx.conversationId, kind: 'assign_mst',
-    payload: { from, rows }, status: 'pending', result: null, createdAt: ctx.now(),
+    payload: { from, rows,scope:ctx.scope }, status: 'pending', result: null, createdAt: ctx.now(),
   };
   await ctx.store.saveAction(action);
   return {

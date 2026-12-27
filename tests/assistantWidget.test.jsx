@@ -42,6 +42,38 @@ async function openPanel(api) {
 }
 
 describe("AssistantWidget", () => {
+  it("cuộc mới dùng nội bộ, gợi ý theo quyền và xóa mục khác vẫn giữ bản nháp", async()=>{
+    const api=createApi({
+      status:async()=>({canUse:true,localAvailable:true,configured:true,scope:"Tổ phụ trách — A"}),
+      notes:async()=>({notes:[{id:"1",body:"Mục cũ",scope:"private",own:true}]}),
+      removeNote:async()=>({notes:[]}),
+    });
+    await openPanel(api);
+    const opt=screen.getByLabelText(/Dùng kết nối AI/);
+    fireEvent.click(opt);
+    expect(opt.checked).toBe(true);
+    fireEvent.click(screen.getByText("Cuộc mới"));
+    expect(opt.checked).toBe(false);
+    expect(screen.queryByText(/khách nào giảm/i)).toBeNull();
+    fireEvent.click(screen.getByText("Sổ tay"));
+    await screen.findByText("Mục cũ");
+    fireEvent.change(screen.getByLabelText("Ghi nhớ mới"),{target:{value:"Đang viết"}});
+    fireEvent.click(screen.getByText("Xóa ghi nhớ"));
+    await waitFor(()=>expect(screen.queryByText("Mục cũ")).toBeNull());
+    expect(screen.getByLabelText("Ghi nhớ mới").value).toBe("Đang viết");
+  });
+  it("tra cứu nội bộ khi chưa cấu hình AI, giữ MST, không lộ sổ tay giữa tài khoản", async()=>{
+    window.history.replaceState({}, "", "/?tab=mst-hq&mst=0100000001&q=ABC");
+    const api=createApi({status:async()=>({canUse:true,localAvailable:true,configured:false,scope:"Cá nhân — An"}),
+      notes:async()=>({notes:[{id:"1",body:"Nội dung riêng",scope:"private",own:true}]})});
+    await openPanel(api);
+    fireEvent.click(screen.getByText("Sổ tay"));
+    expect(await screen.findByText("Nội dung riêng")).toBeTruthy();
+    fireEvent.click(screen.getByText("Sổ tay"));
+    fireEvent.change(screen.getByLabelText("Câu hỏi cho trợ lý"),{target:{value:"KPI"}});
+    fireEvent.click(screen.getByLabelText("Gửi câu hỏi"));
+    await waitFor(()=>expect(api.chat).toHaveBeenCalledWith(expect.objectContaining({context:expect.objectContaining({local:true,filters:{mst:"0100000001",q:"ABC"}})})));
+  });
   it("không có quyền dùng hoặc chưa đăng nhập thì không hiện gì", async () => {
     const api = createApi({ status: vi.fn(async () => ({ canUse: false })) });
     const { container } = render(<AssistantWidget userKey="nhanvien" api={api} />);
@@ -89,6 +121,7 @@ describe("AssistantWidget", () => {
     expect(api.feedback).toHaveBeenCalledWith("m2", true);
     expect(await within(dialog).findByText("Đã ghi nhận: hữu ích")).toBeTruthy();
 
+    api.chat.mockResolvedValueOnce({ conversationId: "c1", message: { ...REPLY, id: "m4" } });
     fireEvent.change(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "tiếp" } });
     fireEvent.keyDown(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { key: "Enter" });
     await waitFor(() => expect(api.chat).toHaveBeenCalledTimes(2));

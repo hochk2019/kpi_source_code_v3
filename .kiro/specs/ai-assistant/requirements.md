@@ -1,5 +1,12 @@
 # Trợ lý AI cho hệ thống KPI (cng-k93g)
 
+## Bổ sung sau rà soát ngày 27/12
+
+Lan yêu cầu làm hai đợt theo review.md, giữ cách tính điểm, không commit, push hay cập nhật Docker.
+R1. Xác định người dùng từ phiên, giới hạn dữ liệu cả khi hỏi và khi tạo bản tin. Sổ tay riêng tách mục dùng chung. Trả nguồn theo kỳ, giữ bộ lọc có thể đối chiếu. Không đưa chi tiết hồ sơ ra ngoài.
+R2. Hỏi trực tiếp trong hồ sơ MST, tờ khai, phiếu và quy tắc. Giải thích theo dữ liệu lưu, nêu rõ điều chưa đủ căn cứ. Chỉ đọc.
+Tham khảo [tóm tắt ngay trên hồ sơ trong Dynamics 365](https://learn.microsoft.com/dynamics365/sales/copilot-summarize-records) để chọn vị trí câu hỏi tiếp theo ngay cạnh dữ liệu gốc.
+
 Mockup: `mockup.html` (5 tình huống: hỏi số liệu, nhờ làm hộ, tự học, bản tin sáng, quản trị).
 Trạng thái: đã làm xong mã và nghiệm thu máy thử bằng AI giả ngày 21/12/2026; chờ Lan dán khoá thật và dùng thử.
 

@@ -1,4 +1,5 @@
 import React from "react";
+import { AskAbout } from "../ai-assistant/AskAbout.jsx";
 
 import { Input } from "@/components/ui/input.tsx";
 import {
@@ -20,6 +21,7 @@ export default function RulesGeneralInfoPanel({
 
   return (
     <section aria-label={RULES_GENERAL_INFO.name} className="space-y-4">
+      <AskAbout kind="rule" id={rule.id} />
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
         <div>
           <label className="text-sm text-ds-text-secondary" htmlFor="rule-name-input">

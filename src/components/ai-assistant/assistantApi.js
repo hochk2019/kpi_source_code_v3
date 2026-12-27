@@ -6,6 +6,10 @@ const BASE = "/api/v4/ai";
 
 export function createAssistantApi({ request = requestV4Json } = {}) {
   return {
+    notes: () => request("GET", `${BASE}/notes`),
+    saveNote: (payload) => request("POST", `${BASE}/notes`, payload),
+    removeNote: (id) => request("DELETE", `${BASE}/notes/${encodeURIComponent(id)}`),
+    evidence: (payload) => request("POST", `${BASE}/evidence`, payload),
     status: () => request("GET", `${BASE}/status`),
     chat: (payload) => request("POST", `${BASE}/chat`, payload),
     conversation: (id) => request("GET", `${BASE}/conversations/${encodeURIComponent(id)}`),

@@ -42,6 +42,7 @@ import ThemeToggle from './components/ThemeToggle';
 
 import NotificationCenter from './components/NotificationCenter';
 import { AssistantWidget } from '@/components/ai-assistant/AssistantWidget.jsx';
+import { AssistantAccess } from '@/components/ai-assistant/AskAbout.jsx';
 import { canShowNotifications } from './lib/notificationAccess.js';
 
 import CommandCenter from './components/CommandCenter';
@@ -503,6 +504,7 @@ export default function App() {
 
         <Suspense fallback={<div className="text-sm text-[color:var(--ds-text-muted)]">{t('app.loadingDashboard')}</div>}>
 
+          <AssistantAccess account={auth}>
           <KPICalculator
             authResolved={authResolved}
             auth={effectiveAuth}
@@ -510,7 +512,7 @@ export default function App() {
             topBarEnd={(
               <>
                 {canShowNotifications(auth) ? <NotificationCenter /> : null}
-                <AssistantWidget userKey={auth?.username ?? ''} />
+                {!auth?.viewAs && <AssistantWidget key={auth?.username} userKey={auth?.username ?? ''} />}
                 <ThemeToggle />
               </>
             )}
@@ -521,6 +523,7 @@ export default function App() {
             onTabChange={handleSidebarTabChange}
             navigationIntent={navigationIntent}
           />
+          </AssistantAccess>
 
         </Suspense>
 

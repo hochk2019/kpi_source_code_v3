@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AskAbout } from "../ai-assistant/AskAbout.jsx";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -354,6 +355,7 @@ export default function DeclDetailPanel({
 
           {!row && !loadError ? <p className="mt-4 text-sm text-ds-text-muted">…</p> : null}
 
+          {row && !deleted ? <AskAbout kind="declaration" id={declKey} /> : null}
           {row && activeTab === "info" ? (
             <div className="mt-4 flex flex-col gap-1.5">
               <InfoRow label={COLUMNS.company}>{row.company_name || "—"}</InfoRow>

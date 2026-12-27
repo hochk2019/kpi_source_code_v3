@@ -4,11 +4,13 @@
 // nhận và đi qua đúng dịch vụ sẵn có với quyền của chính người đó.
 
 import { randomUUID } from 'node:crypto';
+import { aliases, personal, privateQuestion, scopedReport, scopeName, visible } from './aiPrivacy.js';
+import { filtersFor, localOnly, localReply } from './aiLocal.js';
 
 import { openSecret, sealSecret } from '../../config/secretBox.js';
 import { AiGatewayError, completeChat, listModels, type AiFetch, type ChatMessage, type GatewayConnection } from './aiGateway.js';
 import { normalizeAiSettings, type AiConnection, type AiLearning, type AiMessage, type AiSettings, type AiStore } from './aiStore.js';
-import { buildAiTools, runAiTool, type AiActor, type AiCard, type AiToolContext, type ReportView } from './aiTools.js';
+import { buildAiTools, foldText, runAiTool, type AiActor, type AiCard, type AiToolContext, type ReportView } from './aiTools.js';
 
 export class AiHttpError extends Error {
   constructor(
@@ -24,8 +26,9 @@ export class AiHttpError extends Error {
 export type AiEventWriter = { record(event: { area: string; action: string; actor?: string | null; subject?: string | null; summary: string; payload?: Record<string, unknown> }): Promise<void> };
 
 export type AiServiceDeps = {
+  readEvidence?: ReturnType<typeof import('./aiEvidence.js').createEvidenceReader>;
   store: AiStore;
-  readReport(from: string, to: string): Promise<ReportView>;
+  readReport(from: string, to: string, ruleId?:string): Promise<ReportView>;
   /** Ghi lô gán MST qua dịch vụ sẵn có (kiểm quyền mstEdit ở đó). Vắng thì trợ lý không đề nghị việc này. */
   assignMst?(actor: AiActor, body: unknown): Promise<unknown>;
   /** MST đã có dòng gán: trợ lý chỉ đề nghị gán cho doanh nghiệp chưa có dòng nào. */
@@ -37,7 +40,7 @@ export type AiServiceDeps = {
   events?: AiEventWriter;
 };
 
-export type AiChatContext = { page?: string; from?: string; to?: string; periodScope?: string };
+export type AiChatContext = { page?: string; from?: string; to?: string; periodScope?: string; filters?:unknown; local?:boolean };
 type Step = { label: string };
 const MAX_ROUNDS = 6;
 const HISTORY_MESSAGES = 12;
@@ -100,6 +103,7 @@ export class AiService {
     const briefing = canUse && actor ? await this.deps.store.readBriefing(actor.username, localDay(this.now())) : null;
     return {
       canUse,
+      ...(canUse && actor ? {localAvailable:true,scope:scopeName(actor)}:{}),
       canManage: Boolean(actor && actor.permissions.accountManage === true),
       configured,
       briefingUnread: Boolean(briefing && !briefing.readAt),
@@ -108,13 +112,14 @@ export class AiService {
 
   // ---- hỏi đáp ----
   private async systemPrompt(actor: AiActor, context: AiChatContext, period: { from: string; to: string }): Promise<string> {
-    const learnings = (await this.deps.store.listLearnings()).filter((item) => item.status === 'approved');
+    const learnings = (await this.deps.store.listLearnings()).filter((item) => visible(item,actor) && !personal(item));
     const notes = learnings.filter((item) => item.kind === 'note').slice(0, 40).map((item) => `- ${item.body}`);
     const skills = learnings.filter((item) => item.kind === 'skill').slice(0, 30).map((item) => `- ${item.title}: ${item.body.split('\n')[0].slice(0, 160)}`);
+    const page = /^(Báo cáo KPI( · (Tổng quan|Theo doanh nghiệp|Theo nhân viên|Theo tổ đội|Theo hải quan|Điểm cộng trừ))?|Gán MST và Đại lý|Tờ khai|Quy tắc KPI|Tổ đội|Điểm cộng trừ|Quản trị)$/.test(text(context.page)) ? text(context.page) : 'KPI';
     return [
-      'Bạn là Trợ lý KPI của công ty Golden Logistics (dịch vụ khai báo hải quan). Trả lời bằng tiếng Việt, ngắn gọn, lịch sự, xưng "em".',
-      `Hôm nay: ${dmy(localDay(this.now()))}. Người hỏi: ${actor.name || actor.username} (${ROLE_TEXT[actor.role] ?? actor.role}).`,
-      `Đang xem: ${text(context.page) || 'không rõ trang'}. Kỳ mặc định khi không nêu ngày: ${period.from} đến ${period.to}.`,
+      'Bạn là Trợ lý KPI. Giữ nguyên các bí danh dạng [Mã 1] để máy chủ đối chiếu. Trả lời bằng tiếng Việt.',
+      `Hôm nay: ${dmy(localDay(this.now()))}. Người hỏi: ${ROLE_TEXT[actor.role] ?? 'nhân viên'}.`,
+      `Đang xem: ${page}. Kỳ mặc định khi không nêu ngày: ${period.from} đến ${period.to}.`,
       'Quy tắc bắt buộc:',
       '1. Mọi con số phải lấy từ công cụ ngay trong lượt này. Không tự nhớ, không ước lượng. Công cụ không có thì nói rõ là hệ thống chưa có số đó.',
       '2. Luôn nêu kỳ của số liệu; khi so sánh thì nói rõ so với kỳ nào.',
@@ -124,8 +129,8 @@ export class AiService {
       '6. Khi người dùng sửa bạn, dặn điều cần nhớ hoặc giải thích cách gọi tên trong công ty: gọi de_nghi_ghi_nho. Khi vừa làm xong một việc nhiều bước mà người dùng muốn lặp lại: gọi de_nghi_luu_cach_lam.',
       '7. Câu hỏi khớp một cách làm đã học: gọi xem_cach_lam trước rồi làm đúng theo đó.',
       '8. Chỉ trả lời về số liệu KPI và công việc trong hệ thống này; việc khác thì từ chối trong một câu.',
-      notes.length ? `Sổ tay (điều đã học, luôn áp dụng):\n${notes.join('\n')}` : 'Sổ tay: chưa có gì.',
-      skills.length ? `Cách làm đã học:\n${skills.join('\n')}` : 'Cách làm đã học: chưa có.',
+      notes.length ? 'Có ghi nhớ đã duyệt, xem nội bộ.' : 'Sổ tay: chưa có gì.',
+      skills.length ? 'Có cách làm đã duyệt, xem nội bộ.' : 'Cách làm đã học: chưa có.',
     ].join('\n');
   }
 
@@ -143,9 +148,10 @@ export class AiService {
   private toolContext(actor: AiActor, settings: AiSettings, period: { from: string; to: string }, conversationId: string): AiToolContext {
     return {
       actor,
+      scope:scopeName(actor),
       store: this.deps.store,
       settings,
-      readReport: this.deps.readReport,
+      readReport: async (from,to)=>scopedReport(await this.deps.readReport(from,to),actor),
       period,
       conversationId,
       canAssignMst: Boolean(this.deps.assignMst) && actor.permissions.mstEdit === true,
@@ -156,6 +162,8 @@ export class AiService {
   }
 
   private async runAgent(connections: GatewayConnection[], messages: ChatMessage[], ctx: AiToolContext) {
+    const mask=aliases();
+    const sources=new Set<string>();
     const tools = buildAiTools(ctx);
     const steps: Step[] = [];
     const cards: AiCard[] = [];
@@ -175,13 +183,16 @@ export class AiService {
       connectionName = result.connectionName;
       const calls = result.message.tool_calls ?? [];
       if (calls.length === 0 || round === MAX_ROUNDS) {
-        return { text: text(result.message.content) || 'Em chưa có câu trả lời cho việc này.', steps, cards, skillIds, usage, connectionName };
+        const answer=mask.resolve(text(result.message.content));
+        const unsupported=/\d/.test(answer) && !sources.size && !cards.length;
+        const sourceText=Array.from(sources).map(link=>'[Nguồn báo cáo KPI]('+link+')').join(' ');
+        return { text: unsupported?'Chưa có nguồn để xác nhận số liệu. Hãy tra cứu nội bộ.':[(answer || 'Em chưa có câu trả lời cho việc này.'),sourceText].filter(Boolean).join('\n'), steps, cards, skillIds, usage, connectionName };
       }
       messages.push(result.message);
       for (const call of calls) {
         let args: Record<string, unknown> = {};
         try {
-          const parsed: unknown = JSON.parse(call.function.arguments || '{}');
+          const parsed: unknown = JSON.parse(call.function.arguments || '{}',(_k,v)=>typeof v==='string'?mask.resolve(v):v);
           if (parsed && typeof parsed === 'object') args = parsed as Record<string, unknown>;
         } catch {
           args = {};
@@ -196,7 +207,9 @@ export class AiService {
         if (outcome.card) cards.push(outcome.card);
         const skillId = (outcome.result as { ma_cach_lam?: unknown } | null)?.ma_cach_lam;
         if (typeof skillId === 'string') skillIds.push(skillId);
-        messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(outcome.result).slice(0, 14_000) });
+        const link=(outcome.result as {duong_dan?:string})?.duong_dan;
+        if(link)sources.add(link);
+        messages.push({ role: 'tool', tool_call_id: call.id, content: mask.encode(outcome.result).slice(0, 14_000) });
       }
     }
     throw new AiHttpError(500, 'agent_loop', 'Trợ lý không hoàn tất được câu trả lời.');
@@ -215,15 +228,19 @@ export class AiService {
     if (settings.dailyQuestionLimit > 0 && (await this.deps.store.countQuestionsSince(actor.username, dayStart)) >= settings.dailyQuestionLimit) {
       throw new AiHttpError(429, 'daily_limit', `Hôm nay bạn đã hỏi đủ ${settings.dailyQuestionLimit} câu. Mai hỏi tiếp, hoặc nhờ quản trị viên nâng giới hạn.`);
     }
-    if (await this.monthlyBudgetExhausted(settings)) {
+    const context = input.context && typeof input.context === 'object' ? input.context : {};
+    const filters=filtersFor(context.filters);
+    if(context.page==='Điểm cộng trừ' && context.local)filters.view='adjustments';
+    const local=context.local===true || localOnly(question) || Object.keys(filters).length>0;
+    if (!scopeName(actor)) throw new AiHttpError(403,'missing_scope','Hãy liên kết tài khoản với nhân viên hoặc tổ trước khi tra cứu.');
+    if (!local && await this.monthlyBudgetExhausted(settings)) {
       throw new AiHttpError(429, 'monthly_budget', 'Trợ lý đã dùng hết ngân sách của tháng này. Quản trị viên có thể nâng ngân sách trong Quản trị → Trợ lý AI.');
     }
-    const connections = await this.activeConnections();
-    if (connections.length === 0) {
+    const connections = local?[]:await this.activeConnections();
+    if (!local && connections.length === 0) {
       throw new AiHttpError(409, 'not_configured', 'Trợ lý chưa có kết nối AI. Quản trị viên vào Quản trị → Trợ lý AI để thêm kết nối.');
     }
 
-    const context = input.context && typeof input.context === 'object' ? input.context : {};
     if (text(context.periodScope) === 'all') {
       throw new AiHttpError(400, 'need_period', 'Bạn đang xem tất cả kỳ. Chọn một kỳ cụ thể rồi hỏi lại.');
     }
@@ -242,16 +259,19 @@ export class AiService {
       ? { from: text(context.from), to: text(context.to) }
       : monthPeriod(now);
     const history = await this.deps.store.listMessages(conversationId, HISTORY_MESSAGES);
+    if(history.some(m=>m.role==='assistant'&&m.payload.scope!==scopeName(actor)))throw new AiHttpError(403,'changed_scope','Phạm vi dữ liệu đã thay đổi. Hãy mở cuộc mới.');
     const messages: ChatMessage[] = [
       { role: 'system', content: await this.systemPrompt(actor, context, period) },
-      ...history.map((item): ChatMessage => ({ role: item.role, content: item.content })),
-      { role: 'user', content: question },
+      ...history.map((item): ChatMessage => ({ role: item.role, content: privateQuestion(item.content) })),
+      { role: 'user', content: privateQuestion(question) },
     ];
     await this.deps.store.addMessage({ id: this.newId(), conversationId, username: actor.username, role: 'user', content: question, payload: {}, helpful: null, createdAt: now.toISOString() });
 
     let outcome;
     try {
-      outcome = await this.runAgent(connections, messages, this.toolContext(actor, settings, period, conversationId));
+      const ctx=this.toolContext(actor, settings, period, conversationId);
+      if(local) ctx.readReport=async(from,to)=>scopedReport(await this.deps.readReport(from,to,filters.ruleId),actor,filters, /\bcua toi\b/.test(foldText(question)));
+      outcome = local ? await localReply(question,ctx,filters,context.page,this.deps.readEvidence) : await this.runAgent(connections, messages, ctx);
     } catch (error) {
       if (error instanceof AiGatewayError) throw new AiHttpError(502, 'ai_unreachable', error.message);
       throw error;
@@ -259,7 +279,7 @@ export class AiService {
     await this.deps.store.addUsage({ username: actor.username, connectionName: outcome.connectionName, kind: 'chat', ...outcome.usage });
     const reply: AiMessage = {
       id: this.newId(), conversationId, username: actor.username, role: 'assistant', content: outcome.text,
-      payload: { steps: outcome.steps, cards: outcome.cards, connectionName: outcome.connectionName, skillIds: outcome.skillIds, period },
+      payload: { steps: outcome.steps, cards: outcome.cards, connectionName: outcome.connectionName, skillIds: outcome.skillIds, period, scope:scopeName(actor) },
       helpful: null, createdAt: this.now().toISOString(),
     };
     await this.deps.store.addMessage(reply);
@@ -275,6 +295,39 @@ export class AiService {
     };
   }
 
+  async notes(actorInput:AiActor|null) {
+    const actor=this.requireUse(actorInput);
+    return {notes:(await this.deps.store.listLearnings()).filter(n=>n.createdBy===actor.username||(!personal(n)&&n.status==='approved')).map(n=>({
+      id:n.id,body:n.body,scope:personal(n)?'private':'shared',status:n.status,own:n.createdBy===actor.username,
+    }))};
+  }
+
+  async evidence(actorInput:AiActor|null,body:unknown){
+    const actor=this.requireUse(actorInput);
+    if(!this.deps.readEvidence) throw new AiHttpError(503,'no_reader','Chưa có nguồn hồ sơ trên máy chủ này.');
+    return this.deps.readEvidence(actor,body);
+  }
+
+  async saveNote(actorInput:AiActor|null,body:unknown) {
+    const actor=this.requireUse(actorInput);
+    const input=body as {scope?:unknown;body?:unknown}|null;
+    const content=text(input?.body);
+    if(!content||content.length>400)throw new AiHttpError(400,'invalid_note','Nhập ghi nhớ từ 1 đến 400 ký tự.');
+    const shared=input?.scope==='shared';
+    const now=this.now().toISOString();
+    await this.deps.store.saveLearning({id:(shared?'':'private-')+this.newId(),kind:'note',body:content,title:'',
+      createdBy:actor.username,status:shared?'pending':'approved',reviewedBy:'',createdAt:now,updatedAt:now,uses:0,helpful:0});
+    return this.notes(actor);
+  }
+
+  async removeNote(actorInput:AiActor|null,id:string){
+    const actor=this.requireUse(actorInput);
+    const note=(await this.deps.store.listLearnings()).find(n=>n.id===id&&n.createdBy===actor.username&&personal(n));
+    if(!note)throw new AiHttpError(404,'missing_note','Không tìm thấy ghi nhớ cá nhân.');
+    await this.deps.store.deleteLearning(id);
+    return this.notes(actor);
+  }
+
   async listConversations(actorInput: AiActor | null) {
     const actor = this.requireUse(actorInput);
     return { conversations: await this.deps.store.listConversations(actor.username, 20) };
@@ -287,6 +340,7 @@ export class AiService {
     const learnings = new Map((await this.deps.store.listLearnings()).map((item) => [item.id, item]));
     const messages = [];
     for (const message of await this.deps.store.listMessages(id, 60)) {
+      if(message.role==='assistant' && message.payload.scope!==scopeName(actor))throw new AiHttpError(403,'changed_scope','Phạm vi dữ liệu đã thay đổi. Hãy mở cuộc mới.');
       const view = this.publicMessage(message);
       // Thẻ lưu lúc trả lời có thể đã cũ: lấy lại trạng thái hiện tại.
       for (const card of view.cards) {
@@ -358,6 +412,7 @@ export class AiService {
     if (confirm) {
       if (action.kind !== 'assign_mst' || !this.deps.assignMst) throw new AiHttpError(400, 'action_unsupported', 'Trợ lý chưa làm được việc này.');
       if (actor.permissions.mstEdit !== true) throw new AiHttpError(403, 'forbidden', 'Bạn không có quyền sửa gán MST.');
+      if(!scopeName(actor)||action.payload.scope!==scopeName(actor))throw new AiHttpError(403,'changed_scope','Phạm vi đã thay đổi, hãy lập lại đề nghị.');
     }
     const claimed = await this.deps.store.claimAction(id, actor.username, confirm ? 'confirm' : 'cancel');
     if (!claimed) {
@@ -393,6 +448,8 @@ export class AiService {
 
   // ---- bản tin sáng ----
   private async composeBriefing(actor: AiActor, connections: GatewayConnection[]): Promise<string> {
+    if(!scopeName(actor))throw new AiHttpError(403,'missing_scope','Chưa liên kết nhân viên hoặc tổ.');
+    const mask=aliases();
     const now = this.now();
     const period = monthPeriod(now);
     const ctx = this.toolContext(actor, await this.deps.store.readSettings(), period, '');
@@ -419,18 +476,18 @@ export class AiService {
           {
             role: 'system',
             content: [
-              `Viết bản tin sáng ${dmy(localDay(now))} cho ${actor.name || actor.username} (${ROLE_TEXT[actor.role] ?? actor.role}) của công ty khai báo hải quan, bằng tiếng Việt, xưng "em".`,
+              `Viết bản tin sáng ${dmy(localDay(now))} cho ${ROLE_TEXT[actor.role] ?? 'nhân viên'}, giữ bí danh dạng [Mã 1].`,
               'Chỉ dùng số có trong dữ liệu JSON người dùng gửi. Không thêm số khác.',
               'Dạng: dòng đầu "**Bản tin sáng dd/mm**"; sau đó 3 nhóm "**Cần xử lý hôm nay**", "**Đáng chú ý**", "**Sắp đến hạn**", mỗi nhóm 1–3 gạch đầu dòng bắt đầu bằng "- ". Nhóm nào không có gì thì bỏ.',
               'Chèn liên kết dạng [chữ](duong_dan) khi dữ liệu có duong_dan. Tối đa 150 chữ. Không biểu tượng cảm xúc, không bảng.',
             ].join('\n'),
           },
-          { role: 'user', content: JSON.stringify(facts).slice(0, 16_000) },
+          { role: 'user', content: mask.encode(facts).slice(0, 16_000) },
         ],
         ...(this.deps.fetchImpl ? { fetchImpl: this.deps.fetchImpl } : {}),
       });
       await this.deps.store.addUsage({ username: actor.username, connectionName: result.connectionName, kind: 'briefing', ...result.usage });
-      return text(result.message.content) || fallback;
+      return mask.resolve(text(result.message.content)) || fallback;
     } catch {
       return fallback;
     }
@@ -440,14 +497,16 @@ export class AiService {
     const actor = this.requireUse(actorInput);
     const day = localDay(this.now());
     let briefing = await this.deps.store.readBriefing(actor.username, day);
+    const marker='Phạm vi — '+scopeName(actor)+'\n';
+    if(!briefing?.content.startsWith(marker))briefing=null;
     if (!briefing || options.refresh) {
       if (!options.refresh) return { briefing: null };
       const connections = await this.activeConnections();
       if (connections.length === 0) throw new AiHttpError(409, 'not_configured', 'Trợ lý chưa có kết nối AI.');
-      briefing = { username: actor.username, day, content: await this.composeBriefing(actor, connections), readAt: '', createdAt: this.now().toISOString() };
+      briefing = { username: actor.username, day, content: marker+await this.composeBriefing(actor, connections), readAt: '', createdAt: this.now().toISOString() };
       await this.deps.store.saveBriefing(briefing);
     }
-    return { briefing };
+    return { briefing: {...briefing, content:briefing.content.slice(marker.length)} };
   }
 
   async markBriefingRead(actorInput: AiActor | null) {
@@ -467,8 +526,9 @@ export class AiService {
     for (const account of await this.deps.listAccounts()) {
       if (!this.canUse(account)) continue;
       try {
-        if (await this.deps.store.readBriefing(account.username, localDay(now))) continue;
-        const content = await this.composeBriefing(account, connections);
+        const marker='Phạm vi — '+scopeName(account)+'\n';
+        if ((await this.deps.store.readBriefing(account.username, localDay(now)))?.content.startsWith(marker)) continue;
+        const content = marker+await this.composeBriefing(account, connections);
         await this.deps.store.saveBriefing({ username: account.username, day: localDay(now), content, readAt: '', createdAt: this.now().toISOString() });
         created += 1;
       } catch {
@@ -485,7 +545,7 @@ export class AiService {
     return {
       settings: await this.deps.store.readSettings(),
       connections: (await this.deps.store.listConnections()).map(maskConnection),
-      learnings: await this.deps.store.listLearnings(),
+      learnings: (await this.deps.store.listLearnings()).filter(item=>!personal(item)),
       usage: { monthTokens: await this.deps.store.tokensSince(monthStart), byUser: await this.deps.store.usageByUser(monthStart) },
     };
   }
@@ -575,7 +635,7 @@ export class AiService {
   async reviewLearning(actorInput: AiActor | null, id: string, body: unknown) {
     const actor = this.requireManage(actorInput);
     const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-    const existing = (await this.deps.store.listLearnings()).find((item) => item.id === id);
+    const existing = (await this.deps.store.listLearnings()).find((item) => item.id === id && !personal(item));
     if (!existing) throw new AiHttpError(404, 'learning_not_found', 'Không tìm thấy mục này.');
     const status = input.status === 'approved' || input.status === 'rejected' || input.status === 'pending' ? input.status : existing.status;
     const next: AiLearning = {
@@ -593,6 +653,7 @@ export class AiService {
 
   async deleteLearning(actorInput: AiActor | null, id: string) {
     this.requireManage(actorInput);
+    if(id.startsWith('private-'))throw new AiHttpError(404,'learning_not_found','Không tìm thấy mục này.');
     await this.deps.store.deleteLearning(id);
     return { deleted: true };
   }

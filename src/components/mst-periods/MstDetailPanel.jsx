@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AskAbout } from "../ai-assistant/AskAbout.jsx";
 import { XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -243,6 +244,7 @@ export default function MstDetailPanel({
               <MstRoleProfileContent key={relatedRole.taxCode} profile={relatedRole} onBack={() => setRelatedRole(null)} />
             ) : detail ? (
               <>
+                <AskAbout kind="mst" id={mst} />
                 {showCommercialRole ? (
                   <MstRoleSection key={mst} mst={mst} company={detail.company} opensDeclarations showHqAgencies={false}
                     onOpenProfile={setRelatedRole} onRoleSaved={onDataChanged}

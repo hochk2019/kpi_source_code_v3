@@ -16,7 +16,7 @@ const account = (username: string, role: string, permissions: Record<string, boo
 const ACCOUNTS = [
   account('admin', ADMIN_ROLE, getPermissionTemplate(ADMIN_ROLE)),
   account('nhanvien', DEFAULT_ROLE, getPermissionTemplate(DEFAULT_ROLE)),
-  account('duoccap', DEFAULT_ROLE, mergePermissions(DEFAULT_ROLE, { aiUse: true })),
+  { ...account('duoccap', DEFAULT_ROLE, mergePermissions(DEFAULT_ROLE, { aiUse: true })), memberName:'An' },
 ];
 const authStore = {
   listAccounts: async () => structuredClone(ACCOUNTS),
@@ -68,7 +68,7 @@ describe('route /api/v4/ai', () => {
 
     const chat = await request(app).post(`${BASE}/chat`).set(as('duoccap')).send({ message: 'Tháng này bao nhiêu tờ?', context: { page: 'Báo cáo KPI' } });
     expect(chat.status).toBe(200);
-    expect(chat.body.data.message).toMatchObject({ role: 'assistant', text: 'Tháng này có **5** tờ khai.', connectionName: 'A' });
+    expect(chat.body.data.message).toMatchObject({ role: 'assistant', text: expect.stringContaining('Chưa có nguồn'), connectionName: 'A' });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
 
     const feedback = await request(app).post(`${BASE}/messages/${chat.body.data.message.id}/feedback`).set(as('duoccap')).send({ helpful: true });

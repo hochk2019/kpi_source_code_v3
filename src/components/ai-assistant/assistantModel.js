@@ -39,6 +39,16 @@ function currentMonthBounds(now) {
 
 /** Trang và kỳ người dùng đang xem, lấy từ chuỗi truy vấn của URL. */
 export function describePage(search, now = new Date()) {
+  const base = pagePeriod(search, now);
+  const params = new URLSearchParams(search || "");
+  const filters = {};
+  for (const key of ["mst","q","staff","team","ruleId","so_tk","status","type","flags","kind","hq","deleted","decl","slip","group","mine","state"]) {
+    if (params.get(key)) filters[key] = params.get(key);
+  }
+  return Object.keys(filters).length ? { ...base, filters } : base;
+}
+
+function pagePeriod(search, now) {
   const params = new URLSearchParams(search || "");
   const tab = TAB_LABELS[params.get("tab")] ? params.get("tab") : "reports";
   const page = tab === "reports"

@@ -1,5 +1,21 @@
 ## Handoff
 
+Done — Đã nghiệm thu cng-9ktz và cng-4amg trên kho thử. Trợ lý có nguồn, phân quyền, sổ tay và tra cứu trực tiếp trong bốn hồ sơ.
+Verify — 8.699 ca đạt, 2 ca cần PostgreSQL riêng không chạy, 0 lỗi. Kiểm tra kiểu hai phía và biên dịch máy chủ đạt. Lint còn 8 cảnh báo cũ. Ba kỳ KPI khớp, 68 dòng nhân viên, 19 bộ lọc phiếu và 5 bộ lọc tờ khai. Xem .kiro/specs/ai-assistant/progress.md.
+Risk — Nhà cung cấp AI chỉ được kiểm thử mô phỏng. Khi dùng kết nối ngoài, số liệu đã thay tên bằng bí danh vẫn đi qua nhà cung cấp.
+Decision — Mặc định tra cứu nội bộ theo quyền. Hồ sơ chỉ đọc, không đổi công thức, không chuyển đổi dữ liệu.
+Next — Chờ Lan dùng thử. Chưa commit, push hoặc cập nhật Docker. Đợt 3 chưa triển khai.
+
+Goal — cng-9ktz rồi cng-4amg. Tra cứu theo quyền, sổ tay riêng, dữ liệu nội bộ và giải thích tại hồ sơ.
+Done when — Đối chiếu kỳ, phạm vi người xem, nguồn và hồ sơ tại 4180/5001. KPI không đổi.
+Open decisions — Mặc định hạn chế theo người, tổ và quản trị. Không kết nối dịch vụ ngoài trong nghiệm thu.
+
+Done — cng-tkoo. Đã lưu cục bộ 5a089d60 trước khi rà soát AI. Phần sửa riêng cho trợ lý gồm điểm, xếp hạng, lọc phiếu và nhận diện MST đã có phân công. Chưa commit phần AI.
+Verify — Trước commit có 8.681 ca đạt, 2 bỏ qua. Sau sửa AI có 56 ca đạt, kiểm tra kiểu và biên dịch máy chủ đạt, lint 0 lỗi và 8 cảnh báo cũ. Dùng bản biên dịch đọc báo cáo từ 5001, khớp 68 dòng nhân viên và 19 lượt lọc trong ba kỳ.
+Risk — Kho thử chưa có kết nối AI. Chưa đánh giá được nội dung trả lời của mô hình thật. Xem .kiro/specs/ai-assistant/review.md.
+Decision — Không đổi công thức KPI, dữ liệu nghiệp vụ hay cấu hình kết nối. Không khởi động lại dịch vụ thử, push hay cập nhật Docker.
+Next — cng-9ktz. Giới hạn dữ liệu trước khi mở rộng quyền dùng AI. Nạp lại máy chủ thử khi cần dùng bản sửa qua giao diện.
+
 Done — cng-324k. Một MST có nhiều bên thuê và có thể làm trực tiếp. Tờ mới không rõ bên thuê chờ xác nhận riêng hoặc theo nhóm.
 Verify — 4180 và 5001, nhập 4 tờ, xác nhận 3, nhập lại không đổi. Đã dọn mẫu và đối chiếu kho thử. Xem .kiro/specs/mst-commercial-roles/progress.md.
 Risk — Điểm giấy phép của tờ chờ là tạm tính. Không tự suy đoán khi nhiều bên thuê. Tờ đã rà soát cần bỏ rà soát trước khi xác nhận.
@@ -1569,6 +1585,10 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-9ktz và cng-4amg đã đóng sau nghiệm thu. Xem Handoff đầu tệp.
+
+-- cng-tkoo đã kiểm tra trên kho thử. Xem Handoff đầu tệp.
 
 -- cng-324k đã nghiệm thu ở 4180. Xem Handoff đầu tệp.
 

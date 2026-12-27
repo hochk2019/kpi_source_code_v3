@@ -14,7 +14,8 @@ const LINK = `rounded text-[13px] text-ds-accent underline underline-offset-2 ${
 const SMALL_BUTTON = `inline-flex min-h-8 items-center gap-1 rounded-md border border-ds-border-strong bg-ds-surface-card px-2.5 text-[13px] text-ds-text-primary transition-colors duration-150 hover:bg-ds-surface-muted disabled:opacity-50 ${FOCUS}`;
 const PRIMARY_BUTTON = `inline-flex min-h-8 items-center gap-1 rounded-md bg-ds-accent px-2.5 text-[13px] font-semibold text-ds-on-accent transition-colors duration-150 hover:bg-ds-accent-strong disabled:opacity-50 ${FOCUS}`;
 const STORAGE_KEY = "kpi_assistant_state_v1";
-const SUGGESTIONS = ["Tháng này khách nào giảm mạnh nhất?", "Còn tờ khai nào chưa gán nhân viên?", "Ai đang dẫn đầu KPI tháng này?"];
+const SUGGESTIONS = ["Kỳ đang xem khách nào giảm mạnh nhất?", "Còn tờ khai nào chưa gán nhân viên?", "Ai đang dẫn đầu KPI kỳ đang xem?"];
+const SCOPED_SUGGESTIONS = ["Tổng quan KPI kỳ đang xem", "Có bao nhiêu phiếu điểm?", "Xếp hạng KPI kỳ đang xem"];
 const LEARNING_STATUS = { pending: "Chờ quản trị viên duyệt", approved: "Đã áp dụng", rejected: "Không dùng" };
 const dmy = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso || "") ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
 
@@ -108,7 +109,36 @@ function ActionCard({ card, onDecide }) {
   );
 }
 
+function Notebook({api}) {
+  const [notes,setNotes]=useState([]);
+  const [draft,setDraft]=useState("");
+  const [shared,setShared]=useState(false);
+  const [busy,setBusy]=useState(true);
+  const [error,setError]=useState("");
+  const update=useCallback(async(request, saved=false)=>{
+    setBusy(true);
+    setError("");
+    try {
+      setNotes((await request()).notes);
+      if(saved){ setDraft(""); setShared(false); }
+
+    } catch { setError("Không cập nhật được sổ tay. Hãy thử lại."); }
+    finally {setBusy(false);}
+  },[]);
+  useEffect(()=>{void update(()=>api.notes());},[api,update]);
+  return <div className="grid gap-2 border-b border-ds-border-subtle pb-3">
+    <textarea disabled={busy} className={`min-w-0 rounded-md border border-ds-border-strong bg-ds-surface-card p-2 ${FOCUS}`} aria-label="Ghi nhớ mới" placeholder="Nhập ghi nhớ…" maxLength={400} value={draft} onChange={e=>setDraft(e.target.value)}/>
+    <label><input disabled={busy} type="checkbox" checked={shared} onChange={e=>setShared(e.target.checked)}/> Đề nghị dùng chung sau khi quản trị duyệt</label>
+    <button type="button" className={SMALL_BUTTON} disabled={busy||!draft.trim()} onClick={()=>update(()=>api.saveNote({scope:shared?"shared":"private",body:draft}),true)}>{shared?"Gửi duyệt":"Lưu riêng cho tôi"}</button>
+    {error?<p role="alert">{error}</p>:null}
+    {notes.map(n=><div key={n.id} className="break-words"><p>{n.body}</p><span className="text-xs text-ds-text-muted">{n.scope==="private"?"Riêng tôi":"Dùng chung · "+LEARNING_STATUS[n.status]}</span>
+      {n.own&&n.scope==="private"?<button type="button" className={LINK+" ml-2"} disabled={busy} onClick={()=>update(()=>api.removeNote(n.id))}>Xóa ghi nhớ</button>:null}</div>)}
+  </div>;
+}
+
 export function AssistantWidget({ userKey = "", api = assistantApi }) {
+  const [notebook,setNotebook]=useState(false);
+  const [external,setExternal]=useState(false);
   const [status, setStatus] = useState(null);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -128,9 +158,15 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
     sessionRef.current += 1;
     const session = sessionRef.current;
     setStatus(null);
+    setBriefingBusy(false);
+    setNotebook(false);
+    setInput("");
+    setExternal(false);
+    setBriefing(null);
     setMessages([]);
     setConversationId("");
     setBusy(false);
+    setOpen(false);
     if (!userKey) return undefined;
     api.status().then(
       (next) => {
@@ -206,7 +242,13 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
     setBusy(true);
     setMessages((current) => [...current, { id: `local-${Date.now()}`, role: "user", text: question }]);
     try {
-      const data = await api.chat({ conversationId: conversationId || undefined, message: question, context: describePage(window.location.search) });
+      const context=describePage(window.location.search);
+      if(status.localAvailable && (!external || !status.configured || context.filters)) {
+        context.local=true;
+        const view=new URLSearchParams(window.location.search).get("view");
+        if(view && context.page.startsWith("Báo cáo")) context.filters={...context.filters,view};
+      }
+      const data = await api.chat({ conversationId: conversationId || undefined, message: question, context });
       if (session !== sessionRef.current || user !== userRef.current) return;
       setConversationId(data.conversationId);
       setMessages((current) => [...current, { ...data.message, period: data.period || data.message?.period }]);
@@ -260,19 +302,25 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   };
 
   const makeBriefing = async () => {
+    const session=sessionRef.current;
+    const active=()=>session===sessionRef.current && userKey===userRef.current;
     setBriefingBusy(true);
     try {
       const data = await api.refreshBriefing();
+      if (!active()) return;
       setBriefing(data?.briefing ?? null);
       api.readBriefing().catch(() => undefined);
     } catch (error) {
+      if (!active()) return;
       setBriefing({ content: error?.message || "Chưa tạo được bản tin.", failed: true });
     } finally {
-      setBriefingBusy(false);
+      if (active()) setBriefingBusy(false);
     }
   };
 
   const startNew = () => {
+    setExternal(false);
+    setBriefingBusy(false);
     sessionRef.current += 1;
     setMessages([]);
     setConversationId("");
@@ -307,13 +355,19 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                 <Sparkles size={16} aria-hidden="true" className="text-ds-accent" />
                 <h2 className="text-sm font-semibold">Trợ lý KPI</h2>
                 <span className="flex-1" />
+                {status.localAvailable?<button type="button" aria-expanded={notebook} className={SMALL_BUTTON} onClick={()=>setNotebook(v=>!v)}>Sổ tay</button>:null}
                 <button type="button" className={SMALL_BUTTON} onClick={startNew}><Plus size={14} aria-hidden="true" />Cuộc mới</button>
                 <button type="button" className={`${SMALL_BUTTON} px-2`} aria-label="Đóng trợ lý" onClick={() => setOpen(false)}><X size={16} aria-hidden="true" /></button>
               </header>
               <p className="truncate border-b border-ds-border-subtle bg-ds-surface-muted px-3 py-1.5 text-xs text-ds-text-muted">{`Đang xem: ${page.page}`}</p>
 
               <div ref={listRef} className="grid content-start gap-3 overflow-y-auto overscroll-contain px-3 py-3 text-[13.5px] leading-relaxed" aria-live="polite">
-                {!status.configured ? (
+                {notebook?<Notebook key={userKey} api={api}/>:null}
+                {status.localAvailable ? <div className="grid gap-1 text-ds-text-secondary">
+                  <p>{status.scope || "Chưa liên kết nhân viên hoặc tổ"} — {external && status.configured && !page.filters ? "AI với dữ liệu đã ẩn tên" : "Tra cứu nội bộ"}</p>
+                  {page.filters?<p className="break-words">Đang lọc theo {Object.values(page.filters).join(", ")}</p>:null}
+                  {status.configured&&!page.filters?<label><input type="checkbox" checked={external} onChange={e=>setExternal(e.target.checked)}/> Dùng kết nối AI cho cuộc trò chuyện</label>:null}
+                </div> : !status.configured ? (
                   <div className="grid gap-1.5 rounded-lg border border-ds-warning bg-ds-warning-soft px-3 py-2 text-[13px]">
                     <p>Trợ lý chưa có kết nối AI nên chưa trả lời được.</p>
                     {status.canManage ? <a className={LINK} href="/?tab=admin&view=assistant">Mở cài đặt trợ lý</a> : <p className="text-ds-text-secondary">Nhờ quản trị viên thêm kết nối trong Quản trị → Trợ lý AI.</p>}
@@ -331,10 +385,10 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
 
                 {messages.length === 0 ? (
                   <div className="grid gap-2">
-                    <p className="text-ds-text-secondary">Hỏi em về số liệu KPI, tờ khai, doanh nghiệp, hoặc nhờ em chuẩn bị một việc.</p>
+                    <p className="text-ds-text-secondary">Chọn kỳ cần xem trên trang rồi hỏi về KPI, tờ khai, doanh nghiệp hoặc phiếu điểm.</p>
                     <div className="flex flex-wrap gap-1.5">
-                      {SUGGESTIONS.map((item) => (
-                        <button key={item} type="button" disabled={busy || !status.configured} className={`${SMALL_BUTTON} rounded-full`} onClick={() => send(item)}>{item}</button>
+                      {(status.localAvailable && status.scope!=="Toàn công ty" ? SCOPED_SUGGESTIONS : SUGGESTIONS).map((item) => (
+                        <button key={item} type="button" disabled={busy || !(status.configured||status.localAvailable)} className={`${SMALL_BUTTON} rounded-full`} onClick={() => send(item)}>{item}</button>
                       ))}
                       {!briefing && status.configured ? (
                         <button type="button" disabled={briefingBusy} className={`${SMALL_BUTTON} rounded-full`} onClick={makeBriefing}>{briefingBusy ? "Đang tạo bản tin…" : "Tạo bản tin hôm nay"}</button>
@@ -403,11 +457,11 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                       send();
                     }
                   }}
-                  placeholder="Hỏi về số liệu, hoặc nhờ làm một việc…"
+                  placeholder="Hỏi về KPI, tờ khai hoặc phiếu điểm…"
                   aria-label="Câu hỏi cho trợ lý"
                   className={`min-h-11 flex-1 resize-none rounded-md border border-ds-border-strong bg-ds-surface-card px-2.5 py-1.5 text-sm text-ds-text-primary placeholder:text-ds-text-muted ${FOCUS}`}
                 />
-                <button type="submit" disabled={busy || !input.trim() || !status.configured} aria-label="Gửi câu hỏi" className={`${PRIMARY_BUTTON} h-11 px-3`}>
+                <button type="submit" disabled={busy || !input.trim() || !(status.configured||status.localAvailable)} aria-label="Gửi câu hỏi" className={`${PRIMARY_BUTTON} h-11 px-3`}>
                   <Send size={16} aria-hidden="true" />
                 </button>
               </form>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { AskAbout } from "../ai-assistant/AskAbout.jsx";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -166,6 +167,7 @@ export default function SlipDetailPanel({
           </DialogClose>
         </div>
 
+        <AskAbout kind="slip" id={slip.id} />
         <div className="mt-3 flex flex-wrap items-baseline gap-2">
           <span className={cn("text-2xl font-semibold tabular-nums", negative ? "text-ds-destructive-text" : "text-ds-text-primary")}>
             {formatPoints(slip.totalPoints)}
