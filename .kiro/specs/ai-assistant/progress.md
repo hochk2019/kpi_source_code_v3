@@ -1,8 +1,36 @@
 # Nghiệm thu Trợ lý trên kho thử
 
+## Kinh nghiệm vận hành ngày 28/12/2026
+
+Đợt 5–7 chưa commit. Chỉ cập nhật ứng dụng thử tại 4180/5001. Không push hoặc cập nhật Docker.
+
+### Kiểm tra cuối
+
+- Chạy pnpm test:safe:all, 795 tệp đạt với 8.744 ca thành công và 2 ca cần PostgreSQL riêng không chạy (cutoverIntegrationSmoke, pgWriteVersion). Sau đó bổ sung kiểm thử và sửa hai liên kết khi tải trang. Chạy lại 6 tệp máy chủ và 5 tệp giao diện, 48 + 103 ca đạt. Typecheck hai phía và biên dịch máy chủ thành công. Lint 0 lỗi và 8 cảnh báo có sẵn.
+- Chrome thật tại 4180. Duyệt mẫu, tải lại, xem thẻ gợi ý, mở đúng số tờ chờ bên thuê không tự chọn đại lý. Đi theo liên kết cảnh báo do API trả về mở đúng Gợi ý. Không tràn chiều ngang ở 390 và 1440 px. Đã khắc phục trường hợp tải trước khi có quyền và thiếu tham số tab ở đường dẫn chuông.
+- So số dòng và dấu kiểm tra nội dung của 10 bảng trước và sau khi dọn mẫu. Khớp 37.604 tờ, 292 phiếu, 487 phân công, 5 vai trò, 347 quyết định và các bảng trợ lý. Truy vấn Kinh nghiệm lần cuối mất 516 ms. Đây là một lần đo riêng trên máy thử.
+- Đối chiếu tổng hợp, nhân viên và tổ. Tháng 11/2026 có 2.534 tờ và 5.262,8 điểm. Tháng 12/2026 có 2.189 tờ và 4.450,8 điểm. Từ 14 đến 20/12/2026 có 555 tờ và 1.203,3 điểm. Khớp trước và sau.
+
+### Cách sử dụng
+
+Trong **Trợ lý → Kinh nghiệm**, chọn **Lịch sử**, **Xu hướng** hoặc **Gợi ý**. Cũng có thể hỏi “kinh nghiệm vận hành”, “xu hướng vận hành” hoặc “gợi ý đã duyệt”. Chỉ quản trị viên đủ quyền mới có mục này.
+
+- Lịch sử lấy tối đa 30 ngày, sớm nhất 01/12/2026. Hai nhóm tờ theo ngày khai, phân công theo ngày thay đổi, phiếu theo ngày duyệt. Chỉ dùng quyết định xử lý lệch ECUS có đủ dấu vết và lựa chọn bên thuê được xác nhận thủ công. Những lần xử lý cũ thiếu bằng chứng ba công đoạn không tạo mẫu để duyệt.
+- Mặc định từ 5 lần nhất trí, có thể nâng đến 100 lần. Tỷ lệ là số lần trùng trong lịch sử, không phải xác suất đúng trong tương lai. Gợi ý chỉ áp dụng cho tờ được tạo sau lúc duyệt và có ngày khai từ ngày duyệt. Nếu có quyết định khác trong cửa sổ hoặc bằng chứng không đủ, trợ lý không gợi ý. Để ngừng vô thời hạn, chọn Tạm dừng.
+- Xu hướng so sánh 7 ngày trọn vẹn vừa qua với 7 ngày trước đó. Đánh dấu sản lượng biến động từ 30% và chênh ít nhất 10 tờ. Gợi ý xem lại người truyền khi mỗi tuần có một người khác chiếm ít nhất 80% với tối thiểu 5 tờ trong cùng MST và chiều. Nguồn chưa xác định vẫn tính vào mẫu số. Phiếu chờ duyệt lấy tháng hiện tại.
+- Không cần API để học từ lịch sử. Nút Nhờ AI phân tích chỉ gửi số đếm theo hai tuần, số phiếu chờ và số nhóm đổi người. Kết nối được thử bằng mô phỏng, chưa đánh giá chất lượng từ nhà cung cấp thật.
+
+Kho thử gốc có 63 nhóm lịch sử, chưa có nhóm đủ điều kiện. Mẫu bên thuê kiểm tra 4/4, 5/5, thay đổi ngưỡng, bỏ qua, xóa, dừng, kích hoạt lại, xử lý từ hai phiên và bằng chứng trái chiều. Kiểm tra xử lý lệch trong giao dịch hoàn tác trên kho thử, dùng 5 lần chốt làm hộ với dịch vụ ECUS, tờ thứ 6 vẫn giữ người cũ và xuất hiện trong gợi ý. Chốt giữ người cũ làm ngừng gợi ý.
+
+Đợt 6 cng-ge4k. 15 ca máy chủ đạt, gồm 7 ca lịch sử, 4 ca API và 4 ca xu hướng, so sánh, ẩn danh và dự phòng khi hết ngân sách hoặc mất kết nối.
+
+Đợt 5 cng-sgaz. 10 ca lịch sử và quyền API, 4 ca giao diện đạt. Dữ liệu ban đầu trên kho thử có 37.604 tờ, 292 phiếu, 487 phân công.
+
+Đợt 3 và 4 đã commit cục bộ ở `892c7e89` ngày 28/12/2026. Kiểm tra trước commit thành công.
+
 ## Đợt 3 và 4 ngày 27/12/2026
 
-Đợt 1 và 2 đã được commit cục bộ ở `a84ba2f4`. Đợt 3 và 4 đang ở thư mục làm việc. Không triển khai Docker.
+Đợt 1 và 2 đã được commit cục bộ ở `a84ba2f4`. Đợt 3 và 4 đã lưu ở `892c7e89`. Không triển khai Docker.
 
 ### Cách dùng
 
@@ -46,3 +74,17 @@ Chạy toàn bộ dự án sau hai đợt mới. 791 tệp đạt, 8.715 ca thà
 Kiểm tra trên PostgreSQL thử ở 4180/5001. Kết nối AI bên ngoài được mô phỏng trong kiểm thử tự động. Chưa đánh giá chất lượng diễn đạt của nhà cung cấp thật.
 
 Toàn bộ 790 tệp kiểm thử đạt với 8.699 ca thành công, 0 lỗi. Hai ca yêu cầu cơ sở PostgreSQL riêng trong cutoverIntegrationSmoke và pgWriteVersion không chạy theo điều kiện có sẵn. Kiểm tra kiểu hai phía và biên dịch máy chủ thành công. Kiểm tra mã còn 8 cảnh báo có sẵn.
+
+## Kiểm tra API thật với dữ liệu giả
+
+- Nút Thử trên API 5001 trả thành công cho Cloudflare GPT-OSS 120B trong 1,16 giây và Groq GPT-OSS 120B trong 0,63 giây. Gemini trả mã 402 với Flash-Lite 3.5 và 3.1. Cần kiểm tra hạn mức và trạng thái dự án tại AI Studio.
+- Ca tra cứu dùng cùng số giả 37 tờ và 63,5 điểm. Groq trả đúng kèm nguồn trong 0,95 giây với 3.318 token. Cloudflare ban đầu trả 400 ở lượt nhận kết quả công cụ. Sau khi máy chủ gửi chuỗi rỗng ở trường nội dung cho tin nhắn gọi công cụ, Cloudflare trả đúng hai số kèm nguồn trong 5,58 giây với 3.415 token. Lượt này Cloudflare tự nêu ngày kỳ trước dù mẫu không cung cấp. Tốc độ và token là số đo từng lượt.
+- Cả hai đọc đúng xu hướng chính trong số liệu giả, gồm lệch người tăng từ 7 lên 21 tờ. Trong bài thử đường dự phòng, Cloudflare trả mã 429 do mô phỏng, sau đó Groq trả lời qua API thật.
+- Đã chạy lại 37 ca kiểm thử cổng kết nối, dịch vụ trợ lý, tuyến API và xu hướng. Đã kiểm tra kiểu, biên dịch và nạp lại API thử. Bài tra cứu thật dùng bản đã biên dịch và dữ liệu giả trong bộ nhớ. Ba kết nối đã lưu vẫn ở trạng thái tắt.
+
+## Cấu hình ưu tiên trên môi trường thử
+
+- Đặt Groq thứ tự 1, Cloudflare thứ tự 2 và giữ Gemini tắt theo yêu cầu. Tắt lịch tự tạo bản tin sáng trong kho thử. Kiểm tra lại qua API quản trị sau khi lưu.
+- Nút Thử trả thành công cho Groq trong 585 ms và Cloudflare trong 1.216 ms. Với số liệu giả, Groq trả đúng 37 tờ và 63,5 điểm kèm nguồn trong 1,55 giây. Khi mô phỏng Groq trả mã 429, Cloudflare trả đúng kết quả trong 8,77 giây.
+- Đọc được trạng thái, bản tin vận hành và Kinh nghiệm qua API thử. Câu hỏi tra cứu nội bộ tháng 12 trả đúng 2.189 tờ và 4.450,8 điểm theo báo cáo, kèm liên kết nguồn. Đọc lại được lịch sử hỏi đáp và đã dọn hội thoại kiểm thử.
+- `pnpm test:safe:all` đạt 795 tệp và 8.747 ca. Hai ca yêu cầu cơ sở PostgreSQL riêng được bỏ qua theo điều kiện có sẵn.

@@ -1,0 +1,13 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kinh nghiệm vận hành · Mẫu tương tác</title>
+<style>body{font:14px/1.55 system-ui;color:#142b42;background:#edf2f7}main{margin:5vh auto;max-width:390px;background:white;padding:18px;border-radius:12px}button{border:1px solid #cad7e3;border-radius:7px;padding:9px;background:#f1f6fa;color:#103553;font:inherit;cursor:pointer}button:hover,button[aria-pressed=true]{background:#123854;color:white}small{color:#456080}section{border-top:1px solid #d4e0e9;margin-top:12px;padding-top:10px}summary{cursor:pointer;color:#005e95}strong{display:block}</style>
+<main><small>Trợ lý KPI · Dữ liệu minh họa</small><h2>Kinh nghiệm vận hành</h2>
+<nav><button aria-pressed="true">Lịch sử</button> <button>Xu hướng</button> <button>Gợi ý</button></nav>
+<section><strong>Làm hộ · Nhập</strong>Doanh nghiệp mẫu · 0999001234<p>20/20 lần người duyệt chọn Bình thay An. Cả ba công đoạn đều do Bình thực hiện.</p>
+<details><summary>Xem bằng chứng</summary>100000000001 · 24/12/2026<br>100000000002 · 25/12/2026</details><p>Chỉ gợi ý cho tờ mới. Người quản trị xác nhận từng trường hợp.</p>
+<button id="approve">Duyệt gợi ý</button> <button id="ignore">Bỏ qua</button><p role="status"></p></section>
+<section hidden><strong>Sản lượng 7 ngày đã qua</strong><p>210 tờ so với 140 tờ của 7 ngày trước đó. Tăng 50%.</p><details><summary>Xem việc cần kiểm tra</summary>Kiểm tra phân công của doanh nghiệp mẫu.</details></section>
+<section hidden id="matches">Chưa có quy tắc được duyệt.</section></main>
+<script>const tabs=document.querySelectorAll('nav button');tabs.forEach((b,i)=>b.onclick=()=>{tabs.forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('section').forEach((s,j)=>s.hidden=i!==j)})
+approve.onclick=()=>{matches.textContent='Tờ mẫu mới 100000000003 · Gợi ý Bình làm hộ. Mở tờ để xác nhận.';document.querySelector('[role=status]').textContent='Đã duyệt. Xem thẻ Gợi ý.'}
+ignore.onclick=()=>{matches.textContent='Không còn gợi ý.';document.querySelector('[role=status]').textContent='Đã bỏ qua.'}</script></html>

@@ -9,6 +9,18 @@ afterEach(() => { cleanup(); requestV4Json.mockReset(); });
 const decision = { candidates: [{ name: "FCL", taxCode: "0110161401" }, { name: "JNB", taxCode: "0110161402" }], direct: true };
 const items = ["a", "b"].map(id => ({ id, number: id, decision, day: "2026-12-27", mst: "0999000021", company: "Khách mẫu" }));
 
+it("mở đúng số tờ từ kinh nghiệm, không tự chọn đại lý đầu tiên", async () => {
+  window.history.replaceState(null,"","/?payers=1&payerNo=100000000123");
+  try {
+    requestV4Json.mockResolvedValue({items,total:2});
+    render(<PayerDialog onClose={vi.fn()} onChanged={vi.fn()} />);
+    fireEvent.click(await screen.findByLabelText("Chọn trang này"));
+    expect(screen.getByLabelText("Tìm tờ chờ xác nhận").value).toBe("100000000123");
+    expect(screen.getByLabelText("Bên thuê").value).toBe("");
+    expect(requestV4Json).toHaveBeenCalledWith("GET",expect.stringContaining("q=100000000123"));
+  } finally { window.history.replaceState(null,"","/"); }
+});
+
 it("separates suggestions from actual agencies", () => {
   expect(declRowView({ payerState: "pending", payerSuggestion: "FCL" })).toMatchObject({ agency: "", agencyLabel: "Chờ xác nhận" });
   expect(declRowView({ payerState: "direct" }).agencyLabel).toBe("Trực tiếp");

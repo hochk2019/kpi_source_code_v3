@@ -1,5 +1,9 @@
 # Trợ lý AI cho hệ thống KPI (cng-k93g)
 
+## Quyết định ngày 28/12/2026
+
+Theo [kế hoạch đợt 5–7](learning.md), người quản trị duyệt việc gợi ý. Việc duyệt không thay thế xác nhận từng tờ. Phân công và phiếu đã duyệt chỉ để tham khảo. Hai chế độ dùng chung dữ liệu và ngưỡng, chỉ kết nối nhà cung cấp để diễn giải theo yêu cầu.
+
 ## Bổ sung sau rà soát ngày 27/12
 
 R4. Lan chọn cảnh báo chủ động qua chuông. Cùng sự việc chỉ xuất hiện một lần, có liên kết đến màn hình xử lý. Không gửi email, không tự sửa dữ liệu. Không tạo cảnh báo lặp sau mỗi lần làm mới.

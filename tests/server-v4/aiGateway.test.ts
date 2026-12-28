@@ -32,6 +32,27 @@ describe('completeChat', () => {
     expect(JSON.parse(String(init.body)).tools).toBeUndefined();
   });
 
+  it('gửi chuỗi rỗng thay cho null trong lời gọi công cụ tới Workers AI, giữ nguyên tin nhắn khi chuyển dự phòng', async () => {
+    const cloudflare = { ...A, baseUrl: 'https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1' };
+    const toolCall = { id: 'call_1', type: 'function' as const, function: { name: 'tong_quan_kpi', arguments: '{}' } };
+    const messages = [
+      ...MESSAGES,
+      { role: 'assistant' as const, content: null, tool_calls: [toolCall] },
+      { role: 'tool' as const, content: '{"to_khai":37}', tool_call_id: toolCall.id },
+    ];
+    const fetchImpl = vi.fn(async (url: string, _init?: RequestInit) => url.startsWith(cloudflare.baseUrl)
+      ? fail(429)
+      : ok(reply('37 tờ khai')));
+
+    const result = await completeChat({ connections: [cloudflare, B], messages, fetchImpl });
+    const requestMessages = fetchImpl.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).messages);
+
+    expect(requestMessages[0]).toEqual([messages[0], { ...messages[1], content: '' }, messages[2]]);
+    expect(requestMessages[1]).toEqual(messages);
+    expect(messages[1].content).toBeNull();
+    expect(result.message.content).toBe('37 tờ khai');
+  });
+
   it('mọi kết nối đều lỗi: ném lỗi tiếng Việt kể từng lý do', async () => {
     const fetchImpl = vi.fn(async (url: string) => {
       if (url.startsWith('https://a.test')) return fail(401);

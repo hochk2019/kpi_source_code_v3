@@ -78,14 +78,14 @@ export default function DeclarationsListTab({
   // hiện ngay, không tốn một request nào (design 7.7). Điểm KPI tính đúng cách của bảng.
   const [exportProgress, setExportProgress] = useState(null);
   const [operatorReviewOpen, setOperatorReviewOpen] = useState(false);
-  const [payerOpen, setPayerOpen] = useState(() =>
-    signedIn && access?.canEditRows && new URLSearchParams(window.location.search).get("payers") === "1"
-  );
+  // Giữ yêu cầu mở qua lượt kiểm tra phiên. Hộp thoại chỉ được dựng sau khi có đủ quyền ở dưới.
+  const [payerOpen, setPayerOpen] = useState(() => new URLSearchParams(window.location.search).get("payers") === "1");
   const closePayers = () => {
     setPayerOpen(false);
     const target = new URL(window.location.href);
     if (!target.searchParams.has("payers")) return;
     target.searchParams.delete("payers");
+    target.searchParams.delete("payerNo");
     window.history.replaceState(window.history.state, "", target);
   };
   const handleExport = async () => {

@@ -670,6 +670,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     );
     const aiDeps: AiServiceDeps = {
       ...(declarationsPagePool ? {
+        learning: { pool: declarationsPagePool, teamsReader: persistence.teamsReader },
         readOperations: createOperationsReader(
           declarationsPagePool,
           async () => ({

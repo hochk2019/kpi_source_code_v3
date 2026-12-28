@@ -8,6 +8,7 @@ import { Check, Plus, Send, Sparkles, X } from "lucide-react";
 
 import { assistantApi } from "./assistantApi.js";
 import OperationsBrief from "./OperationsBrief.jsx";
+import LearningPanel from "./LearningPanel.jsx";
 import { asksAboutOperations, describePage, parseAssistantText } from "./assistantModel.js";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring";
@@ -19,6 +20,14 @@ const SUGGESTIONS = ["Kỳ đang xem khách nào giảm mạnh nhất?", "Còn t
 const SCOPED_SUGGESTIONS = ["Tổng quan KPI kỳ đang xem", "Có bao nhiêu phiếu điểm?", "Xếp hạng KPI kỳ đang xem"];
 const LEARNING_STATUS = { pending: "Chờ quản trị viên duyệt", approved: "Đã áp dụng", rejected: "Không dùng" };
 const dmy = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso || "") ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
+
+function learningQuestion(input) {
+  const text = input.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("đ", "d");
+  if (text.includes("xu huong van hanh")) return "trends";
+  if (text.includes("goi y da duyet")) return "suggestions";
+  if (text.includes("kinh nghiem van hanh")) return "history";
+  return "";
+}
 
 function readStored() {
   try {
@@ -139,6 +148,7 @@ function Notebook({api}) {
 
 export function AssistantWidget({ userKey = "", api = assistantApi }) {
   const [operations, setOperations] = useState(0);
+  const [learning, setLearning] = useState(null);
   const [notebook,setNotebook]=useState(false);
   const [external,setExternal]=useState(false);
   const [status, setStatus] = useState(null);
@@ -160,6 +170,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
     sessionRef.current += 1;
     const session = sessionRef.current;
     setStatus(null);
+    setLearning(null);
     setOperations(0);
     setBriefingBusy(false);
     setNotebook(false);
@@ -174,7 +185,15 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
     api.status().then(
       (next) => {
         if (cancelled || session !== sessionRef.current || userRef.current !== userKey) return;
-        setStatus(next);
+        setStatus({...next,userKey});
+        const target = new URL(window.location.href);
+        if (next?.learningAvailable && target.searchParams.get("aiSuggestions") === "1") {
+          target.searchParams.delete("aiSuggestions");
+          window.history.replaceState(window.history.state, "", target);
+          setOpen(true);
+          setLearning({tab:"suggestions",key:Date.now()});
+          return;
+        }
         // Chuyển trang bằng liên kết trong câu trả lời làm tải lại ứng dụng: mở lại đúng cuộc đang nói.
         const stored = readStored();
         if (next?.canUse && stored.user === userKey && stored.open) {
@@ -199,7 +218,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   }, [api, userKey]);
 
   useEffect(() => {
-    if (status?.canUse) writeStored({ user: userKey, open, conversationId });
+    if (status?.canUse && status.userKey === userKey) writeStored({ user: userKey, open, conversationId });
   }, [status, userKey, open, conversationId]);
 
   useEffect(() => {
@@ -239,6 +258,20 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   const send = async (raw) => {
     const question = String(raw ?? input).trim();
     if (!question || busy) return;
+    setLearning(null);
+    const tab = learningQuestion(question);
+    if (tab) {
+      setInput("");
+      if (!status.learningAvailable) {
+        setMessages(current => [...current, { id: "local-" + Date.now(), role: "assistant", text: "Tài khoản này chưa thể xem kinh nghiệm vận hành." }]);
+        return;
+      }
+      setOperations(0);
+      setNotebook(false);
+      setLearning({tab, key: Date.now()});
+      if (listRef.current) listRef.current.scrollTop = 0;
+      return;
+    }
     if (status.localAvailable && asksAboutOperations(question)) {
       setInput("");
       if (!status.operationsAvailable) {
@@ -337,6 +370,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   };
 
   const startNew = () => {
+    setLearning(null);
     setOperations(0);
     setExternal(false);
     setBriefingBusy(false);
@@ -347,7 +381,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
     inputRef.current?.focus();
   };
 
-  if (!status?.canUse) return null;
+  if (!status?.canUse || status.userKey !== userKey) return null;
   const page = describePage(typeof window === "undefined" ? "" : window.location.search);
 
   return (
@@ -374,7 +408,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                 <Sparkles size={16} aria-hidden="true" className="text-ds-accent" />
                 <h2 className="text-sm font-semibold">Trợ lý KPI</h2>
                 <span className="flex-1" />
-                {status.localAvailable?<button type="button" aria-expanded={notebook} className={SMALL_BUTTON} onClick={()=>setNotebook(v=>!v)}>Sổ tay</button>:null}
+                {status.localAvailable?<button type="button" aria-expanded={notebook} className={SMALL_BUTTON} onClick={()=>{setLearning(null);setNotebook(v=>!v);}}>Sổ tay</button>:null}
                 <button type="button" className={SMALL_BUTTON} onClick={startNew}><Plus size={14} aria-hidden="true" />Cuộc mới</button>
                 <button type="button" className={`${SMALL_BUTTON} px-2`} aria-label="Đóng trợ lý" onClick={() => setOpen(false)}><X size={16} aria-hidden="true" /></button>
               </header>
@@ -382,10 +416,22 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
 
               <div ref={listRef} className="grid content-start gap-3 overflow-y-auto overscroll-contain px-3 py-3 text-[13.5px] leading-relaxed" aria-live="polite">
                 {notebook?<Notebook key={userKey} api={api}/>:null}
-                {status.operationsAvailable && (
-                  <div className="border-b border-ds-border-subtle pb-2">
-                    <button type="button" className={SMALL_BUTTON} aria-expanded={operations > 0}
-                      onClick={() => setOperations(v => v ? 0 : 1)}>Bản tin vận hành</button>
+                {(status.operationsAvailable || status.learningAvailable) && (
+                  <div className="min-w-0 border-b border-ds-border-subtle pb-2">
+                    <div className="flex flex-wrap gap-2">
+                      {status.operationsAvailable && <button type="button" className={SMALL_BUTTON} aria-expanded={operations > 0}
+                        onClick={() => {setLearning(null);setOperations(v => v ? 0 : 1);}}>Bản tin vận hành</button>}
+                      {status.learningAvailable && <button type="button" className={SMALL_BUTTON + " max-lg:min-h-11 lg:min-h-9"} aria-expanded={!!learning}
+                        onClick={() => {setNotebook(false);setOperations(0);setLearning(learning ? null : {tab:"history",key:Date.now()});}}>Kinh nghiệm</button>}
+                    </div>
+                    {learning && status.learningAvailable && <LearningPanel
+                      key={learning.key} api={api} initialTab={learning.tab} configured={status.configured}
+                      onNavigate={() => {
+                        writeStored({user:userKey,open:false,conversationId});
+                        setOpen(false);
+                        setLearning(null);
+                      }}
+                    />}
                     {operations > 0 && (
                       <OperationsBrief key={operations} api={api} onNavigate={() => {
                         writeStored({user: userKey, open: false, conversationId});

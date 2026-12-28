@@ -1,5 +1,21 @@
 ## Handoff
 
+Goal — Nghiệm thu Trợ lý AI đợt 5–7 và thứ tự nhà cung cấp trên môi trường thử.
+Done — Groq ưu tiên 1, Cloudflare dự phòng 2, Gemini tắt. Bản sửa định dạng tin nhắn Cloudflare đã chạy ở API thử.
+Verify — Hai kết nối vượt qua nút Thử. Hai mô hình trả 37 tờ, 63,5 điểm kèm nguồn khi thử Groq bình thường và khi mô phỏng Groq trả 429. Tra cứu nội bộ khớp báo cáo tháng 12 với 2.189 tờ và 4.450,8 điểm. Toàn dự án đạt 8.747 ca, 2 ca cần PostgreSQL riêng không chạy.
+Risk — Gemini trả 402 với Flash-Lite 3.5 và 3.1. Trong bài thử trước Cloudflare tự nêu ngày kỳ trước dù mẫu không cung cấp.
+Decision — Tắt tự tạo bản tin sáng trong kho thử để lượt gọi API phát sinh theo thao tác. Giữ thiết lập và khóa trong kho thử.
+Next — Kiểm tra dự án Gemini trong AI Studio nếu cần thêm phương án dự phòng. Xem kết quả tại .kiro/specs/ai-assistant/progress.md.
+
+Goal — 892c7e89 đã chốt đợt 3 và 4. cng-sgaz học từ quyết định, cng-ge4k phân tích xu hướng, cng-2k05 duyệt gợi ý.
+Done when — Có nguồn kiểm chứng, dùng được khi mất API và khi có kết nối, kiểm tra tờ mới, bảo toàn dữ liệu nghiệp vụ và KPI tại 4180/5001.
+Open decisions — Lan chọn chỉ tự gợi ý sau duyệt, người quản trị xác nhận ở trang nghiệp vụ. Không push, không cập nhật Docker.
+Done — Đóng cng-sgaz, cng-ge4k và cng-2k05. Trợ lý → Kinh nghiệm trên 4180.
+Verify — 8.744 ca toàn dự án đạt, 2 ca yêu cầu PostgreSQL riêng. Sau sửa liên kết chạy lại 151 ca đạt. Kiểm tra kiểu, lint và biên dịch đạt. Kho thử và KPI ba kỳ khớp. Xem .kiro/specs/ai-assistant/progress.md.
+Risk — Nhà cung cấp được mô phỏng. 63 nhóm lịch sử trên kho thử chưa có nhóm đủ bằng chứng. Đã dọn mẫu kiểm thử.
+Decision — 30 ngày, sớm nhất 01/12/2026. Tối thiểu 5 lần nhất trí. Chỉ gợi ý cho tờ mới, không tự sửa điểm hay nghiệp vụ.
+Next — Lan có thể kiểm tra ở 4180. Không push hay triển khai.
+
 Goal — cng-0tgf. Bản tin vận hành trong Trợ lý. Đợt 1 và 2 đã commit cục bộ ở a84ba2f4.
 Done when — Người quản trị xem ECUS, tờ lệch, bên thuê, lịch gửi và sao lưu theo quyền. Mở đúng danh sách. Đối chiếu KPI trước và sau trên 4180/5001.
 Open decisions — Lan đã chọn cảnh báo chủ động trên chuông, gộp sự việc trùng và mở nơi xử lý. Không push, không cập nhật Docker.
@@ -1594,6 +1610,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-sgaz, cng-ge4k và cng-2k05 đã đóng sau nghiệm thu. Xem Handoff.
 
 -- cng-0tgf và cng-qpst đã đóng sau nghiệm thu trên kho thử. Xem Handoff.
 

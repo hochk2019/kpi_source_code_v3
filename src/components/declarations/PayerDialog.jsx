@@ -16,8 +16,13 @@ function optionsFor(rows) {
 }
 
 export default function PayerDialog({ onClose, onChanged }) {
-  const [filter, setFilter] = useState({ q: "", page: 1 });
-  const [query, setQuery] = useState("");
+  const [initial] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const no = params.get("payerNo") || "";
+    return params.get("payers") === "1" && /^\d{1,30}$/.test(no) ? no : "";
+  });
+  const [filter, setFilter] = useState({ q: initial, page: 1 });
+  const [query, setQuery] = useState(initial);
   const [data, setData] = useState(null);
   const [ids, setIds] = useState([]);
   const [payer, setPayer] = useState("");
@@ -28,7 +33,7 @@ export default function PayerDialog({ onClose, onChanged }) {
   const selected = items.filter(r => ids.includes(r.id));
   const options = optionsFor(selected);
   const primary = selected[0]?.decision.candidates[0]?.taxCode;
-  const suggestion = primary && selected.every(r => r.decision.candidates[0]?.taxCode === primary) ? primary : "";
+  const suggestion = !initial && primary && selected.every(r => r.decision.candidates[0]?.taxCode === primary) ? primary : "";
   const choice = payer || suggestion;
   const select = next => { setIds(next); setPayer(""); setNotice(""); };
 
@@ -97,7 +102,7 @@ export default function PayerDialog({ onClose, onChanged }) {
               <td className="whitespace-nowrap p-2">{r.number}{r.branch ? " / " + r.branch : ""}
                 <span className="block text-xs text-ds-text-secondary">{formatDisplayDate(r.day)}</span></td>
               <td className="p-2">{r.company}<span className="block text-xs text-ds-text-secondary">{r.mst}</span></td>
-              <td className="p-2">{r.decision.candidates[0]?.name || "—"}</td>
+              <td className="p-2">{initial ? "Chọn sau khi kiểm tra" : r.decision.candidates[0]?.name || "—"}</td>
             </tr>)}</tbody>
           </table>
         </div>

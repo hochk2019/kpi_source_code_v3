@@ -2,6 +2,8 @@
 
 ## Trợ lý AI
 
+Đã nghiệm thu cng-sgaz, cng-ge4k và cng-2k05. [Cách dùng và giới hạn của gợi ý](../.kiro/specs/ai-assistant/progress.md).
+
 Đã nghiệm thu cng-9ktz và cng-4amg trên kho thử. Trợ lý tra cứu theo quyền, tách sổ tay cá nhân và dùng chung, giải thích trong bốn hồ sơ. [Kết quả và giới hạn](../.kiro/specs/ai-assistant/progress.md).
 
 Đợt 3 và 4 gồm bản tin vận hành cng-0tgf và cảnh báo trên chuông cng-qpst. Đã kiểm tra 5 đích điều hướng trên kho thử. [Cách dùng](../.kiro/specs/ai-assistant/progress.md).

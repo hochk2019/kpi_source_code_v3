@@ -110,6 +110,16 @@ afterEach(() => {
 });
 
 describe("DeclarationsListTab — tải trang", () => {
+  it("giữ yêu cầu mở tờ từ gợi ý trong lúc máy chủ đang xác minh quyền", async () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list&payers=1&payerNo=100000000123");
+    const view = renderTab({access:ACCESS_GUEST,signedIn:false});
+    expect(screen.queryByRole("dialog", {name:"Xác nhận bên thuê"})).toBeNull();
+    view.rerender(<DeclarationsListTab access={ACCESS_STAFF} signedIn />);
+    const dialog = await screen.findByRole("dialog", {name:"Xác nhận bên thuê"});
+    expect(screen.getByLabelText("Tìm tờ chờ xác nhận").value).toBe("100000000123");
+    fireEvent.keyDown(dialog,{key:"Escape",code:"Escape"});
+    await waitFor(()=>expect(window.location.search).not.toContain("payerNo"));
+  });
   it("liên kết bên thuê mở đúng hộp thoại rồi bỏ dấu mở khi đóng, giữ bộ lọc", async () => {
     window.history.replaceState(null, "", "/?tab=import&importTab=list&payers=1&type=A11");
     renderTab();

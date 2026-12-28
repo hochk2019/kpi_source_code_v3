@@ -47,6 +47,14 @@ beforeEach(() => {
 });
 
 describe('route /api/v4/ai', () => {
+  it('kinh nghiệm không lộ cho người được cấp quyền trò chuyện hay khi chưa cài nguồn', async () => {
+    const { app, fetchImpl } = createApp();
+    const url = BASE + '/learning';
+    await request(app).get(url).expect(401);
+    await request(app).get(url + '?role=admin').set(as('duoccap')).expect(403);
+    await request(app).get(url).set(as('admin')).expect(503);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it('bản tin vận hành dùng phiên quản trị và không cần kết nối AI', async () => {
     const { app, fetchImpl, readOperations } = createApp();
     const url = BASE + '/operations';

@@ -99,6 +99,11 @@ export async function completeChat(input: {
   }
   const attempts: GatewayAttempt[] = [];
   for (const connection of input.connections) {
+    // Workers AI yêu cầu content là chuỗi, kể cả khi assistant chỉ gọi công cụ.
+    const workersAi = /^https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/[^/]+\/ai\/v1\/*$/i.test(connection.baseUrl.trim());
+    const messages = workersAi
+      ? input.messages.map((message) => message.role === 'assistant' && message.content === null ? { ...message, content: '' } : message)
+      : input.messages;
     let response: Response;
     try {
       response = await fetchImpl(endpoint(connection.baseUrl, '/chat/completions'), {
@@ -106,7 +111,7 @@ export async function completeChat(input: {
         headers: headers(connection),
         body: JSON.stringify({
           model: connection.model,
-          messages: input.messages,
+          messages,
           ...(input.tools?.length ? { tools: input.tools, tool_choice: 'auto' } : {}),
           temperature: 0.2,
           max_tokens: MAX_OUTPUT_TOKENS,

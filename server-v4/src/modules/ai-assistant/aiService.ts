@@ -4,6 +4,11 @@
 // nhận và đi qua đúng dịch vụ sẵn có với quyền của chính người đó.
 
 import { randomUUID } from 'node:crypto';
+import type { PgTransactionPool } from '../../persistence/postgresTransaction.js';
+import { vietnamDay } from '../ecus-operators/operatorEvidence.js';
+import { readHistory } from './aiHistory.js';
+import { readTrends } from './aiTrends.js';
+import { patternsFor, decidePattern, savedRules } from './aiPatternRules.js';
 import { aliases, personal, privateQuestion, scopedReport, scopeName, visible } from './aiPrivacy.js';
 import { filtersFor, localOnly, localReply } from './aiLocal.js';
 
@@ -26,6 +31,7 @@ export class AiHttpError extends Error {
 export type AiEventWriter = { record(event: { area: string; action: string; actor?: string | null; subject?: string | null; summary: string; payload?: Record<string, unknown> }): Promise<void> };
 
 export type AiServiceDeps = {
+  learning?: { pool: PgTransactionPool; teamsReader: { readTeamRoster(): Promise<unknown> } };
   readOperations?: ReturnType<typeof import('./aiOperations.js').createOperationsReader>;
   readEvidence?: ReturnType<typeof import('./aiEvidence.js').createEvidenceReader>;
   store: AiStore;
@@ -104,6 +110,7 @@ export class AiService {
     const briefing = canUse && actor ? await this.deps.store.readBriefing(actor.username, localDay(this.now())) : null;
     return {
       canUse,
+      ...(this.canLearn(actor) && this.deps.learning ? { learningAvailable: true } : {}),
       ...(canUse && actor?.role === 'admin' && this.deps.readOperations ? { operationsAvailable: true } : {}),
       ...(canUse && actor ? {localAvailable:true,scope:scopeName(actor)}:{}),
       canManage: Boolean(actor && actor.permissions.accountManage === true),
@@ -112,11 +119,93 @@ export class AiService {
     };
   }
 
+  private canLearn(actor: AiActor | null) {
+    return actor?.role === 'admin' &&
+      ['aiUse','accountManage','importEdit','mstEdit','adjustApprove'].every(key => actor.permissions[key] === true);
+  }
+
+  private learningSource(input: AiActor | null) {
+    const actor = this.requireUse(input);
+    if (!this.canLearn(actor)) throw new AiHttpError(403, 'forbidden', 'Chỉ quản trị viên đủ quyền nghiệp vụ được xem kinh nghiệm.');
+    if (!this.deps.learning) throw new AiHttpError(503, 'unavailable', 'Máy chủ chưa hỗ trợ học từ lịch sử.');
+    return { ...this.deps.learning, actor, today: vietnamDay(this.now()) };
+  }
+
+  async learning(input: AiActor | null) {
+    const { pool, teamsReader, today } = this.learningSource(input);
+    const history = await readHistory(pool, teamsReader, today);
+    const patterns = patternsFor(history, await savedRules(pool));
+    const { trends, guidance } = await readTrends(pool, today);
+    return { from: history.from, to: history.to, patterns, trends, guidance };
+  }
+
+  async decidePattern(input: AiActor | null, body: unknown) {
+    const { pool, teamsReader, today, actor } = this.learningSource(input);
+    const history = await readHistory(pool, teamsReader, today);
+    const result = await decidePattern(pool, history, await savedRules(pool), actor.username, body);
+    if (result === 'stale') throw new AiHttpError(409, 'stale', 'Bằng chứng hoặc quyết định đã thay đổi. Hãy tải lại.');
+    if (result !== 'ok') throw new AiHttpError(400, 'invalid', 'Kiểm tra điều kiện duyệt và số lần tối thiểu.');
+    return { ok: true };
+  }
+
+  private async dailyLimit(actor:AiActor, settings:AiSettings) {
+    if (!settings.dailyQuestionLimit) return false;
+    const start = new Date(vietnamDay(this.now())+'T00:00:00+07:00').toISOString();
+    const messages = await this.deps.store.countQuestionsSince(actor.username,start);
+    // Lượt diễn giải có ghi nhận sử dụng, không tạo tin nhắn trong cuộc trò chuyện.
+    const usage = this.deps.learning ? (await this.deps.store.usageByUser(start)).find(r=>r.username===actor.username) : null;
+    return Math.max(messages,usage?.questions??0)>=settings.dailyQuestionLimit;
+  }
+
+  async explainTrends(input: AiActor | null) {
+    const { pool, today, actor } = this.learningSource(input);
+    const { facts, guidance } = await readTrends(pool, today);
+    const local = { external: false, text: guidance };
+    const settings = await this.deps.store.readSettings();
+    if (await this.monthlyBudgetExhausted(settings)) return local;
+    const connections = await this.activeConnections();
+    if (!connections.length) return local;
+    if (await this.dailyLimit(actor,settings)) return local;
+    try {
+      const result = await completeChat({
+        connections, fetchImpl: this.deps.fetchImpl, timeoutMs: 15000,
+        messages: [
+          {role:'system', content:'Phân tích số đếm hai tuần liên tiếp before và after. volume là số tờ, missing chưa gán, mismatch lệch người, pending chờ bên thuê, pendingSlips là phiếu chờ tháng này, shifts là số nhóm thay người truyền. Nêu tối đa ba việc ưu tiên bằng tiếng Việt, không kết luận nguyên nhân hay thay đổi điểm. Không đưa liên kết.'},
+          {role:'user', content:JSON.stringify(facts)},
+        ],
+      });
+      await this.deps.store.addUsage({username:actor.username, connectionName:result.connectionName,kind:'chat',...result.usage});
+      const answer = result.message.content?.trim();
+      return answer ? {external:true, text:answer.slice(0,1500)} : local;
+    } catch (error) {
+      if (error instanceof AiGatewayError) return local;
+      throw error;
+    }
+  }
+
   async operations(actorInput: AiActor | null) {
     const actor = this.requireUse(actorInput);
     if (actor.role !== 'admin') throw new AiHttpError(403, 'forbidden', 'Bản tin vận hành dành cho quản trị viên.');
     if (!this.deps.readOperations) throw new AiHttpError(503, 'unavailable', 'Máy chủ chưa hỗ trợ bản tin vận hành.');
-    return this.deps.readOperations(actor);
+    const snapshot = await this.deps.readOperations(actor);
+    if (this.deps.learning && this.canLearn(actor)) {
+      const link = {
+        id:'learned-suggestions', title:'Gợi ý đã duyệt', action:'Xem gợi ý',
+        href:'/?section=operations&tab=import&importTab=list&aiSuggestions=1',
+      };
+      try {
+        const {pool,teamsReader}=this.deps.learning;
+        const saved=await savedRules(pool);
+        if(saved.some(s=>s.decision.status==='approved')){
+          const history=await readHistory(pool,teamsReader,vietnamDay(this.now()));
+          const n=patternsFor(history,saved).reduce((sum,p)=>sum+p.matchCount,0);
+          if(n) snapshot.items.push({...link,level:'warning',detail:n+' gợi ý cho tờ mới cần xác nhận.'});
+        }
+      } catch {
+        snapshot.items.push({...link,level:'unknown',detail:'Chưa đọc được gợi ý. Hãy tải lại.'});
+      }
+    }
+    return snapshot;
   }
 
   // ---- hỏi đáp ----
@@ -233,8 +322,7 @@ export class AiService {
 
     const now = this.now();
     const settings = await this.deps.store.readSettings();
-    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    if (settings.dailyQuestionLimit > 0 && (await this.deps.store.countQuestionsSince(actor.username, dayStart)) >= settings.dailyQuestionLimit) {
+    if (await this.dailyLimit(actor,settings)) {
       throw new AiHttpError(429, 'daily_limit', `Hôm nay bạn đã hỏi đủ ${settings.dailyQuestionLimit} câu. Mai hỏi tiếp, hoặc nhờ quản trị viên nâng giới hạn.`);
     }
     const context = input.context && typeof input.context === 'object' ? input.context : {};

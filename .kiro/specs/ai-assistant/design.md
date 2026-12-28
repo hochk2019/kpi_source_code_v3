@@ -1,5 +1,11 @@
 # Tra cứu có nguồn
 
+## Kinh nghiệm vận hành
+
+Đợt 5–7 dùng [bốn nguồn nội bộ](learning.md). Dữ liệu ví dụ, tỷ lệ và tờ cần xem được tính lại khi đọc. Chỉ lưu quyết định duyệt, bỏ qua hoặc dừng trong ai_actions loại pattern_rule đã hoàn tất, không đi vào hàng chờ thao tác nghiệp vụ. Kiểm tra phiên bản và cập nhật có điều kiện tránh ghi đè quyết định ở máy khác. Đổi ngưỡng giữ mốc duyệt, kích hoạt lại đặt mốc mới. Xóa quyết định giữ nguyên dữ liệu nguồn. Không cần thay đổi cấu trúc bảng.
+
+Chuông chỉ đọc lịch sử khi có quy tắc đã duyệt và tài khoản đủ quyền. Mỗi lần kiểm tra chỉ hiện một mục gợi ý tổng hợp. Khi mở danh sách, liên kết đến đúng tờ, không điền sẵn đại lý. Dữ liệu có thể thay đổi sau khi mở. Bấm Tải lại để kiểm tra lại.
+
 ## Bản tin và chuông
 
 Tham khảo [lịch sử làm mới của Power BI](https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-data) để tách giờ kiểm tra với lần đồng bộ thành công. Theo nguyên tắc [nhóm và khử trùng cảnh báo của Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/), chuông hiển thị theo nhóm việc hiện tại, không cộng dồn từng lần kiểm tra.
