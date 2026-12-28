@@ -170,5 +170,10 @@ export function aliases() {
         return v;
       return hide(v);
     });
-  return { encode, resolve: (value: string) => value.replace(/\[Mã \d+\]/g, (key) => originals.get(key) ?? key) };
+  // Nhà cung cấp có thể đổi khoảng trắng thường thành khoảng trắng hẹp khi viết số.
+  return {
+    encode,
+    resolve: (value: string) =>
+      value.replace(/\[Mã[^\S\r\n]*(\d+)\]/gi, (key, number: string) => originals.get('[Mã ' + number + ']') ?? key),
+  };
 }

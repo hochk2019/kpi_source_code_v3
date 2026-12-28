@@ -88,7 +88,10 @@ describe('AiService.chat — hỏi số liệu qua công cụ', () => {
     await connect(t.service);
     const out = await t.service.chat(ADMIN, { message: 'Khách nào giảm?', context: { page: 'Báo cáo KPI · Theo doanh nghiệp', from: '2026-12-01', to: '2026-12-31' } });
 
-    expect(out.message).toMatchObject({ role: 'assistant', text: expect.stringContaining('[Nguồn báo cáo KPI]'), connectionName: 'Chính', steps: [{ label: 'Đọc doanh nghiệp kỳ 01/12/2026–31/12/2026 (lọc: giảm)' }] });
+    expect(out.message).toMatchObject({ role: 'assistant', text: expect.stringContaining('[Nguồn báo cáo KPI]'), connectionName: 'Chính', steps: [
+      { label: 'Đọc doanh nghiệp kỳ 01/12/2026–31/12/2026 (lọc: giảm)' },
+      { label: 'Đã kiểm tra số và kỳ với báo cáo trong lượt này' },
+    ] });
     const system = t.requests[0].body.messages[0].content;
     expect(system).toContain("Người hỏi: quản trị viên");
     expect(system).toContain('Đang xem: Báo cáo KPI · Theo doanh nghiệp');
@@ -108,6 +111,65 @@ describe('AiService.chat — hỏi số liệu qua công cụ', () => {
     await expect(t.service.readConversation(LEAD, out.conversationId)).rejects.toThrow('Không tìm thấy cuộc trò chuyện.');
   });
 
+  it('lấy tổng tờ và điểm trực tiếp từ báo cáo, kể cả khi đang chọn dùng kết nối AI', async () => {
+    const t = setup([say('Tổng 21,5 tờ và 10 điểm.')]);
+    await connect(t.service);
+    const out = await t.service.chat(ADMIN, {
+      message: 'Tổng quan KPI kỳ này có bao nhiêu tờ khai và bao nhiêu điểm?',
+    });
+    expect(out.message.text).toContain('10 tờ khai, 21,5 điểm KPI');
+    expect(out.message.text).toContain('view=overview');
+    expect(out.message.connectionName).toBe('Nội bộ');
+    expect(t.requests).toHaveLength(0);
+  });
+
+  it('kiểm tra số và ngày trước khi hiển thị, đối chiếu nội bộ nếu AI bịa dù đã gọi công cụ', async () => {
+    const t = setup([
+      call('kpi_hai_quan', {}),
+      say('Chi cục [Mã 1] có 999 tờ từ 15/11/2025. [Xem báo cáo](/?tab=reports&view=hq)'),
+    ]);
+    await connect(t.service);
+    const { message } = await t.service.chat(ADMIN, { message: 'Chi cục nào có nhiều tờ khai?' });
+    expect(message.text).toContain('HQ Bắc Ninh (mã 18A3) — 8 tờ');
+    expect(message.text).toContain('view=hq');
+    expect(message.text).not.toMatch(/999 tờ|15\/11\/2025/);
+    expect(message.steps).toContainEqual({ label: 'Đã tra lại số liệu trong báo cáo nội bộ' });
+    expect(message.connectionName).toBe('Nội bộ');
+    expect((await t.store.usageByUser('2026-01-01'))[0]?.tokens).toBe(180);
+  });
+
+  it('tra lại kỳ đang xem nếu AI gọi báo cáo sai kỳ dù câu trả lời dùng số có trong nguồn', async () => {
+    const t = setup([
+      call('kpi_hai_quan', { tu_ngay: '2025-10-01', den_ngay: '2025-10-31' }),
+      say('Chi cục [Mã 1] có 8 tờ từ 01/10/2025 đến 31/10/2025.'),
+    ]);
+    await connect(t.service);
+    const { message } = await t.service.chat(ADMIN, { message: 'Cho xem tờ khai theo chi cục hải quan' });
+    expect(message.text).not.toContain('2025');
+    expect(message.text).toContain('HQ Bắc Ninh (mã 18A3) — 8 tờ');
+    expect(message.text).toContain('from=2026-12-01&to=2026-12-31');
+    expect(message.connectionName).toBe('Nội bộ');
+  });
+
+  it('thử tra cứu nội bộ nếu AI trả số liệu khi chưa đọc báo cáo', async () => {
+    const t = setup([say('Chi cục này có 999 tờ.')]);
+    await connect(t.service);
+    const { message } = await t.service.chat(ADMIN, { message: 'Xem số tờ khai theo hải quan' });
+    expect(message.text).toContain('HQ Bắc Ninh (mã 18A3) — 8 tờ');
+    expect(message.text).not.toContain('999');
+    expect(message.connectionName).toBe('Nội bộ');
+  });
+
+  it('giữ cả số tờ hai kỳ khi tra lại câu hỏi doanh nghiệp giảm', async () => {
+    const t = setup([call('kpi_doanh_nghiep', { loc: 'giam' }), say('Doanh nghiệp này giảm 999 tờ.')]);
+    await connect(t.service);
+    const { message } = await t.service.chat(ADMIN, { message: 'Doanh nghiệp nào có số tờ khai giảm trong kỳ này?' });
+    expect(message.connectionName).toBe('Nội bộ');
+    expect(message.text).toContain('CÔNG TY A — 6 tờ, cùng kỳ trước 9 tờ (giảm 3 tờ)');
+    expect(message.text).not.toContain('999');
+    expect(message.text).toContain('view=companies');
+  });
+
   it('các công cụ đọc khác trả đúng số: tổng quan, nhân viên, chưa gán, kỳ này chưa có, hải quan, điểm cộng trừ', async () => {
     const t = setup([
       call('tong_quan_kpi', {}), call('kpi_nhan_vien', { ten: 'hang' }), call('kpi_doanh_nghiep', { loc: 'chua_gan' }),
@@ -120,8 +182,106 @@ describe('AiService.chat — hỏi số liệu qua công cụ', () => {
     expect(results[1].nhan_vien).toEqual([expect.objectContaining({ hang: 1, ten: 'Nguyễn Thị Hằng', to_khai: 6, diem_kpi: 11, diem_cong_tru: 2, tong_diem: 13, so_doanh_nghiep: 2 })]);
     expect(results[2].doanh_nghiep).toEqual([expect.objectContaining({ ten: 'CÔNG TY B', to_chua_gan: 2, nguoi_lam_nhieu_nhat: 'Nguyễn Thị Hằng', ty_le_nguoi_do: 100, trang_thai: 'mới' })]);
     expect(results[3].doanh_nghiep).toEqual([{ ten: 'CÔNG TY KOMOS', mst: '0900000009', ca_ky_truoc: 71, cung_ky_truoc: 47, to_cuoi_cung: '2026-11-30', dai_ly: '' }]);
-    expect(results[4].chi_cuc[0]).toMatchObject({ ten: 'HQ Bắc Ninh', to_khai: 8, ky_truoc: 10, to_chua_gan: 2 });
+    expect(results[4].chi_cuc[0]).toMatchObject({ ten: 'HQ Bắc Ninh (mã 18A3)', ma: '18A3', to_khai: 8, ky_truoc: 10, to_chua_gan: 2 });
     expect(results[5]).toMatchObject({ cho_duyet: 1, phieu: [expect.objectContaining({ nhan_vien: 'Nguyễn Thị Hằng', diem: 3, trang_thai: 'pending' })] });
+  });
+
+  it('hiển thị tên và mã chi cục khi nhà cung cấp đổi khoảng trắng trong bí danh', async () => {
+    const t = setup([call('kpi_hai_quan', {}), say('Chi cục [Mã\u202f1] có 8 tờ, 2 tờ chưa gán.')]);
+    await connect(t.service);
+    const out = await t.service.chat(ADMIN, { message: 'Cho xem tờ khai theo chi cục hải quan trong kỳ' });
+
+    expect(out.message.text).toContain('HQ Bắc Ninh (mã 18A3) có 8 tờ, 2 tờ chưa gán.');
+    expect(out.message.text).toContain('view=hq');
+    expect(t.requests[1].body.messages.at(-1)?.content).not.toMatch(/HQ Bắc Ninh|18A3|Nguyễn Thị Hằng/);
+  });
+
+  it('tra cứu nội bộ theo chi cục cũng hiện mã hải quan từ báo cáo', async () => {
+    const t = setup();
+    const out = await t.service.chat(ADMIN, { message: 'Tờ khai theo chi cục hải quan', context: { local: true } });
+
+    expect(out.message.text).toContain('HQ Bắc Ninh (mã 18A3) — 8 tờ');
+    expect(t.requests).toHaveLength(0);
+  });
+
+  it('trả chi cục nhiều tờ nhất và số chưa gán trên đúng dòng báo cáo', async () => {
+    const readReport = async () => ({ ...VIEW, summary: { ...VIEW.summary, offices: [
+      { maHq: '18A3', displayName: 'HQ Bắc Ninh', decls: 19, unassigned: 2 },
+      { maHq: '18BC', displayName: 'HQ Bắc Giang', decls: 11, unassigned: 6 },
+    ] } });
+    const t = setup([say('Không rõ mã hải quan.')], { readReport });
+    await connect(t.service);
+    const { message } = await t.service.chat(ADMIN, {
+      message: 'Chi cục hải quan nào có nhiều tờ khai nhất và bao nhiêu tờ chưa gán?',
+    });
+    expect(message.connectionName).toBe('Nội bộ');
+    expect(message.text).toContain('HQ Bắc Ninh (mã 18A3) — 19 tờ khai, 2 tờ chưa gán');
+    expect(message.text).not.toMatch(/18BC|6 tờ chưa gán/);
+    expect(message.text).toContain('view=hq');
+    expect(t.requests).toHaveLength(0);
+  });
+
+  it('trả người dẫn đầu KPI và số tờ theo đúng tiêu chí ngay cả khi đang bật AI bên ngoài', async () => {
+    const readReport = async () => ({ ...VIEW, staff: { items: [
+      { key: 'an', name: 'An', stats: { kpi: 21.5, decls: 6 } },
+      { key: 'binh', name: 'Bình', stats: { kpi: 19, decls: 12 } },
+      { key: '__unassigned_staff__', name: 'Chưa gán', stats: { kpi: 50, decls: 20 } },
+    ] } });
+    const t = setup([say('Vui lòng cung cấp tên nhân viên.')], { readReport });
+    await connect(t.service);
+    const first = await t.service.chat(ADMIN, { message: 'Nhân viên nào dẫn đầu KPI kỳ này?' });
+    expect(first.message.connectionName).toBe('Nội bộ');
+    expect(first.message.text).toContain('An — 21,5 điểm');
+    expect(first.message.text).not.toContain('Dẫn đầu số tờ khai');
+    const both = await t.service.chat(ADMIN, {
+      conversationId: first.conversationId,
+      message: 'Mình muốn hỏi nhân viên nào đang dẫn đầu KPI và lượng tờ khai',
+    });
+    expect(both.message.text).toContain('An — 21,5 điểm');
+    expect(both.message.text).toContain('Bình — 12 tờ khai');
+    expect(both.message.text).toContain('view=staff');
+    expect(both.message.text).not.toContain('Chưa gán');
+    expect(t.requests).toHaveLength(0);
+  });
+
+  it('xếp đồng hạng theo đúng quyền tổ và loại người chỉ đếm tờ khỏi nhóm dẫn đầu KPI', async () => {
+    const readReport = async () => ({ ...VIEW, staff: { items: [
+      { name: 'Bên ngoài', teamLabel: 'Tổ 1', stats: { decls: 25, kpi: 50 } },
+      { name: 'Quản lý', teamLabel: 'Tổ 2', countOnly: true, stats: { decls: 12, kpi: 40 } },
+      { name: 'An', teamLabel: 'Tổ 2', stats: { decls: 6, kpi: 21.5 } },
+      { name: 'Bình', teamLabel: 'Tổ 2', stats: { decls: 6, kpi: 21.5 } },
+    ] } });
+    const t = setup([], { readReport });
+    const result = await t.service.chat(LEAD, { message: 'Nhân viên nào dẫn đầu KPI kỳ này?' });
+    expect(result.message.text).toContain('An — 21,5 điểm');
+    expect(result.message.text).toContain('Bình — 21,5 điểm');
+    expect(result.message.text).toContain('Đồng dẫn đầu');
+    expect(result.message.text).not.toMatch(/Quản lý|Bên ngoài/);
+    expect(t.requests).toHaveLength(0);
+  });
+
+  it('tìm người có số tờ cao nhất trong toàn bộ bảng, kể cả ngoài 40 hạng đầu về KPI', async () => {
+    const readReport = async () => ({ ...VIEW, staff: { items: [
+      ...Array.from({ length: 41 }, (_, i) => ({ name: 'Nhân viên ' + i, stats: { decls: 3, kpi: 10 } })),
+      { name: 'Người nhiều tờ', stats: { decls: 90, kpi: 5 } },
+    ] } });
+    const t = setup([], { readReport });
+    const volume = await t.service.chat(ADMIN, { message: 'Ai có nhiều tờ khai nhất kỳ này?' });
+    expect(volume.message.text).toContain('Người nhiều tờ — 90 tờ khai');
+    expect(volume.message.text).not.toContain('Dẫn đầu KPI');
+    expect(t.requests).toHaveLength(0);
+  });
+
+  it('nói rõ khi kỳ chỉ có người đếm tờ, không có ai để xếp hạng điểm KPI', async () => {
+    const readReport = async () => ({ ...VIEW, staff: { items: [
+      { name: 'Quản lý', countOnly: true, stats: { decls: 9, kpi: 0 } },
+      { name: 'Chưa phát sinh', stats: { decls: 0, kpi: 0 } },
+    ] } });
+    const t = setup([], { readReport });
+    const out = await t.service.chat(ADMIN, { message: 'Nhân viên nào đứng đầu KPI và sản lượng?' });
+    expect(out.message.text).toContain('Chưa có dữ liệu để xếp hạng KPI trong kỳ này.');
+    expect(out.message.text).toContain('Quản lý — 9 tờ khai (chỉ đếm tờ)');
+    expect(out.message.text).not.toContain('Chưa phát sinh');
   });
 
   it('cng-tkoo: tổng đã gồm điều chỉnh, quản lý chỉ đếm tờ không chiếm hạng', async () => {

@@ -85,14 +85,14 @@ async function serviceWith(fetchImpl: typeof fetch) {
   });
   return { store, service };
 }
-it("chỉ diễn giải theo yêu cầu, không cho AI gọi công cụ hoặc nhận dữ liệu gốc", async () => {
+it("chỉ chọn thứ tự ưu tiên theo yêu cầu, không cho AI gọi công cụ hoặc nhận dữ liệu gốc", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now());
   const fetchImpl = vi.fn(
     async () =>
       new Response(
         JSON.stringify({
-          choices: [{ message: { role: "assistant", content: "Kiểm tra các tờ chưa gán." } }],
+          choices: [{ message: { role: "assistant", content: '["mismatch","missing"]' } }],
           usage: { prompt_tokens: 15, completion_tokens: 5 },
         }),
       ),
@@ -102,10 +102,12 @@ it("chỉ diễn giải theo yêu cầu, không cho AI gọi công cụ hoặc n
     status: 403,
   });
   expect(fetchImpl).not.toHaveBeenCalled();
-  expect(await service.explainTrends(admin)).toMatchObject({
+  const analysis = await service.explainTrends(admin);
+  expect(analysis).toMatchObject({
     external: true,
-    text: "Kiểm tra các tờ chưa gán.",
+    text: expect.stringContaining("10 tờ lệch người làm"),
   });
+  expect(analysis.text.indexOf("10 tờ lệch người làm")).toBeLessThan(analysis.text.indexOf("2 tờ chưa gán"));
   expect(JSON.stringify(fetchImpl.mock.calls)).not.toMatch(/0999000001|riêng|tool_choice/);
   expect(await store.tokensSince("2020-01-01")).toBe(20);
   await store.writeSettings({ ...(await store.readSettings()), dailyQuestionLimit: 1 }, "admin");
@@ -119,6 +121,21 @@ it("chỉ diễn giải theo yêu cầu, không cho AI gọi công cụ hoặc n
   );
   expect((await service.explainTrends(admin)).external).toBe(false);
   expect(fetchImpl).toHaveBeenCalledOnce();
+});
+
+it.each([
+  'Phiếu chờ tăng 500% và do trưởng tổ chậm duyệt.',
+  '["unavailable"]',
+  '["mismatch","mismatch"]',
+  '["mismatch","missing","pending","shifts"]',
+])("dùng hướng dẫn nội bộ nếu AI trả lời ngoài danh sách việc đủ căn cứ (%s)", async (content) => {
+  const { service } = await serviceWith(async () => new Response(JSON.stringify({
+    choices: [{ message: { role: "assistant", content } }],
+  })));
+  const result = await service.explainTrends(admin);
+  expect(result.external).toBe(false);
+  expect(result.text).toContain("10 tờ lệch người làm");
+  expect(result.text).not.toMatch(/500%|do trưởng tổ/);
 });
 it("khi mất kết nối, trả về hướng dẫn nội bộ", async () => {
   const { service } = await serviceWith(async () => {

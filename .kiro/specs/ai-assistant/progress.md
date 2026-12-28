@@ -88,3 +88,28 @@ Toàn bộ 790 tệp kiểm thử đạt với 8.699 ca thành công, 0 lỗi. H
 - Nút Thử trả thành công cho Groq trong 585 ms và Cloudflare trong 1.216 ms. Với số liệu giả, Groq trả đúng 37 tờ và 63,5 điểm kèm nguồn trong 1,55 giây. Khi mô phỏng Groq trả mã 429, Cloudflare trả đúng kết quả trong 8,77 giây.
 - Đọc được trạng thái, bản tin vận hành và Kinh nghiệm qua API thử. Câu hỏi tra cứu nội bộ tháng 12 trả đúng 2.189 tờ và 4.450,8 điểm theo báo cáo, kèm liên kết nguồn. Đọc lại được lịch sử hỏi đáp và đã dọn hội thoại kiểm thử.
 - `pnpm test:safe:all` đạt 795 tệp và 8.747 ca. Hai ca yêu cầu cơ sở PostgreSQL riêng được bỏ qua theo điều kiện có sẵn.
+
+## Kịch bản kiểm chứng trợ lý với AI đang bật
+
+Groq đứng thứ nhất, Cloudflare đứng thứ hai. Các lượt gọi thật bên dưới dùng bộ số liệu hư cấu. Kho thử được dùng để đọc trạng thái và danh sách Kinh nghiệm.
+
+| Kịch bản | Tiêu chí đạt và kết quả |
+|---|---|
+| Tổng quan KPI | Tra từ báo cáo, trả 37 tờ và 63,5 điểm kèm liên kết. |
+| Dẫn đầu KPI và số tờ | Trả hai người khác nhau theo hai tiêu chí trong bộ mẫu. |
+| Chi cục nhiều tờ nhất và chưa gán | Trả mã ZZ01, 27 tờ và 4 tờ chưa gán từ cùng dòng báo cáo. |
+| Doanh nghiệp giảm tờ | Trả 16 tờ kỳ này, 24 tờ cùng kỳ trước, giảm 8 tờ. Lượt xác nhận cuối qua Groq tra lại nội bộ khi câu diễn giải chưa khớp. |
+| Phiếu chờ duyệt và tổng điểm đã tính | Cloudflare trả 2 phiếu chờ, 7 điểm đã tính và liên kết nguồn. |
+| Ưu tiên soát xu hướng | Groq chọn việc kiểm tra từ nguồn. Phần tờ lệch dùng 21 và 7 ở hai tuần tương ứng. Không dựng số tuần trước cho phiếu đang chờ. |
+| Xu hướng qua Cloudflare | Chọn được việc kiểm tra từ đúng danh sách. Hệ thống tự điền số và lời giải thích từ nguồn nội bộ. |
+| Groq báo hết lượt | Mô phỏng mã 429. Cloudflare tiếp nhận. Câu doanh nghiệp giảm vẫn trả đủ số hai kỳ sau bước tra lại nguồn. |
+
+Đã thêm hồi quy cho câu hỏi chi cục, câu so sánh doanh nghiệp sau khi quay về tra cứu nội bộ, và việc từ chối mã ưu tiên không có trong nguồn hoặc lặp lại. Nhánh ECUS và Kinh nghiệm đã kiểm tra các trường hợp thiếu dấu vết XML, năm lần nhất trí, quyết định trái chiều, và gợi ý chỉ vào tờ mới. Kết quả gồm 80 ca máy chủ và 37 ca giao diện đạt.
+
+Kho thử có 63 nhóm lịch sử, 0 nhóm đủ điều kiện và 0 quy tắc được duyệt. Dữ liệu mẫu không được đưa vào lịch sử học. Giữ quy trình quản trị viên duyệt quy tắc gợi ý và xác nhận từng tờ trước khi cập nhật nghiệp vụ.
+
+## Nghiệm thu cuối trước cập nhật Docker
+
+- Kiểm tra giao diện 4180 và API 5001. Hai kết nối Groq, Cloudflare trả lời nút Thử. Ba câu tra cứu Tổng quan, người dẫn đầu và chi cục dẫn đầu trả đúng dữ liệu báo cáo. Khách bị chặn hỏi trợ lý. Quản trị viên đọc được bản tin, Kinh nghiệm và lịch sử trao đổi. Đã dọn cuộc trò chuyện kiểm thử.
+- Lan chọn phát hành cả bản gồm email, vai trò MST, bên thuê và trợ lý. PostgreSQL bản chính thức ở phiên bản 33. Migration 34–39 bổ sung bảng, cột và chỉ mục. Kiểm tra cổng LAN, giữ ổ dữ liệu và cấu hình kết nối của bản chính thức.
+- Bộ kiểm thử cuối đạt 796 tệp và 8.768 ca. Hai ca yêu cầu PostgreSQL riêng không chạy theo điều kiện có sẵn.

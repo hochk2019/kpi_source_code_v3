@@ -34,14 +34,44 @@ export function filtersFor(input: unknown): LocalFilters {
   }
   return filters;
 }
+
+function staffLeadership(q: string) {
+  if (
+    !/\b(?:ai|nhan vien nao)\b/.test(q) ||
+    !/\b(?:dan dau|dung dau|cao nhat|nhieu (?:to khai |to )?nhat)\b/.test(q) ||
+    /\b(?:phieu|cong tru|doanh nghiep|cong ty|khach|chi cuc|hai quan|nhap|xuat|chua gan|(?:cua|trong|theo) to)\b/.test(q)
+  ) {
+    return null;
+  }
+  const kpi = /\b(?:kpi|diem)\b/.test(q);
+  const volume = /\b(?:to khai|so to|luong to|nhieu to|san luong)\b/.test(q);
+  return kpi || volume ? { kpi, volume } : null;
+}
+
+function officeVolumeLeader(q: string) {
+  return /\b(?:chi cuc|hai quan)\b/.test(q) &&
+    /\b(?:nhieu to(?: khai)? nhat|so to(?: khai)? cao nhat|dan dau ve so to(?: khai)?)\b/.test(q) &&
+    !/\b(?:tang|giam|so sanh|ky truoc|nhap|xuat)\b/.test(q);
+}
+
 export function localOnly(question: string) {
-  return /\d{6}|(?:thang|ngay|nam|tuan)\s+\d|cua toi|(?:kpi|diem|phieu) cua |nhan vien (?!nao\b|dan dau\b)|cong ty (?!nao\b)|\bmst\b|mo ho so|so tay/.test(
-    foldText(question),
-  );
+  const q = foldText(question);
+  const overview = /\btong quan\b/.test(q) && /\b(?:kpi|to khai)\b/.test(q) &&
+    !/\b(?:so sanh|ky truoc|nhan vien|to doi|theo to|khach|doanh nghiep|hai quan|chi cuc|phieu|chua gan)\b/.test(q);
+  return overview || officeVolumeLeader(q) || Boolean(staffLeadership(q)) ||
+    /\d{6}|(?:thang|ngay|nam|tuan)\s+\d|cua toi|(?:kpi|diem|phieu) cua |nhan vien (?!nao\b|dan dau\b)|cong ty (?!nao\b)|\bmst\b|mo ho so|so tay/.test(q);
 }
 const fmt = (v: unknown) => Number(v ?? 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 type Row = Record<string, unknown>;
 const list = (v: unknown) => (Array.isArray(v) ? (v as Row[]) : []);
+function leadershipLine(label: string, people: Row[], describe: (person: Row) => string, empty: string) {
+  if (!people.length) return empty;
+  const title = people.length > 1 ? `Đồng dẫn đầu ${label}` : `Dẫn đầu ${label}`;
+  const names = people.slice(0, 5).map(describe).join(' · ');
+  const others = people.length > 5 ? ` · và ${people.length - 5} người đồng hạng` : '';
+  return `**${title}** · ${names}${others}`;
+}
+
 export async function localReply(
   question: string,
   ctx: AiToolContext,
@@ -50,6 +80,8 @@ export async function localReply(
   read?: ReturnType<typeof import('./aiEvidence.js').createEvidenceReader>,
 ) {
   const q = foldText(question);
+  const leadership = staffLeadership(q);
+  const leadingOffice = officeVolumeLeader(q);
   const scoped = !isAdmin(ctx.actor) || filters.team || filters.staff;
   const typedMst = q.match(/\b\d{10}(?:-?\d{3})?\b/)?.[0];
   const mst = typedMst || filters.mst;
@@ -69,11 +101,13 @@ export async function localReply(
         ? 'chua_gan'
         : 'tat_ca';
   const report = filters.view;
-  const explicit = /phieu|cong tru/.test(q)
+  const explicit = leadingOffice
+    ? 'kpi_hai_quan'
+    : /phieu|cong tru/.test(q)
     ? 'diem_cong_tru'
     : /khach|doanh nghiep|chua gan|cong ty/.test(q) || typedMst
       ? 'kpi_doanh_nghiep'
-      : /nhan vien|dan dau|xep hang|cua toi|kpi cua|diem cua/.test(q)
+      : leadership || /nhan vien|dan dau|xep hang|cua toi|kpi cua|diem cua/.test(q)
         ? 'kpi_nhan_vien'
         : /chi cuc|hai quan/.test(q)
           ? 'kpi_hai_quan'
@@ -205,12 +239,28 @@ export async function localReply(
   }
   const out = await runAiTool(
     name,
-    { loc: select, tim: lookup, ten: name === 'kpi_nhan_vien' ? target || filters.q : people[0] },
+    { loc: select, tim: lookup, ten: name === 'kpi_nhan_vien' ? target || filters.q : people[0], dan_dau: Boolean(leadership) },
     ctx,
   );
   const data = out.result as Row;
   const lines: string[] = [];
-  if (name === 'kpi_nhan_vien') {
+  if (name === 'kpi_nhan_vien' && leadership) {
+    const leaders = data.dan_dau as { kpi: Row[]; san_luong: Row[] };
+    if (leadership.kpi) {
+      lines.push(
+        leadershipLine('KPI', leaders.kpi,
+          p => `${p.ten} — ${fmt(p.tong_diem)} điểm KPI, ${fmt(p.to_khai)} tờ khai`,
+          'Chưa có dữ liệu để xếp hạng KPI trong kỳ này.'),
+      );
+    }
+    if (leadership.volume) {
+      lines.push(
+        leadershipLine('số tờ khai', leaders.san_luong,
+          p => `${p.ten} — ${fmt(p.to_khai)} tờ khai${p.chi_dem_to ? ' (chỉ đếm tờ)' : ''}`,
+          'Chưa có tờ khai được gán cho nhân viên trong kỳ này.'),
+      );
+    }
+  } else if (name === 'kpi_nhan_vien') {
     for (const p of list(data.nhan_vien)
       .filter((p) => p.hang != null || !/dan dau|xep hang/.test(q))
       .slice(0, 10))
@@ -233,7 +283,9 @@ export async function localReply(
           (c.to_chua_gan
             ? ', ' + fmt(c.to_chua_gan) + ' chưa gán' + (c.da_co_dong_gan_mst ? ' (MST đã có phân công)' : '')
             : '') +
-          (select === 'giam' || select === 'tang' ? ', thay đổi ' + fmt(c.chenh_lech) + ' tờ' : ''),
+        ((select === 'giam' || select === 'tang') && typeof c.cung_ky_truoc === 'number' && typeof c.chenh_lech === 'number'
+          ? `, cùng kỳ trước ${fmt(c.cung_ky_truoc)} tờ (${c.chenh_lech < 0 ? 'giảm' : 'tăng'} ${fmt(Math.abs(c.chenh_lech))} tờ)`
+          : ''),
       );
   } else if (name === 'diem_cong_tru') {
     lines.push(
@@ -249,7 +301,12 @@ export async function localReply(
         ' điểm.',
     );
   } else if (name === 'kpi_hai_quan') {
-    for (const c of list(data.chi_cuc).slice(0, 10)) lines.push(String(c.ten) + ' — ' + fmt(c.to_khai) + ' tờ');
+    const offices = list(data.chi_cuc);
+    const leaders = offices.filter(c => Number(c.to_khai) > 0 && c.to_khai === offices[0]?.to_khai);
+    for (const c of (leadingOffice ? leaders : offices).slice(0, 10)) {
+      lines.push(String(c.ten) + ' — ' + fmt(c.to_khai) + ' tờ khai' +
+        (q.includes('chua gan') ? ', ' + fmt(c.to_chua_gan) + ' tờ chưa gán' : ''));
+    }
   } else {
     lines.push(
       fmt(data.to_khai) +

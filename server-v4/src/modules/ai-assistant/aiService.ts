@@ -11,6 +11,7 @@ import { readTrends } from './aiTrends.js';
 import { patternsFor, decidePattern, savedRules } from './aiPatternRules.js';
 import { aliases, personal, privateQuestion, scopedReport, scopeName, visible } from './aiPrivacy.js';
 import { filtersFor, localOnly, localReply } from './aiLocal.js';
+import { reportAnswerCheck } from './aiReportVerification.js';
 
 import { openSecret, sealSecret } from '../../config/secretBox.js';
 import { AiGatewayError, completeChat, listModels, type AiFetch, type ChatMessage, type GatewayConnection } from './aiGateway.js';
@@ -159,8 +160,9 @@ export class AiService {
 
   async explainTrends(input: AiActor | null) {
     const { pool, today, actor } = this.learningSource(input);
-    const { facts, guidance } = await readTrends(pool, today);
+    const { facts, guidance, options } = await readTrends(pool, today);
     const local = { external: false, text: guidance };
+    if (!options.length) return local;
     const settings = await this.deps.store.readSettings();
     if (await this.monthlyBudgetExhausted(settings)) return local;
     const connections = await this.activeConnections();
@@ -170,13 +172,23 @@ export class AiService {
       const result = await completeChat({
         connections, fetchImpl: this.deps.fetchImpl, timeoutMs: 15000,
         messages: [
-          {role:'system', content:'Phân tích số đếm hai tuần liên tiếp before và after. volume là số tờ, missing chưa gán, mismatch lệch người, pending chờ bên thuê, pendingSlips là phiếu chờ tháng này, shifts là số nhóm thay người truyền. Nêu tối đa ba việc ưu tiên bằng tiếng Việt, không kết luận nguyên nhân hay thay đổi điểm. Không đưa liên kết.'},
+          {role:'system', content:'Chọn từ một đến ba việc cần kiểm tra trước khi chốt KPI. Dữ liệu before và after là hai tuần liên tiếp. volume là số tờ, missing chưa gán, mismatch lệch người, pending chờ bên thuê, pendingSlips là số phiếu hiện đang chờ trong tháng, shifts là số nhóm đổi người truyền giữa hai tuần. Chỉ trả một mảng JSON gồm các mã khác nhau, theo thứ tự ưu tiên. Dùng đúng mã có thể chọn: ' + options.map(option => option.id).join(', ') + '. Không thêm lời giải thích.'},
           {role:'user', content:JSON.stringify(facts)},
         ],
       });
       await this.deps.store.addUsage({username:actor.username, connectionName:result.connectionName,kind:'chat',...result.usage});
-      const answer = result.message.content?.trim();
-      return answer ? {external:true, text:answer.slice(0,1500)} : local;
+      let selected: unknown;
+      try {
+        selected = JSON.parse(result.message.content ?? '');
+      } catch {
+        return local;
+      }
+      const available = new Map(options.map(option => [option.id, option.action]));
+      if (!Array.isArray(selected) || selected.length === 0 || selected.length > 3 ||
+        new Set(selected).size !== selected.length || selected.some(id => typeof id !== 'string' || !available.has(id))) {
+        return local;
+      }
+      return { external: true, text: selected.map(id => '- ' + available.get(id)).join('\n') };
     } catch (error) {
       if (error instanceof AiGatewayError) return local;
       throw error;
@@ -220,6 +232,7 @@ export class AiService {
       `Đang xem: ${page}. Kỳ mặc định khi không nêu ngày: ${period.from} đến ${period.to}.`,
       'Quy tắc bắt buộc:',
       '1. Mọi con số phải lấy từ công cụ ngay trong lượt này. Không tự nhớ, không ước lượng. Công cụ không có thì nói rõ là hệ thống chưa có số đó.',
+      'Với câu hỏi tổng quan số tờ hoặc tổng điểm KPI của kỳ, dùng tong_quan_kpi. Chỉ dùng kpi_hai_quan khi người dùng hỏi theo hải quan hoặc chi cục. Khi nêu chi cục, dùng nguyên bí danh của trường ten để máy chủ hiển thị cả tên và mã hải quan.',
       '2. Luôn nêu kỳ của số liệu; khi so sánh thì nói rõ so với kỳ nào.',
       '3. Khi kết quả công cụ có "duong_dan", chèn liên kết dạng [chữ hiển thị](duong_dan). Không tự đặt ra đường dẫn.',
       '4. Trình bày: câu trả lời chính trước, sau đó tối đa 6 gạch đầu dòng bắt đầu bằng "- ". In đậm bằng **chữ**. Không dùng bảng, không dùng tiêu đề, không dùng biểu tượng cảm xúc.',
@@ -259,9 +272,13 @@ export class AiService {
     };
   }
 
-  private async runAgent(connections: GatewayConnection[], messages: ChatMessage[], ctx: AiToolContext) {
+  private async runAgent(
+    connections: GatewayConnection[], messages: ChatMessage[], ctx: AiToolContext,
+    readLocally: () => ReturnType<typeof localReply>,
+  ) {
     const mask=aliases();
     const sources=new Set<string>();
+    const reports: unknown[] = [];
     const tools = buildAiTools(ctx);
     const steps: Step[] = [];
     const cards: AiCard[] = [];
@@ -281,10 +298,26 @@ export class AiService {
       connectionName = result.connectionName;
       const calls = result.message.tool_calls ?? [];
       if (calls.length === 0 || round === MAX_ROUNDS) {
-        const answer=mask.resolve(text(result.message.content));
-        const unsupported=/\d/.test(answer) && !sources.size && !cards.length;
+        const draft = text(result.message.content);
+        const answer = mask.resolve(draft);
+        const unsupported = /\d/.test(answer) && !sources.size && !cards.length;
+        const checked = reports.length ? reportAnswerCheck(draft, reports, sources, ctx.period) : null;
+        if (unsupported || checked?.ok === false || /\[Mã[^\S\r\n]*\d+\]/i.test(answer)) {
+          const verified = await readLocally();
+          const label = verified.text.includes('[Nguồn báo cáo KPI](')
+            ? 'Đã tra lại số liệu trong báo cáo nội bộ'
+            : 'Chưa đủ nguồn để xác nhận câu trả lời của AI';
+          return {
+            ...verified,
+            steps: [...verified.steps, { label }],
+            cards, skillIds, usage, chargedConnectionName: connectionName,
+          };
+        }
+        if (checked) {
+          steps.push({ label: checked.hasNumbers ? 'Đã kiểm tra số và kỳ với báo cáo trong lượt này' : 'Đã kiểm tra kỳ nguồn báo cáo' });
+        }
         const sourceText=Array.from(sources).map(link=>'[Nguồn báo cáo KPI]('+link+')').join(' ');
-        return { text: unsupported?'Chưa có nguồn để xác nhận số liệu. Hãy tra cứu nội bộ.':[(answer || 'Em chưa có câu trả lời cho việc này.'),sourceText].filter(Boolean).join('\n'), steps, cards, skillIds, usage, connectionName };
+        return { text: [(answer || 'Em chưa có câu trả lời cho việc này.'),sourceText].filter(Boolean).join('\n'), steps, cards, skillIds, usage, connectionName };
       }
       messages.push(result.message);
       for (const call of calls) {
@@ -306,7 +339,10 @@ export class AiService {
         const skillId = (outcome.result as { ma_cach_lam?: unknown } | null)?.ma_cach_lam;
         if (typeof skillId === 'string') skillIds.push(skillId);
         const link=(outcome.result as {duong_dan?:string})?.duong_dan;
-        if(link)sources.add(link);
+        if (link) {
+          sources.add(link);
+          reports.push(outcome.result);
+        }
         messages.push({ role: 'tool', tool_call_id: call.id, content: mask.encode(outcome.result).slice(0, 14_000) });
       }
     }
@@ -368,12 +404,16 @@ export class AiService {
     try {
       const ctx=this.toolContext(actor, settings, period, conversationId);
       if(local) ctx.readReport=async(from,to)=>scopedReport(await this.deps.readReport(from,to,filters.ruleId),actor,filters, /\bcua toi\b/.test(foldText(question)));
-      outcome = local ? await localReply(question,ctx,filters,context.page,this.deps.readEvidence) : await this.runAgent(connections, messages, ctx);
+      const readLocally = () => localReply(question,ctx,filters,context.page,this.deps.readEvidence);
+      outcome = local ? await readLocally() : await this.runAgent(connections, messages, ctx, readLocally);
     } catch (error) {
       if (error instanceof AiGatewayError) throw new AiHttpError(502, 'ai_unreachable', error.message);
       throw error;
     }
-    await this.deps.store.addUsage({ username: actor.username, connectionName: outcome.connectionName, kind: 'chat', ...outcome.usage });
+    const chargedConnectionName = 'chargedConnectionName' in outcome && typeof outcome.chargedConnectionName === 'string'
+      ? outcome.chargedConnectionName
+      : undefined;
+    await this.deps.store.addUsage({ username: actor.username, connectionName: chargedConnectionName ?? outcome.connectionName, kind: 'chat', ...outcome.usage });
     const reply: AiMessage = {
       id: this.newId(), conversationId, username: actor.username, role: 'assistant', content: outcome.text,
       payload: { steps: outcome.steps, cards: outcome.cards, connectionName: outcome.connectionName, skillIds: outcome.skillIds, period, scope:scopeName(actor) },

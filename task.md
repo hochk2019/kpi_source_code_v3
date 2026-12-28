@@ -1,5 +1,40 @@
 ## Handoff
 
+Goal — Nghiệm thu trợ lý AI, commit cục bộ, push nhánh và cập nhật bản chính thức `kpi-prod` theo yêu cầu của Lan.
+Done — Quản trị kho thử dùng được Groq và Cloudflare. Tra đúng báo cáo Tổng quan, nhân viên và hải quan. Đã thử quyền khách, bản tin vận hành, Kinh nghiệm và lịch sử cuộc trò chuyện.
+Verify — Toàn dự án đạt 8.768 ca, 2 ca yêu cầu PostgreSQL riêng không chạy. Docker trước cập nhật dùng cấu trúc 33. Đã ghi số liệu KPI tháng 11 và kỳ 01–27/12 để đối chiếu sau.
+Risk — Nhánh gồm các thay đổi email, vai trò MST và bên thuê. Cần áp bổ sung cấu trúc 34–39, giữ ảnh cũ và sao lưu PostgreSQL trước khi thay ứng dụng.
+Decision — Lan chọn cập nhật cả bản đã nghiệm thu. Giữ cổng LAN, ổ dữ liệu và cấu hình kết nối của bản chính thức.
+Next — Hoàn tất bộ kiểm thử, push, build, sao lưu, áp migration và kiểm tra Docker sau cập nhật.
+
+Goal — Kiểm tra nhiều tình huống vận hành khi bật Groq và Cloudflare trên môi trường thử.
+Done — Chi cục nhiều tờ nhất hiển thị số chưa gán cùng dòng nguồn. Kết quả tra lại doanh nghiệp giảm có số của hai kỳ. AI chọn việc ưu tiên từ danh sách có số liệu kiểm chứng.
+Verify — 80 ca máy chủ, 37 ca giao diện đạt. Tám tình huống trên dữ liệu giả gồm tổng quan, xếp hạng, chi cục, doanh nghiệp, phiếu điểm, hai lượt xu hướng và chuyển dự phòng.
+Risk — Kho thử có 63 nhóm lịch sử và chưa có nhóm đủ điều kiện gợi ý. Kịch bản giả dùng để kiểm thử, không nhập vào lịch sử.
+Decision — Groq vẫn ưu tiên, Cloudflare dự phòng. Trợ lý học qua quyết định thực tế đã xác nhận và các kiểm thử hồi quy.
+Next — Thử Trợ lý → Kinh nghiệm → Xu hướng trên môi trường 4180.
+
+Goal — Kiểm chứng câu trả lời KPI trước khi hiển thị số liệu.
+Done — Câu hỏi tổng quan rõ ràng dùng báo cáo trực tiếp. Với câu trả lời qua AI đã đọc báo cáo, kiểm tra các số, ngày đầy đủ, kỳ chính và liên kết trong nguồn của lượt hỏi. Tra lại nội bộ nếu không khớp hoặc AI đưa số khi chưa đọc nguồn.
+Verify — 52 ca kiểm thử đạt, gồm số bịa, sai kỳ, sai liên kết, định dạng số và trả lời thiếu nguồn. Tổng quan tháng 12 trên API thử khớp 2.195 tờ và 4.468,4 điểm.
+Risk — Kiểm tra số xuất hiện trong nguồn chưa đủ để xác nhận mọi nhận định hoặc đúng đối tượng của một số. Phạm vi sửa là hỏi đáp KPI.
+Decision — Hiện bước đối chiếu và nguồn trong cuộc trò chuyện. Lượt tra lại vẫn tính lượng token đã gọi với đúng nhà cung cấp.
+Next — Hỏi lại trong một cuộc mới trên 4180 và mở Nguồn báo cáo KPI để so.
+
+Goal — Trả đúng người dẫn đầu KPI và người có nhiều tờ khai từ báo cáo nhân viên.
+Done — Hai câu hỏi trong ảnh dùng tra cứu nội bộ kể cả khi chọn kết nối AI. Tách hai tiêu chí và hiển thị đồng hạng hoặc kỳ chưa có dữ liệu. Giữ phạm vi quyền của báo cáo.
+Verify — 43 ca kiểm thử đạt. Hai câu hỏi trên API thử khớp báo cáo tháng 12/2026, Lê Thị Mai dẫn đầu với 754,7 điểm và 401 tờ khai.
+Risk — Các câu hỏi dẫn đầu chưa nói tiêu chí hoặc có phạm vi riêng vẫn dùng luồng tra cứu hiện có.
+Decision — Giữ người chỉ đếm tờ đủ điều kiện dẫn đầu số tờ. Xếp hạng điểm dùng điểm tổng hợp đã có trong báo cáo.
+Next — Mở Cuộc mới và hỏi lại hai câu trong ảnh trên 4180.
+
+Goal — Hiện tên và mã hải quan khi trợ lý trả lời theo chi cục. Hướng câu hỏi tổng số tờ và điểm về báo cáo Tổng quan.
+Done — Ghép tên và mã từ báo cáo trước khi ẩn danh. Khôi phục bí danh có khoảng trắng hẹp khi hiển thị kết quả.
+Verify — 39 ca kiểm thử đạt. API thử trả HQ Bắc Ninh (mã 18A3) đúng nguồn. Hai câu hỏi với số liệu giả qua Groq dùng đúng báo cáo Tổng quan và Theo hải quan.
+Risk — Tin nhắn đã lưu trước bản sửa có thể còn bí danh. Hỏi lại để nhận kết quả mới.
+Decision — Giữ tên và mã ở phía máy chủ. Dữ liệu gửi nhà cung cấp vẫn dùng bí danh.
+Next — Thử lại hai câu hỏi trên môi trường 4180.
+
 Goal — Nghiệm thu Trợ lý AI đợt 5–7 và thứ tự nhà cung cấp trên môi trường thử.
 Done — Groq ưu tiên 1, Cloudflare dự phòng 2, Gemini tắt. Bản sửa định dạng tin nhắn Cloudflare đã chạy ở API thử.
 Verify — Hai kết nối vượt qua nút Thử. Hai mô hình trả 37 tờ, 63,5 điểm kèm nguồn khi thử Groq bình thường và khi mô phỏng Groq trả 429. Tra cứu nội bộ khớp báo cáo tháng 12 với 2.189 tờ và 4.450,8 điểm. Toàn dự án đạt 8.747 ca, 2 ca cần PostgreSQL riêng không chạy.

@@ -105,7 +105,7 @@ export async function readTrends(pool: PgTransactionPool, today: string) {
   queue("missing", "Chưa gán người phụ trách", period(second, last) + "&flags=noStaff");
   queue("mismatch", "Lệch người làm", period(second, last) + "&flags=mismatch");
   queue("pending", "Chờ xác nhận bên thuê · điểm giấy phép có thể đổi", list + "&payers=1");
-  const pendingSlips = Number(slips[0].n);
+  const pendingSlips = Number(slips[0]?.n ?? 0);
   trends.push({
     title: "Phiếu điểm chờ duyệt",
     level: pendingSlips ? "warning" : "info",
@@ -154,15 +154,15 @@ export async function readTrends(pool: PgTransactionPool, today: string) {
   }
   // Chỉ các số đếm từ danh sách cố định được phép đi qua cổng AI.
   const facts = { before, after, pendingSlips, shifts };
-  const guidance =
-    [
-      after.mismatch && "Đối chiếu người làm trên tờ lệch với phân công theo giai đoạn.",
-      after.missing && "Kiểm tra tờ thiếu người phụ trách trước khi chốt điểm.",
-      after.pending && "Xác minh bên thuê trước khi kết luận điểm giấy phép.",
-      shifts && "Kiểm tra thay đổi người truyền với trưởng tổ.",
-      pendingSlips && "Rà lại các phiếu đang chờ duyệt.",
-    ]
-      .filter(Boolean)
-      .join(" ") || "Tiếp tục theo dõi sản lượng tờ khai trong tuần tới.";
-  return { trends, facts, guidance };
+  const options = [
+    { id: "mismatch", exists: after.mismatch > 0, action: `Đối chiếu ${fmt(after.mismatch)} tờ lệch người làm trong tuần vừa qua với phân công theo giai đoạn. Tuần trước có ${fmt(before.mismatch)} tờ lệch.` },
+    { id: "missing", exists: after.missing > 0, action: `Kiểm tra ${fmt(after.missing)} tờ chưa gán người phụ trách trước khi chốt điểm.` },
+    { id: "pending", exists: after.pending > 0, action: `Xác minh bên thuê của ${fmt(after.pending)} tờ đang chờ trong tuần vừa qua trước khi kết luận điểm giấy phép.` },
+    { id: "shifts", exists: shifts > 0, action: `Kiểm tra ${fmt(shifts)} nhóm có thay đổi người truyền giữa hai tuần với trưởng tổ.` },
+    { id: "slips", exists: pendingSlips > 0, action: `Rà lại ${fmt(pendingSlips)} phiếu điểm đang chờ duyệt trong tháng này.` },
+    { id: "volume", exists: trends[0].level === "warning", action: `Kiểm tra phân bổ công việc khi sản lượng thay đổi từ ${fmt(before.volume)} tờ ${diff > 0 ? "lên" : "xuống"} ${fmt(after.volume)} tờ.` },
+  ].filter(option => option.exists).map(({ id, action }) => ({ id, action }));
+  const guidance = options.map(option => option.action).join(" ") ||
+    "Tiếp tục theo dõi sản lượng tờ khai trong tuần tới.";
+  return { trends, facts, guidance, options };
 }

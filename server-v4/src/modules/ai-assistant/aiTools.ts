@@ -207,11 +207,24 @@ async function toolNhanVien(args: Row, ctx: AiToolContext): Promise<AiToolOutcom
   const all = staffRows(view).map((row) => ({ ...row, rank: row.countOnly ? null : ++rank }));
   const needle = foldText(args.ten);
   const picked = needle ? all.filter((row) => foldText(row.name).includes(needle)) : all;
+  let leaders;
+  if (args.dan_dau === true) {
+    const named = picked.filter((row) => row.name);
+    const eligible = named.filter((row) => !row.countOnly && (row.decls > 0 || row.total !== 0));
+    const mostDeclarations = named.reduce((max, row) => Math.max(max, row.decls), 0);
+    leaders = {
+      kpi: eligible.filter((row) => row.total === eligible[0]?.total)
+        .map((row) => ({ ten: row.name, to_khai: row.decls, tong_diem: round1(row.total) })),
+      san_luong: named.filter((row) => mostDeclarations > 0 && row.decls === mostDeclarations)
+        .map((row) => ({ ten: row.name, to_khai: row.decls, chi_dem_to: row.countOnly })),
+    };
+  }
   return {
     label: needle ? `Đọc KPI của ${text(args.ten)}, kỳ ${dmy(period.from)}–${dmy(period.to)}` : `Đọc bảng KPI nhân viên kỳ ${dmy(period.from)}–${dmy(period.to)}`,
     result: {
       ky: period,
       tong_so_nhan_vien: all.length,
+      ...(leaders ? { dan_dau: leaders } : {}),
       nhan_vien: picked.slice(0, 40).map((row) => ({
         hang: row.rank,
         ten: row.name,
@@ -323,14 +336,19 @@ async function toolHaiQuan(args: Row, ctx: AiToolContext): Promise<AiToolOutcome
     result: {
       ky: period,
       ky_so_sanh: view.summary.comparison ?? null,
-      chi_cuc: list(view.summary.offices).slice(0, 30).map((office) => ({
-        ten: text(office.displayName) || 'Chưa rõ chi cục',
-        ma: text(office.maHq),
-        to_khai: num(office.decls),
-        ky_truoc: num(office.prevDecls),
-        to_chua_gan: num(office.unassigned),
-        nhan_vien_chinh: list(office.staff).slice(0, 2).map((staff) => `${text(staff.staffName)} (${num(staff.decls)} tờ)`).join(', '),
-      })),
+      chi_cuc: list(view.summary.offices).slice(0, 30).map((office) => {
+        const code = text(office.maHq);
+        const name = text(office.displayName);
+        const label = name && name !== code ? (code ? `${name} (mã ${code})` : name) : code || 'Chưa rõ chi cục';
+        return {
+          ten: label,
+          ma: code,
+          to_khai: num(office.decls),
+          ky_truoc: num(office.prevDecls),
+          to_chua_gan: num(office.unassigned),
+          nhan_vien_chinh: list(office.staff).slice(0, 2).map((staff) => `${text(staff.staffName)} (${num(staff.decls)} tờ)`).join(', '),
+        };
+      }),
       duong_dan: reportLink('hq', period),
     },
   };
