@@ -11,6 +11,7 @@ export function createAssistantApi({ request = requestV4Json } = {}) {
     removeNote: (id) => request("DELETE", `${BASE}/notes/${encodeURIComponent(id)}`),
     evidence: (payload) => request("POST", `${BASE}/evidence`, payload),
     status: () => request("GET", `${BASE}/status`),
+    operations: () => request("GET", `${BASE}/operations`),
     chat: (payload) => request("POST", `${BASE}/chat`, payload),
     conversation: (id) => request("GET", `${BASE}/conversations/${encodeURIComponent(id)}`),
     feedback: (id, helpful) => request("POST", `${BASE}/messages/${encodeURIComponent(id)}/feedback`, { helpful }),

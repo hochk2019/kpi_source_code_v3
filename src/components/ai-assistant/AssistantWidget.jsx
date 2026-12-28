@@ -7,7 +7,8 @@ import { createPortal } from "react-dom";
 import { Check, Plus, Send, Sparkles, X } from "lucide-react";
 
 import { assistantApi } from "./assistantApi.js";
-import { describePage, parseAssistantText } from "./assistantModel.js";
+import OperationsBrief from "./OperationsBrief.jsx";
+import { asksAboutOperations, describePage, parseAssistantText } from "./assistantModel.js";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring";
 const LINK = `rounded text-[13px] text-ds-accent underline underline-offset-2 ${FOCUS}`;
@@ -137,6 +138,7 @@ function Notebook({api}) {
 }
 
 export function AssistantWidget({ userKey = "", api = assistantApi }) {
+  const [operations, setOperations] = useState(0);
   const [notebook,setNotebook]=useState(false);
   const [external,setExternal]=useState(false);
   const [status, setStatus] = useState(null);
@@ -158,6 +160,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
     sessionRef.current += 1;
     const session = sessionRef.current;
     setStatus(null);
+    setOperations(0);
     setBriefingBusy(false);
     setNotebook(false);
     setInput("");
@@ -236,6 +239,21 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   const send = async (raw) => {
     const question = String(raw ?? input).trim();
     if (!question || busy) return;
+    if (status.localAvailable && asksAboutOperations(question)) {
+      setInput("");
+      if (!status.operationsAvailable) {
+        setMessages(current => [...current, {
+          id: "local-" + Date.now(), role: "assistant",
+          text: "Bản tin vận hành chưa khả dụng cho tài khoản này. Bạn có thể mở hồ sơ và chọn Hỏi trợ lý."
+        }]);
+        return;
+      }
+      setNotebook(false);
+      setOperations(v => v + 1);
+      if (listRef.current) listRef.current.scrollTop = 0;
+      return;
+    }
+    setOperations(0);
     const session = sessionRef.current;
     const user = userRef.current;
     setInput("");
@@ -319,6 +337,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   };
 
   const startNew = () => {
+    setOperations(0);
     setExternal(false);
     setBriefingBusy(false);
     sessionRef.current += 1;
@@ -363,6 +382,19 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
 
               <div ref={listRef} className="grid content-start gap-3 overflow-y-auto overscroll-contain px-3 py-3 text-[13.5px] leading-relaxed" aria-live="polite">
                 {notebook?<Notebook key={userKey} api={api}/>:null}
+                {status.operationsAvailable && (
+                  <div className="border-b border-ds-border-subtle pb-2">
+                    <button type="button" className={SMALL_BUTTON} aria-expanded={operations > 0}
+                      onClick={() => setOperations(v => v ? 0 : 1)}>Bản tin vận hành</button>
+                    {operations > 0 && (
+                      <OperationsBrief key={operations} api={api} onNavigate={() => {
+                        writeStored({user: userKey, open: false, conversationId});
+                        setOpen(false);
+                        setOperations(0);
+                      }} />
+                    )}
+                  </div>
+                )}
                 {status.localAvailable ? <div className="grid gap-1 text-ds-text-secondary">
                   <p>{status.scope || "Chưa liên kết nhân viên hoặc tổ"} — {external && status.configured && !page.filters ? "AI với dữ liệu đã ẩn tên" : "Tra cứu nội bộ"}</p>
                   {page.filters?<p className="break-words">Đang lọc theo {Object.values(page.filters).join(", ")}</p>:null}

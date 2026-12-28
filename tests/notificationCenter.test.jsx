@@ -64,6 +64,100 @@ const adminUser = { username: 'admin', permissions: { accountManage: true } };
 const statusViewer = { username: 'lan', permissions: { dataHealthView: true } };
 const plainUser = { username: 'nqba', permissions: {} };
 
+describe('Chuông vận hành', () => {
+  const actor = { ...adminUser, role: 'admin', permissions: { accountManage: true, aiUse: true, syncManage: true } };
+  const warnings = [
+    {id:'backup-stale',level:'error',title:'Sao lưu',detail:'Trễ',action:'Sao lưu',href:'/?tab=admin&view=backup'},
+    {id:'sync-failing',level:'error',title:'ECUS',detail:'Lỗi',action:'Đồng bộ',href:'/?tab=import'},
+    {id:'payers',level:'warning',title:'Bên thuê',detail:'3 tờ chờ',action:'Mở bên thuê',href:'/?tab=import&payers=1'},
+    {id:'reports',level:'ok',title:'Gửi báo cáo',detail:'Đã gửi'},
+  ];
+  it('tự tải, đếm theo nhóm, gộp với quản trị và đồng bộ, tự mất khi hết việc', async () => {
+    const user = userEvent.setup();
+    authState.value = actor;
+    let items = warnings;
+    adminInboxState.value = {count:2,items:[{id:'backup-stale',text:'Sao lưu quá hạn'},{id:'sync-failing',text:'ECUS lỗi'}]};
+    syncInboxState.value = {count:1,items:[{kind:'sync_failed',text:'Đồng bộ đã lỗi'}],ack:vi.fn()};
+    fetchWithAuth.mockImplementation(async (url) => jsonResponse(String(url).endsWith('/ai/operations') ?
+      {ok:true,data:{items,checkedAt:new Date().toISOString()}} :
+      String(url).endsWith('/admin/inbox') ? adminInboxState.value : {ok:true,count:0,items:[]}));
+    render(<NotificationCenter />);
+    await waitFor(()=>expect(fetchWithAuth.mock.calls.some(([url])=>String(url).endsWith('/ai/operations'))).toBe(true));
+    await user.click(bellButton());
+    expect((await screen.findByRole('link',{name:'Mở bên thuê'})).getAttribute('href')).toContain('payers=1');
+    expect(getBadge().textContent).toBe('3');
+    expect(screen.queryByText('ECUS lỗi')).toBeNull();
+    expect(screen.queryByText('Đã gửi')).toBeNull();
+    items = [];
+    await user.click(bellButton());
+    await user.click(bellButton());
+    await waitFor(()=>expect(screen.queryByText('Mở bên thuê')).toBeNull());
+    expect(getBadge().textContent).toBe('2');
+  });
+  it('không gọi nguồn vận hành khi xem thay hoặc là nhân viên', async () => {
+    authState.value = {...actor,viewAs:'member'};
+    const view = render(<NotificationCenter />);
+    authState.value = {...actor,role:'staff'};
+    view.rerender(<NotificationCenter />);
+    await userEvent.setup().click(bellButton());
+    expect(fetchWithAuth.mock.calls.some(([url])=>String(url).endsWith('/ai/operations'))).toBe(false);
+  });
+  it('không báo lại lỗi ECUS đã xem bằng bản sao từ quản trị, ẩn cảnh báo sao lưu đã hết', async () => {
+    authState.value = actor;
+    adminInboxState.value = {count:2,items:[{id:'sync-failing',text:'ECUS lỗi'},{id:'backup-stale',text:'Quá hạn'}]};
+    fetchWithAuth.mockImplementation(async url => jsonResponse(String(url).endsWith('/ai/operations')
+      ? {ok:true,data:{items:[{id:'backup',level:'ok'},warnings[1]]}}
+      : String(url).endsWith('/admin/inbox') ? adminInboxState.value : {ok:true,count:0,items:[]}));
+    const user = userEvent.setup();
+    render(<NotificationCenter />);
+    await user.click(bellButton());
+    await waitFor(()=>expect(inboxCalls().length).toBeGreaterThan(1));
+    expect(screen.queryByText('ECUS lỗi')).toBeNull();
+    expect(screen.queryByText('Quá hạn')).toBeNull();
+    expect(getBadge()).toBeNull();
+  });
+  it('đọc lại khi đồng bộ xong trong lúc chuông vẫn chờ phản hồi cũ', async () => {
+    let release;
+    const first = new Promise(resolve => {release=resolve;});
+    authState.value = actor;
+    let count=0;
+    fetchWithAuth.mockImplementation(async url => {
+      if (!String(url).endsWith('/ai/operations')) return jsonResponse({ok:true,items:[],count:0});
+      const old = ++count === 1;
+      if (old) await first;
+      return jsonResponse({ok:true,data:{items:old?[]:[warnings[2]]}});
+    });
+    render(<NotificationCenter />);
+    await waitFor(()=>expect(count).toBe(1));
+    window.dispatchEvent(new Event('kpi:declarations-sync-changed'));
+    release();
+    await waitFor(()=>expect(count).toBe(2));
+    await waitFor(()=>expect(getBadge()?.textContent).toBe('1'));
+  });
+  it('hết lượt đồng bộ thì cập nhật, bỏ kết quả trả muộn khi đổi người xem', async () => {
+    authState.value = actor;
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    let count = 0;
+    fetchWithAuth.mockImplementation(async url => {
+      if (!String(url).endsWith('/ai/operations')) return jsonResponse({ok:true,items:[],count:0});
+      count++;
+      if (count === 2) await pending;
+      return jsonResponse({ok:true,data:{items:[warnings[2]]}});
+    });
+    const view = render(<NotificationCenter />);
+    await waitFor(()=>expect(getBadge()?.textContent).toBe('1'));
+    window.dispatchEvent(new Event('kpi:declarations-sync-changed'));
+    await waitFor(()=>expect(count).toBe(2));
+    authState.value = plainUser;
+    view.rerender(<NotificationCenter />);
+    release();
+    await userEvent.setup().click(bellButton());
+    expect(getBadge()).toBeNull();
+    expect(screen.queryByText('Mở bên thuê')).toBeNull();
+  });
+});
+
 beforeEach(() => {
   inboxState.value = { pending: [], rejected: [], count: 0 };
   syncInboxState.value = { items: [], count: 0, ack: vi.fn() };
@@ -415,7 +509,7 @@ describe('NotificationCenter — block Đồng bộ tờ khai (giữ nguyên)', 
     const lateLink = screen.getByRole('link', { name: 'Xem tờ khai về muộn' });
     expect(lateLink.getAttribute('href')).toBe('?tab=import&importTab=list&range=all&flags=late');
     const settingsLink = screen.getByRole('link', { name: 'Mở Cấu hình nguồn' });
-    expect(settingsLink.getAttribute('href')).toBe('?tab=import&importTab=settings');
+    expect(settingsLink.getAttribute('href')).toBe('?tab=import&importTab=settings&importSection=filters');
 
     const ackButtons = screen.getAllByRole('button', { name: 'Đã xem' });
     expect(ackButtons).toHaveLength(2);

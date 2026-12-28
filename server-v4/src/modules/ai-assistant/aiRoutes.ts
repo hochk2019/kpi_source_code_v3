@@ -35,6 +35,7 @@ export function buildAiRouter(options: { service: AiService; authStore?: AuthSto
   const id = (req: Request) => `${req.params.id ?? ''}`;
 
   router.get('/status', handle((actor) => service.status(actor)));
+  router.get('/operations', handle((actor) => service.operations(actor)));
   router.post('/evidence', handle((actor, req) => service.evidence(actor,req.body)));
   router.get('/notes', handle((actor) => service.notes(actor)));
   router.post('/notes', handle((actor, req) => service.saveNote(actor, req.body)));

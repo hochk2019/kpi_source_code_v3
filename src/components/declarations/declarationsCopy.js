@@ -294,5 +294,5 @@ export const SYNC_BELL = {
   openSettings: "Mở Cấu hình nguồn",
   ack: "Đã xem",
   lateHref: "?tab=import&importTab=list&range=all&flags=late",
-  settingsHref: "?tab=import&importTab=settings",
+  settingsHref: "?tab=import&importTab=settings&importSection=filters",
 };

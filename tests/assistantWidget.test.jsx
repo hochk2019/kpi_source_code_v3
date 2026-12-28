@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantWidget } from "@/components/ai-assistant/AssistantWidget.jsx";
+import { asksAboutOperations } from "@/components/ai-assistant/assistantModel.js";
 
 // spec ai-assistant: pop-up trợ lý — chỉ hiện khi có quyền, hỏi đáp, thẻ xác nhận, thẻ ghi nhớ, bản tin.
 afterEach(cleanup);
@@ -42,6 +43,46 @@ async function openPanel(api) {
 }
 
 describe("AssistantWidget", () => {
+  it("phân biệt câu hỏi vận hành và số liệu KPI", () => {
+    expect(asksAboutOperations("Có bao nhiêu tờ khai bị lệch?")).toBe(true);
+    expect(asksAboutOperations("Báo cáo đã được gửi chưa?")).toBe(true);
+    expect(asksAboutOperations("Báo cáo KPI nhân viên")).toBe(false);
+  });
+  it("thiếu quyền vận hành thì không trả thay bằng tổng KPI", async () => {
+    const api=createApi({status:async()=>({canUse:true,localAvailable:true,configured:false})});
+    await openPanel(api);
+    fireEvent.change(screen.getByLabelText("Câu hỏi cho trợ lý"), {target:{value:"Đồng bộ ECUS xong chưa?"}});
+    fireEvent.click(screen.getByLabelText("Gửi câu hỏi"));
+    expect(await screen.findByText(/Bản tin vận hành chưa khả dụng/)).toBeTruthy();
+    expect(api.chat).not.toHaveBeenCalled();
+  });
+  it("mở bản tin từ câu hỏi vận hành, làm mới khi một nguồn lỗi và không gọi AI", async () => {
+    const api = createApi({
+      status: async () => ({canUse:true, localAvailable:true, operationsAvailable:true, configured:false}),
+      operations: vi.fn().mockRejectedValueOnce(new Error("private")).mockResolvedValue({
+        checkedAt:"2026-12-21T02:00:00Z", items:[
+          {id:"mismatch",title:"Tờ lệch",detail:"5 tờ cần xem",level:"warning",href:"/?tab=import&flags=mismatch",action:"Mở danh sách lệch"},
+          {id:"sync",title:"ECUS",detail:"Chưa đọc được",level:"unknown",href:"/?tab=import",action:"Xem đồng bộ"}
+        ],
+      }),
+    });
+    await openPanel(api);
+    fireEvent.change(screen.getByLabelText("Câu hỏi cho trợ lý"), {target:{value:"ECUS đã đồng bộ chưa?"}});
+    fireEvent.click(screen.getByLabelText("Gửi câu hỏi"));
+    expect(await screen.findByText(/Chưa tải được bản tin vận hành/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Tải lại"));
+    expect(await screen.findByText("5 tờ cần xem")).toBeTruthy();
+    expect(screen.getByText(/Kiểm tra lúc.*21\/12\/2026/)).toBeTruthy();
+    expect(screen.getByText("Chưa đọc được")).toBeTruthy();
+    expect(screen.getByRole("link",{name:"Mở danh sách lệch"}).getAttribute("href")).toBe("/?tab=import&flags=mismatch");
+    expect(screen.queryByText("private")).toBeNull();
+    expect(api.chat).not.toHaveBeenCalled();
+    const link = screen.getByRole("link",{name:"Mở danh sách lệch"});
+    link.addEventListener("click",e=>e.preventDefault());
+    fireEvent.click(link);
+    expect(screen.queryByRole("dialog",{name:"Trợ lý KPI"})).toBeNull();
+    expect(JSON.parse(window.sessionStorage.getItem("kpi_assistant_state_v1")).open).toBe(false);
+  });
   it("cuộc mới dùng nội bộ, gợi ý theo quyền và xóa mục khác vẫn giữ bản nháp", async()=>{
     const api=createApi({
       status:async()=>({canUse:true,localAvailable:true,configured:true,scope:"Tổ phụ trách — A"}),

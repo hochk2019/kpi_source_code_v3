@@ -2,7 +2,11 @@
 
 ## Bổ sung sau rà soát ngày 27/12
 
-Lan yêu cầu làm hai đợt theo review.md, giữ cách tính điểm, không commit, push hay cập nhật Docker.
+R4. Lan chọn cảnh báo chủ động qua chuông. Cùng sự việc chỉ xuất hiện một lần, có liên kết đến màn hình xử lý. Không gửi email, không tự sửa dữ liệu. Không tạo cảnh báo lặp sau mỗi lần làm mới.
+
+R3. Trong Trợ lý, quản trị viên có quyền dùng xem được bản tin vận hành kể cả khi chưa có kết nối AI ngoài. Từng nguồn kiểm tra quyền riêng. Khi đồng bộ đang chạy, lỗi hoặc chưa từng thành công, nêu trạng thái và thời điểm có căn cứ. Tách lần nhập thủ công khỏi tự động, thư thử khỏi lịch thật. Khi một nguồn lỗi, chỉ báo nguồn đó chưa đọc được. Cho mở đúng danh sách kiểm tra. Không gửi dữ liệu vận hành ra dịch vụ ngoài.
+
+Hai đợt ban đầu theo review.md đã commit cục bộ. Lan yêu cầu giữ cách tính điểm, nghiệm thu đợt 3 và 4 ở môi trường thử, chưa push hay cập nhật Docker.
 R1. Xác định người dùng từ phiên, giới hạn dữ liệu cả khi hỏi và khi tạo bản tin. Sổ tay riêng tách mục dùng chung. Trả nguồn theo kỳ, giữ bộ lọc có thể đối chiếu. Không đưa chi tiết hồ sơ ra ngoài.
 R2. Hỏi trực tiếp trong hồ sơ MST, tờ khai, phiếu và quy tắc. Giải thích theo dữ liệu lưu, nêu rõ điều chưa đủ căn cứ. Chỉ đọc.
 Tham khảo [tóm tắt ngay trên hồ sơ trong Dynamics 365](https://learn.microsoft.com/dynamics365/sales/copilot-summarize-records) để chọn vị trí câu hỏi tiếp theo ngay cạnh dữ liệu gốc.

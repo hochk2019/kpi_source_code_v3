@@ -30,11 +30,15 @@ const VIEW = { summary: { summary: { decls: 5, kpi: 9 }, companyInsights: { comp
 
 function createApp() {
   const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'Tháng này có **5** tờ khai.' } }], usage: { prompt_tokens: 9, completion_tokens: 3 } }), { status: 200 }));
-  const service = new AiService({ store: createMemoryAiStore(), readReport: async () => VIEW as never, fetchImpl: fetchImpl as never, now: () => new Date('2026-12-21T09:00:00+07:00') });
+  const readOperations = vi.fn(async () => ({
+    checkedAt: '2026-12-21T02:00:00Z',
+    items: [{ id: 'mismatch', title: 'Tờ lệch', detail: '5 tờ', level: 'warning' as const, href: '/?tab=import', action: 'Kiểm tra' }],
+  }));
+  const service = new AiService({ store: createMemoryAiStore(), readOperations, readReport: async () => VIEW as never, fetchImpl: fetchImpl as never, now: () => new Date('2026-12-21T09:00:00+07:00') });
   const app = express();
   app.use(express.json());
   app.use(BASE, buildAiRouter({ service, authStore: authStore as never }));
-  return { app, fetchImpl };
+  return { app, fetchImpl, readOperations };
 }
 
 beforeEach(() => {
@@ -43,6 +47,17 @@ beforeEach(() => {
 });
 
 describe('route /api/v4/ai', () => {
+  it('bản tin vận hành dùng phiên quản trị và không cần kết nối AI', async () => {
+    const { app, fetchImpl, readOperations } = createApp();
+    const url = BASE + '/operations';
+    await request(app).get(url).expect(401);
+    await request(app).get(url + '?role=admin').set(as('duoccap')).expect(403);
+    expect(readOperations).not.toHaveBeenCalled();
+    const result = await request(app).get(url).set(as('admin')).expect(200);
+    expect(result.body.data.items[0].detail).toEqual('5 tờ');
+    expect(readOperations).toHaveBeenCalledOnce();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it('status: khách và nhân viên thường không dùng được; quản trị viên dùng và cài đặt được; người được cấp quyền thì dùng được', async () => {
     const { app } = createApp();
     expect((await request(app).get(`${BASE}/status`)).body.data).toEqual({ canUse: false, canManage: false, configured: false, briefingUnread: false });

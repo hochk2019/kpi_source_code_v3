@@ -1,10 +1,19 @@
 ## Handoff
 
+Goal — cng-0tgf. Bản tin vận hành trong Trợ lý. Đợt 1 và 2 đã commit cục bộ ở a84ba2f4.
+Done when — Người quản trị xem ECUS, tờ lệch, bên thuê, lịch gửi và sao lưu theo quyền. Mở đúng danh sách. Đối chiếu KPI trước và sau trên 4180/5001.
+Open decisions — Lan đã chọn cảnh báo chủ động trên chuông, gộp sự việc trùng và mở nơi xử lý. Không push, không cập nhật Docker.
+Done — cng-0tgf và cng-qpst đã đóng. Trợ lý có bản tin vận hành nội bộ và chuông gộp cảnh báo theo việc.
+Verify — 8.715 ca đạt, 2 ca yêu cầu PostgreSQL riêng không chạy. Đã mở đúng 5 nơi xử lý, so ba kỳ KPI và kiểm tra dữ liệu trước và sau ở 4180/5001. Xem .kiro/specs/ai-assistant/progress.md.
+Risk — Số tờ lệch phản ánh tất cả kỳ trên kho thử. Không suy ra số của môi trường thật. Mô phỏng các ca lỗi, không chủ động làm hỏng đồng bộ hoặc gửi thư.
+Decision — Chỉ đọc, quản trị có quyền Trợ lý và quyền nguồn tương ứng. Chuông cập nhật mỗi 5 phút khi trang hiện và khi mở lại. ECUS giữ cơ chế Đã xem.
+Next — Chờ Lan kiểm tra đợt 3 và 4. Chưa commit phần này, chưa push hoặc cập nhật Docker.
+
 Done — Đã nghiệm thu cng-9ktz và cng-4amg trên kho thử. Trợ lý có nguồn, phân quyền, sổ tay và tra cứu trực tiếp trong bốn hồ sơ.
 Verify — 8.699 ca đạt, 2 ca cần PostgreSQL riêng không chạy, 0 lỗi. Kiểm tra kiểu hai phía và biên dịch máy chủ đạt. Lint còn 8 cảnh báo cũ. Ba kỳ KPI khớp, 68 dòng nhân viên, 19 bộ lọc phiếu và 5 bộ lọc tờ khai. Xem .kiro/specs/ai-assistant/progress.md.
 Risk — Nhà cung cấp AI chỉ được kiểm thử mô phỏng. Khi dùng kết nối ngoài, số liệu đã thay tên bằng bí danh vẫn đi qua nhà cung cấp.
 Decision — Mặc định tra cứu nội bộ theo quyền. Hồ sơ chỉ đọc, không đổi công thức, không chuyển đổi dữ liệu.
-Next — Chờ Lan dùng thử. Chưa commit, push hoặc cập nhật Docker. Đợt 3 chưa triển khai.
+Next — Đợt 1 và 2 đã được commit ở a84ba2f4. Xem kết quả đợt 3 và 4 ở trên.
 
 Goal — cng-9ktz rồi cng-4amg. Tra cứu theo quyền, sổ tay riêng, dữ liệu nội bộ và giải thích tại hồ sơ.
 Done when — Đối chiếu kỳ, phạm vi người xem, nguồn và hồ sơ tại 4180/5001. KPI không đổi.
@@ -1585,6 +1594,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-0tgf và cng-qpst đã đóng sau nghiệm thu trên kho thử. Xem Handoff.
 
 -- cng-9ktz và cng-4amg đã đóng sau nghiệm thu. Xem Handoff đầu tệp.
 

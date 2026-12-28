@@ -4,6 +4,8 @@
 
 Đã nghiệm thu cng-9ktz và cng-4amg trên kho thử. Trợ lý tra cứu theo quyền, tách sổ tay cá nhân và dùng chung, giải thích trong bốn hồ sơ. [Kết quả và giới hạn](../.kiro/specs/ai-assistant/progress.md).
 
+Đợt 3 và 4 gồm bản tin vận hành cng-0tgf và cảnh báo trên chuông cng-qpst. Đã kiểm tra 5 đích điều hướng trên kho thử. [Cách dùng](../.kiro/specs/ai-assistant/progress.md).
+
 ## Khách dịch vụ và thực hiện tờ khai
 
 Đã nghiệm thu cng-324k trên kho thử. Một MST có thể làm trực tiếp và qua nhiều đại lý. Tờ thiếu căn cứ cần người dùng xác nhận bên thuê. [Kết quả](../.kiro/specs/mst-commercial-roles/progress.md).

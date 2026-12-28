@@ -16,6 +16,7 @@ import { useUnknownTypeCodes } from '@/lib/useUnknownTypeCodes.js';
 import { formatUnknownTypeCodesLine, UNKNOWN_TYPE_CODES_BELL } from '@/lib/unknownTypeCodes.js';
 import { rulesHref } from '@/components/reporting/shared/reportLinks.js';
 import { useAdminInbox } from '@/components/admin/useAdminInbox.js';
+import { operationsWarnings, useOperationsInbox } from '@/components/ai-assistant/useOperationsInbox';
 import { resolveAdminViews } from '@/components/admin/adminAccess.js';
 
 import { BELL, fillCopy } from '@/components/point-slips/pointSlipsCopy.js';
@@ -55,6 +56,9 @@ export default function NotificationCenter({ className }: NotificationCenterProp
   const canManageRules = Boolean(authPermissions?.rulesEdit || authPermissions?.accountManage);
   const unknownTypeCodes = useUnknownTypeCodes({ enabled: canManageRules });
   const adminInbox = useAdminInbox();
+  const operationsKey = account?.role === 'admin' && !account.viewAs && account.permissions?.aiUse
+    ? JSON.stringify([account.username, account.permissions]) : '';
+  const operations = useOperationsInbox(operationsKey);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -93,11 +97,13 @@ export default function NotificationCenter({ className }: NotificationCenterProp
 
   // design 11.1: moi lan mo chuong la mot lan refetch inbox quan tri.
   const adminRefetch = adminInbox.refetch;
+  const refreshOperations = operations.refetch;
   useEffect(() => {
     if (open) {
       adminRefetch();
+      void refreshOperations();
     }
-  }, [open, adminRefetch]);
+  }, [open, adminRefetch, refreshOperations]);
 
   const pointSlipCount = Number(pointSlipInbox?.count) || 0;
   const syncCount = Number(syncInbox?.count) || 0;
@@ -106,9 +112,17 @@ export default function NotificationCenter({ className }: NotificationCenterProp
   const unknownItems = Array.isArray(unknownTypeCodes?.items) ? unknownTypeCodes.items : [];
   const unknownLine = formatUnknownTypeCodesLine(unknownItems);
   const unknownCount = unknownLine ? 1 : 0;
-  const adminItems: AdminInboxItem[] = Array.isArray(adminInbox?.items) ? adminInbox.items : [];
-  const adminCount = Number(adminInbox?.count) || 0;
-  const badgeCount = pointSlipCount + syncCount + unknownCount + adminCount + reviewCount;
+  const rawAdmin: AdminInboxItem[] = Array.isArray(adminInbox?.items) ? adminInbox.items : [];
+  const syncAlert = syncInbox.items?.some((item: {kind?: string}) => item.kind === 'sync_failed');
+  const backupCurrent = operations.items.some(item => item.id === 'backup' && item.level !== 'unknown');
+  const adminItems = rawAdmin.filter(item => {
+    // Người quản lý đồng bộ dùng hộp thư có Đã xem, không nhắc lại qua Quản trị.
+    if (item.id === 'sync-failing' && (account?.permissions?.syncManage || syncAlert)) return false;
+    return !(item.id === 'backup-stale' && backupCurrent);
+  });
+  const adminCount = Math.max(0, (Number(adminInbox?.count) || 0) - (rawAdmin.length - adminItems.length));
+  const warnings = operationsWarnings(operations.items, new Set(adminItems.map(item => item.id || '')));
+  const badgeCount = pointSlipCount + syncCount + unknownCount + adminCount + reviewCount + warnings.length;
 
   // Mỗi phiếu chờ duyệt (người duyệt) hoặc phiếu của mình bị từ chối (người tạo) một dòng,
   // câu copy 6.8; link "Mở phiếu" là <a> thường — shell resolve tab từ URL khi điều hướng.
@@ -191,6 +205,25 @@ export default function NotificationCenter({ className }: NotificationCenterProp
               </div>
             ) : null}
 
+            {warnings.length > 0 && (
+              <div className="border-b border-ds-border-subtle px-3 py-2">
+                <h3 className="text-sm font-semibold text-ds-text-primary">Vận hành cần xem</h3>
+                <ul className="mt-1.5 grid gap-2 text-xs leading-relaxed text-ds-text-secondary">
+                  {warnings.map(item => (
+                    <li key={item.id}>
+                      <strong className={item.level === 'error' ? 'text-ds-destructive-text' : 'text-ds-warning-text'}>
+                        {item.title}
+                      </strong>
+                      <p>{item.detail}</p>
+                      <a className={linkClass} href={item.href}>{item.action}</a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {operations.unavailable && (
+              <p className="px-3 py-2 text-xs text-ds-text-secondary">Chưa đọc đủ dữ liệu vận hành. Mở lại chuông để thử lại.</p>
+            )}
             {reviewCount > 0 ? (
               <p className="border-b border-ds-border-subtle px-3 py-2 text-xs text-ds-text-secondary">
                 {reviewCount} dấu hiệu thay đổi người làm.{' '}
@@ -262,7 +295,7 @@ export default function NotificationCenter({ className }: NotificationCenterProp
               </div>
             ) : null}
 
-            {badgeCount === 0 ? (
+            {badgeCount === 0 && !operations.unavailable ? (
               <p className="px-3 py-2 text-xs text-ds-text-secondary">{t('notification.empty')}</p>
             ) : null}
           </div>

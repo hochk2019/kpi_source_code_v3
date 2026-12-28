@@ -110,6 +110,20 @@ afterEach(() => {
 });
 
 describe("DeclarationsListTab — tải trang", () => {
+  it("liên kết bên thuê mở đúng hộp thoại rồi bỏ dấu mở khi đóng, giữ bộ lọc", async () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list&payers=1&type=A11");
+    renderTab();
+    const dialog = await screen.findByRole("dialog", {name:"Xác nhận bên thuê"});
+    fireEvent.keyDown(dialog, {key:"Escape",code:"Escape"});
+    await waitFor(()=>expect(window.location.search).not.toContain("payers="));
+    expect(window.location.search).toContain("type=A11");
+  });
+  it("khách không mở được bên thuê bằng đường dẫn trực tiếp", async () => {
+    window.history.replaceState(null, "", "/?tab=import&importTab=list&payers=1");
+    renderTab({access:ACCESS_GUEST,signedIn:false});
+    await waitFor(()=>expect(getPage).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog", {name:"Xác nhận bên thuê"})).toBeNull();
+  });
   it("mount gọi đúng một request getPage và không request nào cho decl_rows_v1", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     renderTab();

@@ -3,6 +3,17 @@
 
 import { computeQuickRange } from "../../../packages/domain/src/reportingDateRanges.js";
 
+export function asksAboutOperations(input) {
+  const text = input
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replaceAll("đ", "d");
+  return /ban tin van hanh|tinh trang he thong|dong bo (?:tu dong|ecus)|ecus.*(?:dong bo|chay|loi)|sao luu|gui (?:thu |email )?bao cao|bao cao.*(?:da (?:duoc )?gui|gui chua)|to (?:khai )?(?:bi )?lech|cho xac nhan ben thue/.test(
+    text,
+  );
+}
+
 const TAB_LABELS = {
   reports: "Báo cáo KPI",
   import: "Tờ khai",

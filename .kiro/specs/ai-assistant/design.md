@@ -1,4 +1,12 @@
 # Tra cứu có nguồn
+
+## Bản tin và chuông
+
+Tham khảo [lịch sử làm mới của Power BI](https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-data) để tách giờ kiểm tra với lần đồng bộ thành công. Theo nguyên tắc [nhóm và khử trùng cảnh báo của Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/), chuông hiển thị theo nhóm việc hiện tại, không cộng dồn từng lần kiểm tra.
+
+Quản trị viên có quyền dùng trợ lý mở Bản tin vận hành hoặc hỏi về ECUS, bên thuê, tờ lệch, lịch gửi hay sao lưu. Bản tin chỉ đọc dữ liệu tại chỗ, không gửi nội dung câu hỏi này đi và không lưu ảnh chụp trạng thái vào hội thoại. Phân quyền theo từng chức năng. Khi mở chuông, đọc lại cảnh báo và đối chiếu với hộp thư đồng bộ và quản trị. Khi màn hình đang hiển thị, định kỳ cập nhật. Không tạo thêm tiến trình nền trên máy chủ.
+
+## Hồ sơ và phân quyền
 Giữ cửa sổ Trợ lý hiện có. Mỗi cuộc mới mặc định tra cứu nội bộ. Tại từng hồ sơ, nút “Hỏi trợ lý” mở lựa chọn ngay trong hồ sơ, không chuyển màn hình. Trình duyệt gửi loại yêu cầu, định danh và tùy chọn như ngày xem hoặc đại lý về máy chủ. Máy chủ đọc lại dữ liệu và xác định quyền từ phiên.
 Dùng điểm trong báo cáo, không ghi lại tờ khai, phiếu hoặc quy tắc. Hiện nguồn, kỳ và điều kiện áp dụng. Tách ghi nhớ cá nhân qua định danh riêng trong kho hiện hành để không phải chuyển đổi dữ liệu cũ.
 

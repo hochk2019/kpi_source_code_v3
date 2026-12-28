@@ -63,6 +63,7 @@ import type { DeclarationsImportJobStore } from '../modules/declarations/declara
 import { buildAiRouter, startAiBriefingTicker } from '../modules/ai-assistant/aiRoutes.js';
 import { AiService, type AiServiceDeps } from '../modules/ai-assistant/aiService.js';
 import {createEvidenceReader} from '../modules/ai-assistant/aiEvidence.js';
+import { createOperationsReader } from '../modules/ai-assistant/aiOperations.js';
 import { createMemoryAiStore } from '../modules/ai-assistant/aiStore.js';
 import { createPostgresAiStore } from '../modules/ai-assistant/postgresAiStore.js';
 import type { ReportView } from '../modules/ai-assistant/aiTools.js';
@@ -668,6 +669,16 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
       { periodsReader: persistence.mstPeriodsReader, teamsReader: persistence.teamsReader, reapplyStore: persistence.mstReapplyStore },
     );
     const aiDeps: AiServiceDeps = {
+      ...(declarationsPagePool ? {
+        readOperations: createOperationsReader(
+          declarationsPagePool,
+          async () => ({
+            ...await readSyncStatusSnapshot(ecusAutoSyncServiceOut.current),
+            tickerActive: Boolean(autoSyncTicker),
+          }),
+          reportDeliveryRuntime,
+        ),
+      } : {}),
       ...(declarationsPagePool?{readEvidence:createEvidenceReader(declarationsPagePool,persistence)}:{}),
       store: declarationsPagePool ? createPostgresAiStore(declarationsPagePool) : createMemoryAiStore(),
       readReport: async (from, to, ruleId) => {

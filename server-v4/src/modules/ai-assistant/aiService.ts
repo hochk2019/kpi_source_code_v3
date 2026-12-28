@@ -26,6 +26,7 @@ export class AiHttpError extends Error {
 export type AiEventWriter = { record(event: { area: string; action: string; actor?: string | null; subject?: string | null; summary: string; payload?: Record<string, unknown> }): Promise<void> };
 
 export type AiServiceDeps = {
+  readOperations?: ReturnType<typeof import('./aiOperations.js').createOperationsReader>;
   readEvidence?: ReturnType<typeof import('./aiEvidence.js').createEvidenceReader>;
   store: AiStore;
   readReport(from: string, to: string, ruleId?:string): Promise<ReportView>;
@@ -103,11 +104,19 @@ export class AiService {
     const briefing = canUse && actor ? await this.deps.store.readBriefing(actor.username, localDay(this.now())) : null;
     return {
       canUse,
+      ...(canUse && actor?.role === 'admin' && this.deps.readOperations ? { operationsAvailable: true } : {}),
       ...(canUse && actor ? {localAvailable:true,scope:scopeName(actor)}:{}),
       canManage: Boolean(actor && actor.permissions.accountManage === true),
       configured,
       briefingUnread: Boolean(briefing && !briefing.readAt),
     };
+  }
+
+  async operations(actorInput: AiActor | null) {
+    const actor = this.requireUse(actorInput);
+    if (actor.role !== 'admin') throw new AiHttpError(403, 'forbidden', 'Bản tin vận hành dành cho quản trị viên.');
+    if (!this.deps.readOperations) throw new AiHttpError(503, 'unavailable', 'Máy chủ chưa hỗ trợ bản tin vận hành.');
+    return this.deps.readOperations(actor);
   }
 
   // ---- hỏi đáp ----
