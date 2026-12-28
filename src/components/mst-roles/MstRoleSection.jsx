@@ -72,7 +72,7 @@ function RoleHistory({ entries, today }) {
   );
 }
 
-function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile }) {
+function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile, isAgency, defaults }) {
   const payer = entry?.role === "via_agency" ? entry.agencyName || entry.agencyTaxCode
     : entry?.role === "agency" ? "Theo từng hồ sơ dịch vụ" : company;
   const payerField = entry?.agencyTaxCode && onOpenProfile ? (
@@ -90,7 +90,11 @@ function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile
   if (showHqAgencies && (!entry || hqAgencies?.length)) fields.push([entry ? "Đại lý gán theo cách cũ" : "Đại lý HQ dùng cho KPI", hqAgencies?.join(", ") || "Chưa gán đại lý HQ"]);
   return (
     <>
-      {!entry && <p className="mt-2 text-ds-text-secondary">Chưa phân loại vai trò. Hồ sơ vẫn sử dụng phân công và đại lý HQ hiện có.</p>}
+      {!entry && <p className="mt-2 text-ds-text-secondary">
+        {isAgency ? "Đại lý theo danh mục HQ. Chưa lưu vai trò theo ngày."
+          : defaults?.handlesServices && !defaults.opensDeclarations ? "Khách dịch vụ lẻ theo danh mục cũ. Chưa lưu vai trò theo ngày."
+          : "Chưa phân loại vai trò. Hồ sơ vẫn sử dụng phân công và đại lý HQ hiện có."}
+      </p>}
       {fields.length > 0 && (
         <dl className="mt-2 grid gap-1.5">
           {fields.map(([label, value]) => (
@@ -323,6 +327,7 @@ export default function MstRoleSection({
       ) : (
         <>
           <RoleDetails entry={data.current} company={data.name || company} hqAgencies={data.hqAgencies}
+            isAgency={data.isAgency} defaults={data.defaults}
             showHqAgencies={showHqAgencies} onOpenProfile={onOpenProfile} />
           {(data.isAgency || data.current?.role === "agency") && (
             <MstAgencyClients mst={mst} today={data.today} onOpenProfile={onOpenProfile} />

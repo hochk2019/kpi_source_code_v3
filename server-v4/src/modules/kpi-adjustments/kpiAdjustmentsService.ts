@@ -107,8 +107,8 @@ export class KpiAdjustmentsService {
     private readonly readers: SlipReaders,
   ) {}
 
-  readCustomers(actor: KpiAdjustmentActor) {
-    return customerDirectory(this.store, actor);
+  readCustomers(actor: KpiAdjustmentActor, date: unknown = vietnamYmd(this.now())) {
+    return customerDirectory(this.store, actor, date);
   }
 
   addCustomer(actor: KpiAdjustmentActor, input: { taxCode: string; name: string }) {

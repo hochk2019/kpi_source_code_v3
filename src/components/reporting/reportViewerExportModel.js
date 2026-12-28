@@ -449,7 +449,7 @@ function buildAdjustmentsSheet(applied) {
     { header: "Ghi chú", type: "text" },
     ...(hasServices ? [
       { header: "Ngày làm dịch vụ", type: "date" },
-      { header: "Bên thuê dịch vụ", type: "text" },
+      { header: "Bên thuê Golden", type: "text" },
       { header: "MST bên thuê", type: "text" },
     ] : []),
     ...(hasBeneficiary ? [

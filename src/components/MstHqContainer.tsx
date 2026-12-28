@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Building2, FileSpreadsheet, Monitor, ContactRound, UsersRound } from "lucide-react";
+import { Building2, FileSpreadsheet, Monitor, UsersRound } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PermissionBanner } from "@/components/designSystem/primitives";
 import { t } from "@/lib/i18n.js";
@@ -25,27 +25,29 @@ interface MstHqContainerProps {
 // (mặc định `mst`). Tab "Lịch sử" đã bị xoá — lịch sử nằm trong panel của từng MST (R8.4).
 const tabs = [
   { id: "mst", label: "Gán MST", icon: FileSpreadsheet },
-  { id: "hq", label: "Đại lý HQ", icon: Building2 },
+  { id: "hq", label: "Đối tác dịch vụ", icon: Building2 },
   { id: "machines", label: "Máy tính", icon: Monitor },
-  { id: "customers", label: "Khách dịch vụ", icon: ContactRound },
   { id: "signals", label: "Cần xem phân công", icon: UsersRound },
 ] as const;
 
 type MstHqTabId = (typeof tabs)[number]["id"];
+
+function readActiveTab(): MstHqTabId {
+  const { mstTab } = readMstPeriodsUrlState(window.location.search);
+  return mstTab === "customers" ? "hq" : mstTab as MstHqTabId;
+}
 
 export default function MstHqContainer({
   currentUser,
   canManageMst = true,
   canManageHq = true,
 }: MstHqContainerProps) {
-  const [activeTab, setActiveTab] = useState<MstHqTabId>(() =>
-    readMstPeriodsUrlState(window.location.search).mstTab as MstHqTabId,
-  );
+  const [activeTab, setActiveTab] = useState<MstHqTabId>(readActiveTab);
   const canSeeSignals = canManageMst && Boolean(currentUser?.permissions?.mstEdit || currentUser?.permissions?.accountManage);
 
   useEffect(() => {
     const onPopState = () => {
-      setActiveTab(readMstPeriodsUrlState(window.location.search).mstTab as MstHqTabId);
+      setActiveTab(readActiveTab());
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -66,7 +68,7 @@ export default function MstHqContainer({
         t("mstHq.readonly.mstDesc") ||
         "Bạn chỉ có thể xem thông tin gán MST, không thể chỉnh sửa.",
     };
-  } else if (!canManageHq && activeTab === "hq") {
+  } else if (!currentUser && activeTab === "hq") {
     permissionBanner = {
       level: "info" as const,
       title: t("mstHq.readonly.hq") || "Chế độ xem Đại lý HQ",
@@ -91,7 +93,6 @@ export default function MstHqContainer({
       <div className="border-b border-ds-border-subtle">
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Gán MST và Đại lý">
           {tabs.map((tab) => {
-            if (tab.id === "customers" && !currentUser) return null;
             if (tab.id === "signals" && !canSeeSignals) return null;
             const Icon = tab.icon;
             const selected = activeTab === tab.id;
@@ -119,16 +120,13 @@ export default function MstHqContainer({
       <div>
         {activeTab === "signals" && (canSeeSignals ? <OperatorSignalsTab /> :
           <p className="text-sm text-ds-text-secondary">Cần quyền gán MST để xem cảnh báo phân công.</p>)}
-        {activeTab === "customers" && (
-          currentUser ? <ServiceCustomersTab canEdit={canManageMst} /> :
-            <p className="text-sm text-ds-text-secondary">Đăng nhập để xem khách dịch vụ.</p>
-        )}
         {activeTab === "mst" && (
           <MstPeriodsTab currentUser={currentUser} canEdit={canManageMst} />
         )}
 
-        {activeTab === "hq" && (
-          <HqAgencyCatalogTab currentUser={currentUser} canEdit={canManageHq} />
+        {activeTab === "hq" && (currentUser
+          ? <ServiceCustomersTab currentUser={currentUser} canEdit={canManageMst} canManageHq={canManageHq} />
+          : <HqAgencyCatalogTab currentUser={null} canEdit={false} />
         )}
 
         {/* Spec ecus-operator-attribution design 6.1: người làm thực tế từ máy truyền ECUS. */}

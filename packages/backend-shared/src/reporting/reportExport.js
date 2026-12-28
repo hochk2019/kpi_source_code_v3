@@ -1476,7 +1476,7 @@ function writeDetailSheet(workbook, rows, columnVisibility, options) {
   });
   if (services.length) {
     writeTableSheet(workbook, 'Phiếu dịch vụ',
-      ['Ngày thực hiện','Bên thuê dịch vụ','MST bên thuê',
+      ['Ngày thực hiện','Bên thuê Golden','MST bên thuê',
         ...(hasBeneficiary ? ['Doanh nghiệp được phục vụ', 'MST doanh nghiệp được phục vụ'] : []),
         'Nhân viên','Tổ đội','Loại phiếu','Điểm','Số tờ liên quan'], services);
   }

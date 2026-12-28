@@ -36,7 +36,7 @@ describe("AgencyMultiSelect", () => {
     const { onChange } = renderSelect();
     await user.click(screen.getByRole("combobox", { name: "Đại lý" }));
     expect(screen.getByText("Công ty TNHH ZZ-TEST Một Việt Nam · 0999000021")).toBeTruthy();
-    const link = screen.getByRole("link", { name: /Thêm đại lý trong tab Đại lý HQ/ });
+    const link = screen.getByRole("link", { name: /Thêm tên đại lý HQ trong Đối tác dịch vụ/ });
     expect(link.getAttribute("href")).toBe("?tab=mst-hq&mstTab=hq&agency=new");
     expect(link.getAttribute("target")).toBe("_blank");
     await user.click(screen.getByRole("option", { name: /ZZ-TEST Một/ }));
@@ -67,6 +67,6 @@ describe("AgencyMultiSelect", () => {
     expect(screen.getByText("Đang tải danh mục đại lý…")).toBeTruthy();
     rerender(<AgencyMultiSelect value={[]} onChange={vi.fn()} items={[]} error={new Error("x")} inputId="a" addHref="/add" />);
     expect(screen.getByText("Không tải được danh mục đại lý.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Thêm đại lý trong tab Đại lý HQ/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Thêm tên đại lý HQ trong Đối tác dịch vụ/ })).toBeTruthy();
   });
 });

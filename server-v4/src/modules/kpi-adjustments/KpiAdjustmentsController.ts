@@ -133,7 +133,7 @@ export class KpiAdjustmentsController extends BaseController {
   async readCustomers(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
-      this.handleSuccess(res, await this.kpiAdjustmentsService.readCustomers(actor));
+      this.handleSuccess(res, await this.kpiAdjustmentsService.readCustomers(actor, req.query.date));
     } catch (error) {
       this.handleAdjustmentError(error, res, 'read customers');
     }

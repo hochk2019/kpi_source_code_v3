@@ -11,7 +11,7 @@ export const MST_IMPORT_TEMPLATE_COLUMNS = Object.freeze([
     header: "Đại lý",
     required: false,
     guide:
-      "Mã số thuế hoặc tên viết tắt của đại lý đã có trong tab Đại lý HQ. Nhiều đại lý cách nhau bằng dấu phẩy. Để trống thì giữ nguyên đại lý hiện tại.",
+      "Mã số thuế hoặc tên viết tắt trong danh mục HQ của tab Đối tác dịch vụ. Nhiều đại lý cách nhau bằng dấu phẩy. Để trống thì giữ nguyên đại lý hiện tại.",
     example: "FCL, 0100000001",
   },
   {

@@ -1,12 +1,28 @@
 import { KpiAdjustmentsHttpError } from './kpiAdjustmentsHttpError.js';
 import type { KpiAdjustmentActor, KpiAdjustmentsStore } from './kpiAdjustmentsStore.js';
 
+type CustomerRole = {
+  role: 'direct' | 'via_agency' | 'agency';
+  effectiveFrom: string;
+  opensDeclarations: boolean;
+  handlesServices: boolean;
+  agencyTaxCodes: string[];
+};
+
 export type ServiceCustomer = {
   id: string;
   name: string;
   taxCode: string;
   kind: 'company' | 'agency' | 'service' | 'unlisted';
   service: boolean;
+  companyName?: string | null;
+  agencyId?: string | null;
+  fullName?: string | null;
+  shortName?: string | null;
+  opensDeclarations?: boolean;
+  handlesServices?: boolean;
+  agencyTaxCodes?: string[];
+  roleHistory?: CustomerRole[] | null;
 };
 
 export type CustomerSnapshot = {
@@ -38,8 +54,27 @@ export async function loadCustomers(store: KpiAdjustmentsStore): Promise<Service
   return store.readCustomers();
 }
 
-export async function customerDirectory(store: KpiAdjustmentsStore, actor: KpiAdjustmentActor) {
-  return { items: await loadCustomers(store), canManage: allowed(actor) };
+// Lịch sử đã sắp ngày, phiên bản giảm dần. Không gửi lịch sử nội bộ xuống phiếu.
+function customerOnDate({ roleHistory, ...item }: ServiceCustomer, day: string) {
+  const active = roleHistory?.find(row => row.effectiveFrom <= day);
+  if (!active) return { ...item, role: null };
+  const kind = active.role === 'agency' ? 'agency' : active.opensDeclarations ? 'company' : 'service';
+  const catalog = kind === 'agency' && item.agencyId;
+  return {
+    ...item, ...active,
+    id: catalog ? 'agency:' + item.agencyId : 'mst:' + item.taxCode,
+    name: catalog ? item.name : item.companyName || item.name,
+    kind, service: item.service || kind === 'service',
+  };
+}
+
+export async function customerDirectory(store: KpiAdjustmentsStore, actor: KpiAdjustmentActor, date: unknown) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+    throw new KpiAdjustmentsHttpError(400, 'invalid_service_date', 'Chọn ngày làm dịch vụ hợp lệ.');
+  }
+  const items = (await loadCustomers(store)).map(item => customerOnDate(item, date));
+  return { items, canManage: allowed(actor) };
 }
 
 export async function addServiceCustomer(
@@ -105,25 +140,29 @@ export function resolveCustomerSnapshot(
     } else if (beneficiaryTaxCode) {
       const company = items.find(item => item.id === 'mst:' + beneficiaryTaxCode)
         ?? items.find(item => item.kind === 'agency' && item.taxCode === beneficiaryTaxCode);
-      beneficiaryName = company?.name;
+      beneficiaryName = company?.companyName || company?.fullName || company?.name;
     }
     if (!beneficiaryName) {
       throw new KpiAdjustmentsHttpError(400, 'unknown_beneficiary', 'Không tìm thấy doanh nghiệp được phục vụ trong danh mục.');
     }
   }
   const beneficiary = { beneficiaryTaxCode: beneficiaryTaxCode || undefined, beneficiaryName };
-  if (current?.customerId === key) return { ...snapshotFields(current), ...beneficiary, serviceDate };
+  if (current?.customerId === key && current.serviceDate === serviceDate) {
+    return { ...snapshotFields(current), ...beneficiary, serviceDate };
+  }
   // Excel cho phép gõ MST thay mã nội bộ khi xác định được duy nhất một bên thuê.
-  const taxCode = normalizeCustomerTaxCode(key);
+  // Khi đổi ngày phiếu cũ, mã đại lý có thể đã được chuyển sang MST khác.
+  const taxCode = current?.customerId === key && current.customerTaxCode
+    ? current.customerTaxCode : normalizeCustomerTaxCode(key);
   const matches = items.filter(item => item.kind !== 'unlisted' &&
-    (taxCode ? item.taxCode === taxCode : item.id === key));
+    (taxCode ? item.taxCode === taxCode : item.id === key || (!!item.taxCode && key === 'mst:' + item.taxCode)));
   if (matches.length > 1) {
     throw new KpiAdjustmentsHttpError(400, 'ambiguous_customer', 'MST có nhiều vai trò. Chọn đúng mã bên thuê dịch vụ.');
   }
-  const item = matches[0];
-  if (!item) {
+  if (!matches[0]) {
     throw new KpiAdjustmentsHttpError(400, 'unknown_customer', 'Không tìm thấy bên thuê. Kiểm tra MST hoặc bổ sung đại lý vào danh mục.');
   }
+  const item = customerOnDate(matches[0], serviceDate);
   return { customerId: item.id, customerName: item.name, customerTaxCode: item.taxCode, customerKind: item.kind, ...beneficiary, serviceDate };
 }
 
@@ -144,7 +183,8 @@ export function customerHistory(snapshot: CustomerSnapshot, detail: string): str
 
 // Duyệt lại file không tạo thêm phiếu cho cùng dịch vụ ngày đó. Mã công việc khác ghi trong ghi chú.
 export function sameServiceSlip(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  return !!a.customerId && a.customerId === b.customerId && a.serviceDate === b.serviceDate &&
+  const samePayer = a.customerId === b.customerId || (!!a.customerTaxCode && a.customerTaxCode === b.customerTaxCode);
+  return !!a.customerId && !!b.customerId && samePayer && a.serviceDate === b.serviceDate &&
     (!a.beneficiaryTaxCode || !b.beneficiaryTaxCode || a.beneficiaryTaxCode === b.beneficiaryTaxCode) &&
     a.category === b.category && a.staffName === b.staffName && a.quantity === b.quantity &&
     (a.licenseCode || '') === (b.licenseCode || '') && (a.extraQuantity || 0) === (b.extraQuantity || 0) &&

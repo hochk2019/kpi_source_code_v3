@@ -199,12 +199,14 @@ export async function openTeamsTab(page) {
 
 export async function openHQTab(page) {
 
-  // Đại lý HQ nằm trong tab "Gán MST và Đại lý" (MstHqContainer), tab con "Đại lý HQ" (design 6.3).
-  // Nut 'Luu cau hinh' cu khong con; trang tai xong khi bang danh muc hien.
+  // Mở công cụ tên và liên kết HQ trong danh mục đối tác. Khách xem thẳng công cụ.
   const root = await openTabWithRoot(page, 'Gán MST và Đại lý', 'mst-hq');
   const catalog = page.locator('[data-testid="hq-agency-catalog-tab"]');
   if (!(await catalog.isVisible().catch(() => false))) {
-    await root.getByRole('tab', { name: 'Đại lý HQ', exact: true }).click();
+    await root.getByRole('tab', { name: 'Đối tác dịch vụ', exact: true }).click();
+    const tools = root.getByRole('button', { name: 'Tên và liên kết HQ', exact: true });
+    await tools.or(catalog).first().waitFor();
+    if (await tools.isVisible()) await tools.click();
   }
   await catalog.waitFor();
 

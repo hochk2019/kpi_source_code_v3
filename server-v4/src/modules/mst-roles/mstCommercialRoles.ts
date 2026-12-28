@@ -19,6 +19,14 @@ const roleInput = z.object({
   expectedRevision: z.string().regex(/^[1-9]\d{0,18}$/).nullable(),
 }).strict();
 
+const partnerInput = z.object({
+  taxCode: z.string().transform(raw => raw.replace(/[\s.-]/g, '')).refine(isRegistrableTaxCode),
+  name: z.string().trim().min(1).max(250).transform(raw => raw.replace(/\s+/g, ' ')),
+  role: z.enum(['agency', 'direct']),
+  opensDeclarations: z.boolean(),
+  handlesServices: z.boolean(),
+}).strict();
+
 type Change = Omit<z.infer<typeof roleInput>, 'expectedRevision' | 'additionalAgencyTaxCodes'> & {
   agencyName: string | null;
   additionalAgencies?: Array<{ taxCode: string; name: string }>;
@@ -40,6 +48,7 @@ export type MstRoleProfile = {
   serviceRegistered: boolean;
 };
 export type MstRoleStore = {
+  insertPartner(taxCode: string, name: string, username: string): Promise<boolean>;
   profile(taxCode: string): Promise<MstRoleProfile | null>;
   history(taxCode: string): Promise<MstRoleVersion[]>;
   agencies(on: string): Promise<Array<{ taxCode: string; name: string }>>;
@@ -72,6 +81,29 @@ async function profileOf(store: MstRoleStore, taxCode: string) {
 export class MstCommercialRoles {
   constructor(private readonly store: MstRoleStore, private readonly now = () => new Date()) {}
 
+  async createPartner(actor: Actor, payload: unknown) {
+    if (!canManage(actor)) throw new MstRoleError(403, 'forbidden', 'Bạn cần quyền Sửa MST để thêm đối tác.');
+    const parsed = partnerInput.safeParse(payload);
+    if (!parsed.success) throw new MstRoleError(400, 'invalid_partner', 'Kiểm tra vai trò, tên đối tác (tối đa 250 ký tự) và MST (10, 12 hoặc 13 chữ số).');
+    const { taxCode, name, role, opensDeclarations, handlesServices } = parsed.data;
+    if (role === 'direct' && opensDeclarations) {
+      throw new MstRoleError(400, 'invalid_partner_scope', 'Khách trực tiếp mở tờ khai cần được thêm trong Gán MST.');
+    }
+    if (!opensDeclarations && !handlesServices) {
+      throw new MstRoleError(400, 'missing_work_scope', 'Chọn ít nhất một phạm vi công việc.');
+    }
+    await this.store.transaction(async store => {
+      if (await store.profile(taxCode) || (await store.history(taxCode)).length ||
+          !await store.insertPartner(taxCode, name, actor.username)) {
+        throw new MstRoleError(409, 'duplicate_partner', 'MST này đã có hồ sơ. Hãy mở hồ sơ để sửa vai trò.');
+      }
+      await store.append(taxCode, {
+        role, agencyTaxCode: null, agencyName: null, opensDeclarations, handlesServices, effectiveFrom: vietnamYmd(this.now()),
+      }, actor.username);
+    });
+    return this.read(taxCode, actor);
+  }
+
   async read(taxCode: string, actor: Actor) {
     const today = vietnamYmd(this.now());
     const [profile, history, agencies, hqAgencies] = await Promise.all([
@@ -80,7 +112,7 @@ export class MstCommercialRoles {
     const current = effective(history, today);
     return {
       taxCode, name: profile.name, today, canManage: canManage(actor), current, history, agencies, hqAgencies,
-      isAgency: Boolean(profile.agencyId) || current?.role === 'agency',
+      isAgency: current ? current.role === 'agency' : Boolean(profile.agencyId),
       defaults: { opensDeclarations: profile.opensDeclarations, handlesServices: profile.handlesServices },
     };
   }
@@ -143,22 +175,23 @@ export class MstCommercialRoles {
     const beneficiary = { taxCode, name: profile.name };
     const role = effective(history, date);
     if (!role) return { beneficiary, payer: null };
-    const payer = this.payerOption(role.agencyTaxCode ? await this.store.profile(role.agencyTaxCode) : profile, role.role === 'direct');
+    const directKind = role.opensDeclarations ? 'company' : 'service';
+    const payer = this.payerOption(role.agencyTaxCode ? await this.store.profile(role.agencyTaxCode) : profile,
+      role.role === 'direct' ? directKind : 'agency');
     const alternatives = await Promise.all((role.additionalAgencies ?? []).map(a => this.store.profile(a.taxCode)));
-    const options = alternatives.map(item => this.payerOption(item, false));
-    if (role.allowDirect) options.push(this.payerOption(profile, true));
+    const options = alternatives.map(item => this.payerOption(item, 'agency'));
+    if (role.allowDirect) options.push(this.payerOption(profile, directKind));
     return { beneficiary, payer, ...(options.length ? { alternativePayers: options.filter(Boolean) } : {}) };
   }
 
-  private payerOption(payer: MstRoleProfile | null, direct: boolean) {
+  private payerOption(payer: MstRoleProfile | null, kind: 'company' | 'service' | 'agency') {
     if (!payer) return null;
-    const service = payer.serviceRegistered;
-    if (payer.agencyId && (!direct || !payer.customerName)) {
-      return { id: 'agency:' + payer.agencyId, name: payer.agencyName || payer.name, taxCode: payer.taxCode, kind: 'agency', service };
-    }
-    if (!payer.customerName) return null;
-    return { id: 'mst:' + payer.taxCode, name: payer.customerName, taxCode: payer.taxCode,
-      kind: payer.opensDeclarations ? 'company' : 'service', service };
+    const catalog = kind === 'agency' && payer.agencyId;
+    return {
+      id: catalog ? 'agency:' + payer.agencyId : 'mst:' + payer.taxCode,
+      name: (catalog ? payer.agencyName : payer.customerName) || payer.name,
+      taxCode: payer.taxCode, kind, service: payer.serviceRegistered || kind === 'service',
+    };
   }
 
   async agenciesOn(date: string) {

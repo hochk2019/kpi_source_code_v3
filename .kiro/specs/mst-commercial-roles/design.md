@@ -1,5 +1,11 @@
 # Thiết kế
 
+## cng-easi — Phương án B
+
+Gán MST | Đối tác dịch vụ | Máy tính | Cần xem phân công
+
+Danh mục đối tác đọc theo MST từ phân công, khách dịch vụ và đại lý cũ. Giữ riêng các tên chưa có MST. Ưu tiên vai trò có hiệu lực gần nhất, cùng ngày thì lấy lần lưu cuối. Không có vai trò thì dùng thông tin danh mục cũ. Giữ mã đại lý cũ khi còn là đại lý, cho phép nhập mã cũ nếu xác định đúng MST. Tạo đối tác và lưu vai trò trong cùng giao dịch, không thêm giai đoạn phân công. Các công cụ liên kết HQ giữ nguyên nguồn dữ liệu.
+
 ## cng-tcxa — Trạng thái của MST chỉ làm dịch vụ
 
 Danh sách và hồ sơ đọc vai trò mới nhất đã đến ngày hiệu lực tại Việt Nam. Nếu chỉ làm dịch vụ thì số tờ chưa xóa quyết định nhãn. Tính cả tờ đã có trước ngày hiệu lực để quản trị viên có thể kiểm tra. Không tự đổi trạng thái lưu trong từng giai đoạn. Khi phạm vi có mở tờ khai, trạng thái phân công cũ được tính lại từ các giai đoạn.

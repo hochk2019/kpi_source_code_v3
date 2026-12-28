@@ -1,5 +1,11 @@
 # Kiểm tra và triển khai
 
+## cng-easi — Đối tác dịch vụ
+
+- [x] Danh mục hợp nhất, bộ lọc và quyền, tạo hồ sơ, mở liên kết cũ.
+- [x] Gợi ý theo ngày, chọn bên thuê và khách con, xuất và nhập phiếu.
+- [x] Nghiệm thu kho thử, so sánh KPI và dữ liệu lịch sử, dọn mẫu.
+
 ## cng-tcxa — Chỉ dịch vụ
 
 - [x] Kiểm tra phạm vi đang hiệu lực, ngày hẹn trước và nhiều lần lưu trong một ngày.

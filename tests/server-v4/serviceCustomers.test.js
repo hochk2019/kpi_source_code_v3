@@ -8,6 +8,7 @@ import { PostgresAdjustmentAsyncReader } from '../../server-v4/src/modules/kpi-a
 import { allMigrations } from '../../server-v4/src/migration/files/index.ts';
 import { LEAD, STAFF_HA, ROSTER, actor } from './helpers/slipFixtures.js';
 import { slipCatalogStoreStub } from './helpers/slipCatalogStoreStub.js';
+import { sameServiceSlip } from '../../server-v4/src/modules/kpi-adjustments/serviceCustomers.ts';
 
 const customer = { id: 'mst:0123456789001', name: 'Khách mẫu', kind: 'service', taxCode: '0123456789001', service: true };
 const agency = { id: 'agency:10', name: 'Đại lý A', kind: 'agency', taxCode: '0111111111', service: false };
@@ -53,6 +54,61 @@ describe('Khách dịch vụ và phiếu điểm', () => {
     vi.setSystemTime(new Date('2026-12-15T00:00:00.000Z'));
   });
   afterEach(() => { vi.useRealTimers(); });
+
+  it('đổi ngày trên phiếu cũ không chuyển sang MST mới dùng lại mã đại lý', async () => {
+    const { send, catalog } = fixtures();
+    const created = await send('post', '/').send({ ...intent, customerId: agency.id }).expect(201);
+    catalog[2] = { ...agency, taxCode: '2345678901', name: 'Đại lý khác' };
+    const edit = () => send('patch', '/' + created.body.data.id).send({ serviceDate: '2026-12-05', expectedVersion: 1 });
+    await edit().expect(400);
+    catalog.push({ ...agency, kind: 'company', id: 'mst:' + agency.taxCode });
+    const result = await edit().expect(200);
+    expect(result.body.data).toMatchObject({ customerId: 'mst:' + agency.taxCode, customerTaxCode: agency.taxCode });
+  });
+
+  it('không tạo lại phiếu cũ qua mã khác của cùng một MST', () => {
+    const first = { ...intent, customerId: agency.id, customerTaxCode: agency.taxCode };
+    expect(sameServiceSlip(first, { ...first, customerId: 'mst:' + agency.taxCode })).toBe(true);
+    expect(sameServiceSlip(first, { ...first, customerId: customer.id, customerTaxCode: customer.taxCode })).toBe(false);
+  });
+
+  it('dùng vai trò đúng ngày của đại lý chỉ dịch vụ trên danh sách, phiếu và Excel', async () => {
+    const { send, catalog, rows } = fixtures();
+    catalog[1] = { ...company, opensDeclarations: true, roleHistory: [
+      { role: 'agency', effectiveFrom: '2026-12-10', opensDeclarations: false, handlesServices: true },
+      { role: 'direct', effectiveFrom: '2026-12-10', opensDeclarations: true, handlesServices: true },
+    ] };
+    catalog[0] = { ...customer, roleHistory: [
+      { role: 'via_agency', effectiveFrom: '2026-12-10', agencyTaxCodes: [company.taxCode, agency.taxCode],
+        opensDeclarations: false, handlesServices: true },
+    ] };
+    await send('get', '/customers?date=2026-02-30').expect(400);
+    const early = await send('get', '/customers?date=2026-12-09').expect(200);
+    expect(early.body.data.items[1].kind).toBe('company');
+    const today = await send('get', '/customers').expect(200);
+    expect(today.body.data.items[1]).toMatchObject({ id: company.id, kind: 'agency', opensDeclarations: false });
+    expect(today.body.data.items[0].agencyTaxCodes).toEqual([company.taxCode, agency.taxCode]);
+    expect(today.body.data.items[0]).not.toHaveProperty('roleHistory');
+    const created = await send('post', '/').send({ ...intent, customerId: company.id, serviceDate: '2026-12-11' }).expect(201);
+    expect(created.body.data.customerKind).toBe('agency');
+    const first = { row: 2, staff: 'Hà bé', type: 'support_fixed', month: '12/2026', quantity: '3', customerId: company.taxCode, serviceDate };
+    const result = await send('post', '/import/commit').send({ rows: [first, { ...first, row: 3, serviceDate: '2026-12-10' }] }).expect(200);
+    expect(result.body.data.created).toBe(2);
+    expect([...rows.values()].map(row => row.customerKind)).toEqual(['agency', 'company', 'agency']);
+  });
+
+  it('giữ mã đại lý cũ, nhận cả mã MST cũ và dùng tên công ty cho bên được phục vụ', async () => {
+    const { send, catalog } = fixtures();
+    catalog[2] = { ...agency, agencyId: '10', companyName: 'Tên doanh nghiệp', roleHistory: [
+      { role: 'direct', effectiveFrom: '2026-12-10', opensDeclarations: false, handlesServices: true },
+    ] };
+    const early = await send('post', '/').send({ ...intent, customerId: 'mst:' + agency.taxCode,
+      beneficiaryTaxCode: agency.taxCode }).expect(201);
+    expect(early.body.data).toMatchObject({ customerId: agency.id, beneficiaryName: 'Tên doanh nghiệp' });
+    const later = await send('post', '/').send({ ...intent, customerId: agency.id, serviceDate: '2026-12-11' }).expect(201);
+    expect(later.body.data).toMatchObject({ customerId: 'mst:' + agency.taxCode, customerKind: 'service' });
+    await send('post', '/').send({ ...intent, customerId: 'agency:missing' }).expect(400);
+  });
 
   it('chỉ đọc sau đăng nhập, quyền tạo theo Gán MST, chuẩn hóa mã chi nhánh', async () => {
     const { app, send, store } = fixtures();
@@ -174,7 +230,8 @@ describe('Lưu PostgreSQL', () => {
     const pool = { query: vi.fn().mockResolvedValueOnce({ rows: [customer] }).mockResolvedValueOnce({ rowCount: 0 }) };
     const store = new PostgresKpiAdjustmentsStore(pool);
     expect(await store.readCustomers()).toEqual([customer]);
-    expect(pool.query.mock.calls[0][0]).not.toContain('declarations');
+    expect(pool.query.mock.calls[0][0]).not.toMatch(/\b(?:from|join)\s+declarations\b/i);
+    expect(pool.query.mock.calls[0][0]).toContain('mst_commercial_roles');
     expect(await store.insertServiceCustomer(customer.taxCode, customer.name, 'actor')).toBe(false);
     expect(pool.query.mock.calls[1][0]).toContain('ON CONFLICT (tax_code) DO NOTHING');
   });

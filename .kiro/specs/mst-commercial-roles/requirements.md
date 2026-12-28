@@ -1,5 +1,11 @@
 # Vai trò MST theo ngày hiệu lực
 
+## cng-easi — Đối tác dịch vụ
+
+- Gộp hai tab đại lý và khách dịch vụ, giữ đường dẫn cũ và quyền xem, sửa. Một MST xuất hiện một lần kể cả khi có tên viết tắt trong danh mục HQ.
+- Phân biệt đại lý thuê Golden, khách dịch vụ lẻ, tên chưa đủ hồ sơ. Doanh nghiệp qua đại lý tìm được từ đại lý. Khách trực tiếp có mở tờ khai vẫn ở Gán MST.
+- Phiếu và nhập Excel dùng đúng vai trò ngày thực hiện. Giữ tên, mã đã lưu khi sửa ghi chú. Không thay liên kết HQ, lịch sử phân công hoặc quy tắc KPI.
+
 ## cng-tcxa — Chỉ dịch vụ
 
 Với vai trò đã xác nhận đang hiệu lực theo ngày Việt Nam, chọn phiên bản mới nhất nếu cùng ngày. Bất kể quan hệ, nếu chỉ làm dịch vụ, hiển thị “Không cần gán” khi không có tờ khai còn tồn tại, “Cần kiểm tra” khi có ít nhất một tờ chưa xóa. Kiểm tra cả hồ sơ dịch vụ chưa có giai đoạn. Bảng, bộ đếm, liên kết lọc và hồ sơ dùng cùng kết quả. Chuông của người có quyền sửa MST gợi ý kiểm tra thay vì nhắc gán nhân viên. Không tự đổi vai trò, lịch sử, bên thuê hay KPI. Hồ sơ chưa phân loại và phạm vi có mở tờ khai giữ quy tắc cũ.

@@ -171,7 +171,7 @@ export const MST_PERIODS_COPY = deepFreeze({
     empty: "Không có đại lý phù hợp.",
     loading: "Đang tải danh mục đại lý…",
     loadError: "Không tải được danh mục đại lý.",
-    addLink: "Thêm đại lý trong tab Đại lý HQ",
+    addLink: "Thêm tên đại lý HQ trong Đối tác dịch vụ",
   },
   assignDialog: {
     titles: {

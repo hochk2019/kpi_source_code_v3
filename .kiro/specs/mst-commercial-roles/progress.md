@@ -1,5 +1,21 @@
 # Tiến độ
 
+## cng-4l99 ngày 28/12/2026
+
+Đã nghiệm thu lại trên Chromium 141, giao diện 4180 và API 5001 dùng PostgreSQL thử. Mở tab mới và liên kết cũ, vào công cụ HQ rồi quay lại. Tạo đại lý và khách lẻ, nhập MST trùng mở đúng hồ sơ. Đổi khách lẻ sang khách qua đại lý có thể làm trực tiếp, tải lại trang, kiểm tra số khách và mở hồ sơ hai chiều. Mở tệp Excel đã tải xuống, kiểm tra đúng bộ lọc và MST. Kiểm tra trang không tràn ngang ở 390, 768 và 1440 px.
+
+Kiểm tra Không cần gán tại Gán MST. Vào Điểm cộng trừ từ thanh điều hướng, tra bên thuê theo MST, dùng gợi ý, chọn khách của đại lý và lưu phiếu. Xác nhận mã bên thuê và bên được phục vụ trong kho. Thêm nhanh khách từ phiếu, tìm lại được tại danh mục. Không có lỗi thực thi trang. Dọn dữ liệu mẫu sau mỗi lượt, đối chiếu 9 bảng và KPI tháng 11, 12/2026 trước sau khớp.
+
+## cng-easi ngày 28/12/2026
+
+Phương án B trên kho thử 4180/5001. API danh mục chung có 484 MST khác nhau, trước đó có 485 dòng do một MST xuất hiện hai lần. Danh sách này còn cung cấp dữ liệu cho phiếu nên chứa cả khách trực tiếp mở tờ. Tab Đối tác dịch vụ chỉ lấy đối tác phù hợp. Kiểm thử thành phần với LX PANTOS, FCL và khách mẫu, giữ liên kết cũ, quyền riêng của công cụ HQ, tìm theo tên đầy đủ, tên ngắn hoặc MST, mở hồ sơ và tải lại sau khi lưu. Chưa chạy trình duyệt.
+
+Qua API và PostgreSQL thử, thêm vai trò đại lý chỉ dịch vụ cho một MST mẫu đã có giai đoạn. Kiểm tra xuất hiện đúng một lần và không tạo tên HQ hoặc hồ sơ dịch vụ trùng. Thử thêm hai đại lý và một khách lẻ, từ chối tạo trùng, chuyển khách sang hai đại lý và cho phép làm trực tiếp. Cả hai đại lý tra được khách và không thể bỏ vai trò khi còn khách. Tạo phiếu, đọc lại, dùng dữ liệu phiếu mô phỏng đã duyệt trong bộ nhớ để xuất Excel nhân viên và kiểm tra hai tên, hai MST tách biệt. Xem trước nhập Excel qua API. Tờ mẫu làm trạng thái chuyển từ Không cần gán sang Cần kiểm tra. Tìm thấy tờ theo MST và khi dọn tờ thì trạng thái trở về Không cần gán.
+
+Đã xóa dữ liệu mẫu. Trước và sau lượt cuối, nội dung 37.794 tờ, 489 giai đoạn, 1.007 sự kiện, 292 phiếu, 5 phiên bản vai trò, danh mục và liên kết HQ khớp. Tổng điểm và dữ liệu từng nhân viên tháng 11 và tháng 12/2026 khớp. Tháng 11 có 2.534 tờ, 5.262,8 điểm. Tháng 12 có 2.379 tờ, 5.094,5 điểm. Lượt đầu tháng 12 có 2.369 tờ, 5.026,5 điểm. Giữa hai lượt, nhật ký đồng bộ ECUS tự động 18 giờ 30 và 19 giờ mỗi lượt nhập 5 tờ, cập nhật 0. Kiểm tra riêng 37.784 tờ cũ khớp toàn bộ.
+
+Không đổi cấu trúc kho, công thức KPI hoặc cách gán nhân viên. Danh mục HQ vẫn giữ tên khai báo, liên kết cũ và công cụ nhập riêng. Trên phiếu, ưu tiên khách đã xác nhận rồi tới liên kết HQ cũ. Nếu sửa ngày, tra lại bằng MST đã lưu để tránh chuyển nhầm bên thuê khi mã đại lý đổi chủ.
+
 ## cng-tcxa ngày 28/12/2026
 
 Kho thử 4180/5001, PostgreSQL kpi_cutover. Thử 3 MST mẫu đại lý, trực tiếp và qua đại lý bằng API. Có cả hồ sơ chưa có giai đoạn, hai lần sửa cùng ngày và lịch đổi phạm vi trong tương lai. Bảng và hồ sơ trả cùng trạng thái. Khi cả ba có tờ khai, chuông trả một mục trỏ tới bộ lọc Cần kiểm tra. Thử xóa mềm, khôi phục và chuyển lại phạm vi có mở tờ khai. Bước quét và đăng ký MST từ nguồn file, ECUS không ghi giai đoạn trống. Dùng tờ mẫu trong kho thử, không kết nối ECUS thật.

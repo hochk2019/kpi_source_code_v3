@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MstCommercialRoles, type MstRoleStore } from '../../server-v4/src/modules/mst-roles/mstCommercialRoles.js';
+import { createPostgresMstRoleStore } from '../../server-v4/src/modules/mst-roles/postgresMstRoleStore.js';
 
 const mst = '0999000021';
 const agencyTaxCode = '0110161401';
@@ -20,6 +21,11 @@ function fixture() {
     { taxCode: agencyTaxCode, name: 'FCL', customerName: null, agencyId: 'fcl', agencyName: 'FCL', opensDeclarations: false, handlesServices: true, serviceRegistered: false },
   ];
   const store: MstRoleStore = {
+    insertPartner: vi.fn(async (taxCode, name) => {
+      profiles.push({ taxCode, name, customerName: name, agencyId: null, agencyName: null,
+        opensDeclarations: false, handlesServices: true, serviceRegistered: true });
+      return true;
+    }),
     profile: vi.fn(async taxCode => profiles.find(p => p.taxCode === taxCode) ?? null),
     history: vi.fn(async taxCode => rows.filter(r => r.taxCode === taxCode).slice().reverse()),
     agencies: vi.fn(async () => [{ taxCode: agencyTaxCode, name: 'FCL' }]),
@@ -34,7 +40,82 @@ function fixture() {
   return { store, roles: new MstCommercialRoles(store, () => new Date('2026-12-26T19:30:00Z')) };
 }
 
+describe('new service partner', () => {
+  const taxCode = '0999000025';
+  const partner = { taxCode, name: '  Công ty   mẫu  ', role: 'agency', opensDeclarations: false, handlesServices: true };
+
+  it.each(['agency', 'direct'])('registers one %s identity and its effective role on the Vietnamese business date', async role => {
+    const { roles, store } = fixture();
+    const saved = await roles.createPartner(editor, { ...partner, taxCode: '0999.000-025', role });
+    expect(saved).toMatchObject({ taxCode, name: 'Công ty mẫu', current: {
+      revision: '1', role, agencyTaxCode: null, agencyName: null, effectiveFrom: today, changedBy: 'ops',
+      opensDeclarations: false, handlesServices: true,
+    } });
+    expect(store.insertPartner).toHaveBeenCalledWith(taxCode, 'Công ty mẫu', 'ops');
+    expect((await roles.suggestion(taxCode, today)).payer).toMatchObject({
+      id: 'mst:' + taxCode, kind: role === 'agency' ? 'agency' : 'service',
+    });
+    await expect(roles.createPartner(editor, partner)).rejects.toMatchObject({ status: 409, code: 'duplicate_partner' });
+    expect(store.append).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires role permissions and a valid new partner scope', async () => {
+    const { roles, store } = fixture();
+    await expect(roles.createPartner(viewer, partner)).rejects.toMatchObject({ status: 403 });
+    for (const overrides of [
+      { taxCode: '9999999999998' }, { name: ' ' }, { name: 'a'.repeat(251) }, { role: 'via_agency' },
+      { role: 'direct', opensDeclarations: true }, { handlesServices: false }, { effectiveFrom: today },
+    ]) await expect(roles.createPartner(admin, { ...partner, ...overrides })).rejects.toMatchObject({ status: 400 });
+    for (const code of [mst, agencyTaxCode]) {
+      await expect(roles.createPartner(admin, { ...partner, taxCode: code })).rejects.toMatchObject({ status: 409 });
+    }
+    expect(store.insertPartner).not.toHaveBeenCalled();
+    vi.mocked(store.insertPartner).mockResolvedValueOnce(false);
+    await expect(roles.createPartner(admin, partner)).rejects.toMatchObject({ status: 409 });
+    expect(store.append).not.toHaveBeenCalled();
+  });
+
+  it('rolls the identity back if saving the commercial role fails', async () => {
+    const commands: string[] = [];
+    const query = vi.fn(async (sql: string) => {
+      commands.push(sql);
+      if (sql.includes('INSERT INTO mst_commercial_roles')) throw new Error('role insert failed');
+      return { rowCount: sql.includes('INSERT INTO service_customers') ? 1 : 0, rows: [] };
+    });
+    const store = createPostgresMstRoleStore({ query } as unknown as Parameters<typeof createPostgresMstRoleStore>[0]);
+    await expect(new MstCommercialRoles(store).createPartner(editor, partner)).rejects.toThrow('role insert failed');
+    expect(commands[0]).toBe('BEGIN');
+    expect(commands.filter(sql => sql.includes('INSERT INTO'))).toEqual([
+      expect.stringContaining('INSERT INTO service_customers'), expect.stringContaining('INSERT INTO mst_commercial_roles'),
+    ]);
+    expect(commands.at(-1)).toBe('ROLLBACK');
+  });
+});
+
 describe('commercial role for an MST', () => {
+  it('uses a commercial agency without a customs catalog id as the primary or extra payer', async () => {
+    const { roles } = fixture();
+    await roles.save(mst, editor, { ...change, role: 'agency', agencyTaxCode: null, opensDeclarations: false });
+    const expected = { id: 'mst:' + mst, name: 'Khách mẫu', kind: 'agency' };
+    expect((await roles.suggestion(mst, today)).payer).toMatchObject(expected);
+    await roles.save('0110161402', editor, { ...change, agencyTaxCode: mst });
+    expect((await roles.suggestion('0110161402', today)).payer).toMatchObject(expected);
+    await roles.save('0110161402', editor, { ...change, expectedRevision: '2', additionalAgencyTaxCodes: [mst] });
+    expect((await roles.suggestion('0110161402', today)).alternativePayers).toMatchObject([expected]);
+  });
+
+  it('follows dated work scope even when the customer has historical assignments or an HQ label', async () => {
+    const { roles } = fixture();
+    const direct = { ...change, role: 'direct', agencyTaxCode: null, opensDeclarations: false };
+    await roles.save(mst, editor, direct);
+    await roles.save(mst, editor, { ...direct, opensDeclarations: true, expectedRevision: '1', effectiveFrom: '2027-01-01' });
+    expect((await roles.suggestion(mst, today)).payer).toMatchObject({ kind: 'service', id: 'mst:' + mst });
+    expect((await roles.suggestion(mst, '2027-01-01')).payer).toMatchObject({ kind: 'company' });
+    await roles.save(agencyTaxCode, editor, direct);
+    expect((await roles.suggestion(agencyTaxCode, today)).payer).toMatchObject({ kind: 'service', id: 'mst:' + agencyTaxCode, name: 'FCL' });
+    expect((await roles.read(agencyTaxCode, viewer)).isAgency).toBe(false);
+  });
+
   it('keeps one default, another agency and a direct payer in the same period', async () => {
     const { roles, store } = fixture();
     const multi = { ...change, additionalAgencyTaxCodes: ['0110161402'], allowDirect: true };

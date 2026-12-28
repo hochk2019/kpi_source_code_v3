@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import MstRoleSection from "./MstRoleSection.jsx";
 
-export function MstRoleProfileContent({ profile, onBack }) {
+export function MstRoleProfileContent({ profile, onBack, onRoleSaved }) {
   const [trail, setTrail] = useState([profile]);
   const heading = useRef(null);
   const current = trail.at(-1);
@@ -33,18 +33,19 @@ export function MstRoleProfileContent({ profile, onBack }) {
         ) : null}
       </div>
       <MstRoleSection key={current.taxCode} mst={current.taxCode} company={current.name}
-        opensDeclarations={current.opensDeclarations} onOpenProfile={openProfile} />
+        opensDeclarations={current.opensDeclarations} handlesServices={current.handlesServices}
+        onOpenProfile={openProfile} onRoleSaved={onRoleSaved} />
     </div>
   );
 }
 
-export default function MstRoleProfileDialog({ profile, onClose }) {
+export default function MstRoleProfileDialog({ profile, onClose, onRoleSaved }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] overflow-y-auto overscroll-contain">
         <DialogTitle>Vai trò MST</DialogTitle>
         <DialogDescription className="sr-only">Quan hệ với Golden, đại lý HQ và lịch sử vai trò.</DialogDescription>
-        <MstRoleProfileContent key={profile.taxCode} profile={profile} />
+        <MstRoleProfileContent key={profile.taxCode} profile={profile} onRoleSaved={onRoleSaved} />
       </DialogContent>
     </Dialog>
   );

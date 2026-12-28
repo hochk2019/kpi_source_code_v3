@@ -33,6 +33,7 @@ export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, 
     router.get('/pending-payers', handle((_service, actor, req) => listPendingPayers(pool, actor, req.query)));
     router.post('/confirm-payers', handle((_service, actor, req) => confirmPayers(pool, actor, req.body, rules)));
   }
+  router.post('/partners', handle((service, actor, req) => service.createPartner(actor, req.body)));
   router.get('/:mst/payer', handle((service, _actor, req) =>
     service.suggestion(String(req.params.mst), typeof req.query.date === 'string' ? req.query.date : '')));
   router.get('/:mst/clients', handle((service, _actor, req) =>

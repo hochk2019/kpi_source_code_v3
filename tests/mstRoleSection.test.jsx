@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { requestV4Json } from "@/lib/v4WriteRequest.js";
 import MstRoleSection from "@/components/mst-roles/MstRoleSection.jsx";
 import ServiceCustomersTab from "@/components/service-customers/ServiceCustomersTab.jsx";
+import MstRoleProfileDialog from "@/components/mst-roles/MstRoleProfileDialog.jsx";
 
 vi.mock("@/lib/v4WriteRequest.js", () => ({ requestV4Json: vi.fn() }));
 
@@ -26,6 +27,13 @@ beforeEach(() => { requestV4Json.mockReset().mockResolvedValue(data); });
 afterEach(cleanup);
 
 describe("Vai trò MST", () => {
+  it("nêu rõ nguồn đại lý cũ khi hồ sơ chưa lưu vai trò", async () => {
+    requestV4Json.mockResolvedValueOnce({ ...data, current: null, history: [], isAgency: true })
+      .mockResolvedValueOnce({ items: [] });
+    render(<MstRoleSection mst={mst} company="Đại lý cũ" />);
+    expect(await screen.findByText(/Đại lý theo danh mục HQ/)).toBeTruthy();
+  });
+
   it("lưu đồng thời trực tiếp, FCL mặc định và JNB", async () => {
     const jnb = { taxCode: "0110161402", name: "JNB" };
     requestV4Json.mockResolvedValue({ ...data, agencies: [agency, jnb] });
@@ -122,8 +130,8 @@ describe("Vai trò MST", () => {
       canManage: true,
     }).mockResolvedValueOnce({ ...data, history: [], current: null });
     render(<ServiceCustomersTab canEdit />);
-    expect(await screen.findByRole("columnheader", { name: "Nhóm danh mục" })).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "Nhóm danh mục" })).toBeTruthy();
+    expect(await screen.findByRole("columnheader", { name: "Vai trò" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Khách dịch vụ lẻ/ })).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Xem vai trò" }));
     const dialog = await screen.findByRole("dialog", { name: "Vai trò MST" });
     fireEvent.click(await within(dialog).findByRole("button", { name: "Sửa vai trò" }));
@@ -137,9 +145,6 @@ describe("Vai trò MST", () => {
     const link = { ...next, effectiveFrom: today };
     const customer = { taxCode: mst, name: "JAEYOUNG VINA", effectiveFrom: today };
     requestV4Json.mockImplementation(async (_method, path) => {
-      if (path === "/api/v4/kpi-adjustments/customers") {
-        return { items: [{ id: "mst:" + mst, name: customer.name, taxCode: mst, kind: "company" }], canManage: false };
-      }
       if (path === url) {
         return { ...data, name: customer.name, current: link, canManage: false, hqAgencies: ["Đại lý KPI"] };
       }
@@ -150,8 +155,7 @@ describe("Vai trò MST", () => {
       if (path === agencyUrl + "/clients?date=2026-12-29") return { items: [] };
       throw new Error("Đường dẫn thử chưa có dữ liệu");
     });
-    render(<ServiceCustomersTab />);
-    fireEvent.click(await screen.findByRole("button", { name: "Xem vai trò" }));
+    render(<MstRoleProfileDialog profile={customer} />);
     const dialog = screen.getByRole("dialog", { name: "Vai trò MST" });
     expect(await within(dialog).findByText("Đại lý gán theo cách cũ")).toBeTruthy();
     expect(within(dialog).getByText("Đại lý KPI")).toBeTruthy();

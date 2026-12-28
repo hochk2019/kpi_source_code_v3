@@ -112,6 +112,13 @@ export async function lockMstRoles(target: PgTransactionClient): Promise<void> {
 
 export function createPostgresMstRoleStore(pool: PgTransactionPool, target: PgTransactionClient = pool): MstRoleStore {
   return {
+    async insertPartner(taxCode, name, username) {
+      const result = await target.query(
+        'INSERT INTO service_customers (tax_code, name, created_by) VALUES ($1, $2, $3) ON CONFLICT (tax_code) DO NOTHING',
+        [taxCode, name, username],
+      );
+      return result.rowCount === 1;
+    },
     async profile(taxCode) {
       const result = await target.query<MstRoleProfile>(PROFILE_SQL, [taxCode]);
       return result.rows[0] ?? null;

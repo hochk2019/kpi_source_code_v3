@@ -3,12 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { requestV4Json } from "@/lib/v4WriteRequest.js";
 import ServiceCustomersTab from "@/components/service-customers/ServiceCustomersTab.jsx";
+import NewCustomerDialog from "@/components/service-customers/NewCustomerDialog.jsx";
 import SlipFormPanel from "@/components/point-slips/SlipFormPanel.jsx";
 import SlipDetailPanel from "@/components/point-slips/SlipDetailPanel.jsx";
+import ImportSlipsDialog from "@/components/point-slips/dialogs/ImportSlipsDialog.jsx";
+import { loadXlsx } from "@/lib/loadXlsx.js";
 import { buildExportRows, buildServiceTemplate, sheetRowsToImportRows } from "@/components/point-slips/model/excel.js";
 import { filterSlips } from "@/components/point-slips/model/slipView.js";
 
 vi.mock("@/lib/v4WriteRequest.js", () => ({ requestV4Json: vi.fn() }));
+vi.mock("@/lib/loadXlsx.js", () => ({ loadXlsx: vi.fn() }));
 vi.mock("@/shared/toast", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/hooks/useAppDialog", () => ({ useAppDialog: () => ({ confirm: vi.fn() }) }));
 
@@ -37,44 +41,106 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Danh mục khách dịch vụ", () => {
-  it("đối chiếu tên khi trùng MST, chỉ thêm vai trò sau khi xác nhận", async () => {
-    render(<ServiceCustomersTab canEdit />);
-    fireEvent.click(await screen.findByRole("button", { name: "Thêm khách dịch vụ" }));
-    fireEvent.change(screen.getByLabelText("Mã số thuế"), { target: { value: company.taxCode } });
+  it("đối chiếu tên khi trùng MST và dùng lại hồ sơ mà không thay đổi vai trò", async () => {
+    const onSaved = vi.fn();
+    render(<NewCustomerDialog items={customers} onSaved={onSaved} />);
     fireEvent.change(screen.getByLabelText("Tên doanh nghiệp"), { target: { value: "Tên khác" } });
-    const useExisting = screen.getByRole("button", { name: "Dùng tên đã có" });
-    expect(requestV4Json).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText("Mã số thuế"), { target: { value: company.taxCode } });
+    expect(screen.getByText(company.name)).toBeTruthy();
+    const useExisting = screen.getByRole("button", { name: "Dùng hồ sơ đã có" });
+    expect(requestV4Json).not.toHaveBeenCalled();
     fireEvent.click(useExisting);
-    requestV4Json.mockResolvedValueOnce({ item: { ...company, service: true } });
-    fireEvent.click(screen.getByRole("button", { name: "Lưu khách dịch vụ" }));
-    await waitFor(() => expect(requestV4Json).toHaveBeenCalledWith("POST", "/api/v4/kpi-adjustments/customers", {
-      taxCode: company.taxCode, name: company.name,
-    }));
-    expect(await screen.findByText(company.name)).toBeTruthy();
+    expect(requestV4Json).not.toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalledWith(company);
   });
 
   it("không cho nhân viên thêm khách khi thiếu quyền và chỉ rõ đại lý chưa bổ sung", async () => {
     requestV4Json.mockResolvedValue({ items: customers, canManage: false });
     render(<ServiceCustomersTab canEdit />);
     expect(await screen.findByText(missing.name)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Thêm khách dịch vụ" })).toBeNull();
-    expect(screen.getByText(/Bổ sung.*Đại lý HQ/)).toBeTruthy();
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "dong an" } });
-    expect(screen.getByText(company.name)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Thêm đối tác" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Xem tên khai báo" })).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "dai ly thang" } });
+    expect(screen.getByText(agency.name)).toBeTruthy();
     expect(screen.queryByText(missing.name)).toBeNull();
   });
 
   it("chọn đúng tên hồ sơ MST khi công ty và đại lý trùng mã nhưng tên khác", async () => {
-    requestV4Json.mockResolvedValue({ items: [{ ...agency, taxCode: company.taxCode }, company], canManage: true });
-    render(<ServiceCustomersTab canEdit />);
-    fireEvent.click(await screen.findByRole("button", { name: "Thêm khách dịch vụ" }));
+    const onSaved = vi.fn();
+    render(<NewCustomerDialog items={[{ ...agency, taxCode: company.taxCode }, company]} onSaved={onSaved} />);
     fireEvent.change(screen.getByLabelText("Mã số thuế"), { target: { value: company.taxCode } });
-    fireEvent.click(screen.getByRole("button", { name: "Dùng tên đã có" }));
-    expect(screen.getByLabelText("Tên doanh nghiệp").value).toBe(company.name);
+    fireEvent.click(screen.getByRole("button", { name: "Dùng hồ sơ đã có" }));
+    expect(onSaved).toHaveBeenCalledWith(company);
+    expect(requestV4Json).not.toHaveBeenCalled();
   });
 });
 
 describe("Phiếu dịch vụ", () => {
+  it("đối tác trên phiếu xét lại vai trò khi đổi ngày nhưng giữ tên và mã cũ nếu quay lại ngày đã lưu", async () => {
+    const revised = { ...agency, name: "Đông Á", kind: "company", id: "mst:" + agency.taxCode };
+    requestV4Json.mockResolvedValueOnce({ items: [{ ...agency, taxCode: "2222333344", name: "Đại lý khác" }, revised] });
+    const onSubmit = vi.fn();
+    render(<SlipFormPanel {...props} slip={saved} onSubmit={onSubmit} />);
+    expect(screen.getByText(agency.name)).toBeTruthy();
+    expect(requestV4Json).not.toHaveBeenCalled();
+    const day = screen.getByLabelText("Ngày làm dịch vụ");
+    fireEvent.change(day, { target: { value: "14/12/2026" } });
+    expect(await screen.findByText(revised.name)).toBeTruthy();
+    expect(screen.getByText(/Doanh nghiệp · 0123456789/)).toBeTruthy();
+    fireEvent.change(day, { target: { value: "13/12/2026" } });
+    expect(screen.getByText(agency.name)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Lưu phiếu" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      customerId: agency.id, serviceDate: "2026-12-13",
+    }), saved));
+  });
+
+  it("đối tác trên phiếu tìm được theo tên đầy đủ và tên ngắn, dùng ngày dịch vụ và mã MST của đại lý", async () => {
+    const partner = { ...agency, id: "mst:" + agency.taxCode, name: "LX PANTOS", shortName: "LXP", fullName: "CÔNG TY TNHH LX PANTOS VIỆT NAM", service: true };
+    requestV4Json.mockResolvedValue({ items: [partner, { ...company, role: "via_agency", kind: "service" }, missing] });
+    const onSubmit = vi.fn();
+    render(<SlipFormPanel {...props} onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole("button", { name: "Hỗ trợ" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Thông quan/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Chọn bên thuê" }));
+    expect(await screen.findByText(/Đối tác dịch vụ/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Công ty Đông An.*Khách qua đại lý/ })).toBeTruthy();
+    expect(requestV4Json).toHaveBeenCalledWith("GET", "/api/v4/kpi-adjustments/customers?date=2026-12-17");
+    fireEvent.change(screen.getByLabelText("Ngày làm dịch vụ"), { target: { value: "12/12/2026" } });
+    const search = screen.getByLabelText("Tìm bên thuê");
+    fireEvent.change(search, { target: { value: "viet nam" } });
+    expect(await screen.findByRole("button", { name: /LX PANTOS.*Đại lý thuê Golden/ })).toBeTruthy();
+    expect(requestV4Json).toHaveBeenLastCalledWith("GET", "/api/v4/kpi-adjustments/customers?date=2026-12-12");
+    fireEvent.change(search, { target: { value: "lxp" } });
+    fireEvent.click(screen.getByRole("button", { name: /LX PANTOS/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu phiếu" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      customerId: partner.id, serviceDate: "2026-12-12",
+    }), null));
+  });
+
+  it("đối tác trên phiếu ưu tiên khách của đại lý trước giới hạn 20 dòng, vẫn tìm được khách khác khi đổi ngày", async () => {
+    const others = Array.from({ length: 24 }, (_, i) => ({
+      ...company, id: "mst:10000000" + (10 + i), taxCode: "10000000" + (10 + i), name: "Đơn vị " + i,
+    }));
+    const client = { ...company, role: "via_agency", agencyTaxCodes: ["1111111111", agency.taxCode] };
+    others[22].agencyTaxCodes = [agency.taxCode];
+    requestV4Json.mockResolvedValueOnce({ items: [...others, client] }).mockResolvedValueOnce({ items: others });
+    render(<SlipFormPanel {...props} slip={saved} />);
+    fireEvent.click(screen.getByRole("button", { name: "Chọn doanh nghiệp được phục vụ" }));
+    const first = await screen.findByRole("button", { name: /Công ty Đông An.*Khách của đại lý/ });
+    expect(screen.getAllByRole("button", { name: /Công ty Đông An|Đơn vị/ })[0]).toBe(first);
+    expect(screen.getAllByRole("button", { name: /Đơn vị/ })[0]).toBe(screen.getByRole("button", { name: /Đơn vị 22.*Liên kết HQ cũ/ }));
+    expect(requestV4Json).toHaveBeenCalledWith("GET", "/api/v4/kpi-adjustments/customers?date=2026-12-13");
+    fireEvent.change(screen.getByLabelText("Ngày làm dịch vụ"), { target: { value: "14/12/2026" } });
+    expect(await screen.findByRole("button", { name: /Đơn vị 0/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Công ty Đông An/ })).toBeNull();
+    expect(requestV4Json).toHaveBeenLastCalledWith("GET", "/api/v4/kpi-adjustments/customers?date=2026-12-14");
+    fireEvent.change(screen.getByLabelText("Tìm doanh nghiệp được phục vụ"), { target: { value: "Đơn vị 23" } });
+    expect(screen.getByRole("button", { name: /Đơn vị 23/ })).toBeTruthy();
+    expect(screen.getByText(agency.name)).toBeTruthy();
+  });
+
   it("chỉ dùng bên thuê gợi ý theo MST và ngày khi người dùng xác nhận", async () => {
     const onSubmit = vi.fn();
     render(<SlipFormPanel {...props} onSubmit={onSubmit} />);
@@ -181,12 +247,14 @@ describe("Phiếu dịch vụ", () => {
     fireEvent.click(screen.getByRole("button", { name: "Chọn bên thuê" }));
     fireEvent.click(await screen.findByRole("button", { name: "Thêm khách dịch vụ" }));
     const item = { id: "mst:0001234567003", name: "Chi nhánh B", taxCode: "0001234567003", service: true, kind: "service" };
-    requestV4Json.mockResolvedValueOnce({ item });
+    requestV4Json.mockResolvedValueOnce({ taxCode: item.taxCode, name: item.name, today: props.today });
     fireEvent.change(screen.getByLabelText("Mã số thuế"), { target: { value: "0001234567-003" } });
     fireEvent.change(screen.getByLabelText("Tên doanh nghiệp"), { target: { value: item.name } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu khách dịch vụ" }));
     expect(await screen.findByText(item.name)).toBeTruthy();
-    expect(requestV4Json).toHaveBeenLastCalledWith("POST", "/api/v4/kpi-adjustments/customers", { name: item.name, taxCode: item.taxCode });
+    expect(requestV4Json).toHaveBeenLastCalledWith("POST", "/api/v4/mst-roles/partners", {
+      name: item.name, taxCode: item.taxCode, role: "direct", opensDeclarations: false, handlesServices: true,
+    });
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Ngày làm dịch vụ"), { target: { value: "30/11/2026" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu phiếu" }));
@@ -210,16 +278,40 @@ describe("Phiếu dịch vụ", () => {
   it("Excel nhập lại đúng mã bên thuê và ngày dịch vụ, mẫu riêng chỉ cho đơn vị hợp lệ", () => {
     const [record] = buildExportRows([saved]);
     expect(record["Công ty"]).toBe(company.name);
-    expect(record["Bên thuê dịch vụ"]).toBe(agency.name);
+    expect(record["Bên thuê Golden"]).toBe(agency.name);
+    expect(record["Vai trò bên thuê"]).toBe("Đại lý thuê Golden");
     expect(record["Ngày làm dịch vụ"]).toBe("13/12/2026");
     const [imported] = sheetRowsToImportRows([Object.keys(record), Object.values(record)]);
     expect(imported).toMatchObject({ customerId: agency.id, serviceDate: "2026-12-13" });
     const { customerRows, dataRows } = buildServiceTemplate(props.types, customers);
     expect(customerRows).toHaveLength(3);
+    expect(customerRows[0]).toContain("Bên thuê Golden");
     expect(dataRows[0]).toContain("Mã bên thuê");
     expect(dataRows[0]).toContain("Ngày làm dịch vụ");
     expect(sheetRowsToImportRows([dataRows[0], ["An", "Thông quan", "12/2026", "", "1", "", "", "", "0001234567", "9/12/2026"]])[0])
       .toMatchObject({ customerId: "0001234567", serviceDate: "2026-12-09" });
+  });
+
+  it("xem trước Excel đối chiếu tên bên thuê và tên doanh nghiệp được phục vụ từ máy chủ theo ngày của từng dòng", async () => {
+    const { dataRows } = buildServiceTemplate(props.types, customers);
+    const sheets = [dataRows[0], ["An", "Thông quan", "12/2026", "", "1", "", "", "", agency.id, "9/12/2026", company.taxCode]];
+    loadXlsx.mockResolvedValueOnce({
+      read: () => ({ SheetNames: ["Sheet1"], Sheets: { Sheet1: {} } }),
+      utils: { sheet_to_json: () => sheets },
+    });
+    const onPreview = vi.fn().mockResolvedValue({
+      valid: 1, invalid: 0,
+      rows: [{ row: 2, ok: true, fields: { customerName: agency.name, beneficiaryName: company.name } }],
+    });
+    render(<ImportSlipsDialog open onPreview={onPreview} />);
+    fireEvent.change(document.querySelector('input[type="file"]'), {
+      target: { files: [{ name: "test.xlsx", arrayBuffer: async () => new ArrayBuffer(0) }] },
+    });
+    expect(await screen.findByText(/Bên thuê Golden.*Đại lý Thắng.*09\/12\/2026/)).toBeTruthy();
+    expect(screen.getByText(/Doanh nghiệp được phục vụ.*Công ty Đông An/)).toBeTruthy();
+    expect(onPreview).toHaveBeenCalledWith([expect.objectContaining({
+      customerId: agency.id, beneficiaryTaxCode: company.taxCode, serviceDate: "2026-12-09",
+    })]);
   });
 
   it("dùng tên và MST của cả hai bên trong tra cứu và giữ MST doanh nghiệp khi xuất rồi nhập lại", () => {

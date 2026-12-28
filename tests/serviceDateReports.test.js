@@ -117,7 +117,7 @@ describe("Báo cáo phiếu khách dịch vụ", () => {
     const excel = new ExcelJS.Workbook();
     await excel.xlsx.load(buffer);
     expect(excel.getWorksheet("Phiếu dịch vụ").getSheetValues().flat()).toEqual(
-      expect.arrayContaining(["Bên thuê dịch vụ", "Doanh nghiệp được phục vụ", "Đại lý A", "Nhà máy Giáp", "0001234567"]),
+      expect.arrayContaining(["Bên thuê Golden", "Doanh nghiệp được phục vụ", "Đại lý A", "Nhà máy Giáp", "0001234567"]),
     );
   });
 

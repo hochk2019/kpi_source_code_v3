@@ -223,26 +223,45 @@ const UPSERT_SETTINGS_SQL =
   'updated_at = EXCLUDED.updated_at, ' +
   'updated_by_account_id = EXCLUDED.updated_by_account_id';
 
-// Gán MST và khách dịch vụ chung một định danh. Đại lý giữ mã riêng để phân biệt
-// quan hệ bên thuê với doanh nghiệp sở hữu tờ khai. Không đọc toàn bộ tờ khai.
+// Một dòng/MST. Đọc lịch sử một lần cho cả lô Excel có nhiều ngày thực hiện.
 const CUSTOMER_DIRECTORY_SQL = `
   WITH companies AS (
     SELECT DISTINCT ON (tax_code) tax_code, company_name
     FROM mst_assignments
     WHERE tax_code <> '' AND tax_code <> '9999999999998'
     ORDER BY tax_code, (valid_during @> CURRENT_DATE) DESC, lower(valid_during) DESC NULLS LAST, updated_at DESC
+  ), history AS (
+    SELECT tax_code, jsonb_agg(jsonb_build_object(
+      'role', role, 'effectiveFrom', to_char(effective_from, 'YYYY-MM-DD'),
+      'opensDeclarations', opens_declarations, 'handlesServices', handles_services,
+      'agencyTaxCodes', array_remove(ARRAY[agency_tax_code] ||
+        ARRAY(SELECT a->>'taxCode' FROM jsonb_array_elements(additional_agencies) a), NULL)
+    ) ORDER BY effective_from DESC, revision DESC) AS versions
+    FROM mst_commercial_roles GROUP BY tax_code
+  ), links AS (
+    SELECT b.tax_code, array_agg(DISTINCT a.tax_code) AS codes
+    FROM tax_code_agency_bindings b
+    JOIN tax_code_agency_binding_agents l ON l.binding_id = b.id
+    JOIN customs_agencies a ON a.label_normalized = l.agent_name_normalized
+    WHERE a.tax_code <> '' GROUP BY b.tax_code
   )
-  SELECT 'mst:' || COALESCE(c.tax_code, s.tax_code) AS id,
-         COALESCE(NULLIF(c.company_name, ''), s.name, c.tax_code) AS name,
-         COALESCE(c.tax_code, s.tax_code) AS "taxCode",
-         CASE WHEN c.tax_code IS NULL THEN 'service' ELSE 'company' END AS kind,
-         s.tax_code IS NOT NULL AS service
+  SELECT COALESCE('agency:' || a.id::text, 'mst:' || COALESCE(c.tax_code, s.tax_code)) AS id,
+         COALESCE(a.label, NULLIF(c.company_name, ''), s.name, c.tax_code) AS name,
+         COALESCE(c.tax_code, s.tax_code, a.tax_code, '') AS "taxCode",
+         CASE WHEN a.id IS NOT NULL THEN 'agency' WHEN c.tax_code IS NULL THEN 'service' ELSE 'company' END AS kind,
+         s.tax_code IS NOT NULL AS service,
+         COALESCE(NULLIF(c.company_name, ''), s.name) AS "companyName",
+         a.id::text AS "agencyId", a.full_name AS "fullName", a.short_name AS "shortName",
+         c.tax_code IS NOT NULL AS "opensDeclarations",
+         (s.tax_code IS NOT NULL OR a.id IS NOT NULL) AS "handlesServices",
+         COALESCE(l.codes, '{}') AS "agencyTaxCodes", h.versions AS "roleHistory"
   FROM companies c FULL JOIN service_customers s ON c.tax_code = s.tax_code
+  FULL JOIN customs_agencies a ON a.tax_code = COALESCE(c.tax_code, s.tax_code)
+  LEFT JOIN history h ON h.tax_code = COALESCE(c.tax_code, s.tax_code, a.tax_code)
+  LEFT JOIN links l ON l.tax_code = COALESCE(c.tax_code, s.tax_code, a.tax_code)
   UNION ALL
-  SELECT 'agency:' || a.id::text, a.label, a.tax_code, 'agency', s.tax_code IS NOT NULL
-  FROM customs_agencies a LEFT JOIN service_customers s ON s.tax_code = a.tax_code
-  UNION ALL
-  SELECT 'unlisted:' || b.agent_name_normalized, min(b.agent_name), '', 'unlisted', FALSE
+  SELECT 'unlisted:' || b.agent_name_normalized, min(b.agent_name), '', 'unlisted', FALSE,
+         NULL, NULL, NULL, NULL, FALSE, FALSE, '{}', NULL
   FROM tax_code_agency_binding_agents b
   WHERE b.agent_name_normalized <> '' AND NOT EXISTS (
     SELECT 1 FROM customs_agencies a WHERE a.label_normalized = b.agent_name_normalized

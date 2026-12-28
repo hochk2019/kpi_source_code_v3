@@ -28,12 +28,12 @@ import { HQ_AGENCY_CATALOG_COPY, fillAgencyCopy } from "./hqAgencyCatalogCopy.js
 
 const copy = HQ_AGENCY_CATALOG_COPY;
 
-export default function HqAgencyCatalogTab({ currentUser, canEdit = false, api: apiProp = null }) {
+export default function HqAgencyCatalogTab({ currentUser, canEdit = false, api: apiProp = null, initialQuery = "" }) {
   const apiRef = useRef(null);
   if (apiRef.current === null) apiRef.current = apiProp ?? createHqAgencyCatalogApi();
   const api = apiRef.current;
   const { items, loading, error, reload } = useAgencyCatalog({ api });
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [overviewVersion, setOverviewVersion] = useState(0);
   const [formState, setFormState] = useState(() => {
     const state = readMstPeriodsUrlState(window.location.search);

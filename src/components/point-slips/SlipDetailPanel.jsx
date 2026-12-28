@@ -214,7 +214,7 @@ export default function SlipDetailPanel({
           <InfoRow label={copy.labelMonth}>{monthLabel(slip.month)}</InfoRow>
           {slip.customerId && (
             <>
-              <InfoRow label="Bên thuê dịch vụ">
+              <InfoRow label="Bên thuê Golden">
                 <span className="block break-words">{slip.customerName}</span>
                 <span className="text-xs text-ds-text-secondary">
                   {customerRole({ kind: slip.customerKind })}{slip.customerTaxCode ? " · " + slip.customerTaxCode : ""}

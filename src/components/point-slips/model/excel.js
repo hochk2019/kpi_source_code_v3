@@ -50,7 +50,7 @@ export function buildExportRows(items, types = []) {
     [EXCEL.colCreatedAt]: formatDisplayDate(row?.createdAt),
     ...(hasServices ? {
       [CUSTOMER_KEY]: row?.customerId ?? "",
-      "Bên thuê dịch vụ": row?.customerName ?? "",
+      "Bên thuê Golden": row?.customerName ?? "",
       "MST bên thuê": row?.customerTaxCode ?? "",
       "Vai trò bên thuê": customerRole({ kind: row?.customerKind }),
       [SERVICE_DATE]: row?.serviceDate ? formatDisplayDate(row.serviceDate) : "",
@@ -168,7 +168,7 @@ export function buildServiceTemplate(types, customers) {
     dataRows: [[...IMPORT_HEADERS, CUSTOMER_KEY, SERVICE_DATE, BENEFICIARY_TAX_CODE]],
     typeRows,
     customerRows: [
-      [CUSTOMER_KEY, "Bên thuê dịch vụ", "MST bên thuê", "Vai trò"],
+      [CUSTOMER_KEY, "Bên thuê Golden", "MST bên thuê", "Vai trò"],
       ...customers.filter((row) => row.kind !== "unlisted")
         .map((row) => [row.id, row.name, row.taxCode, customerRole(row)]),
     ],

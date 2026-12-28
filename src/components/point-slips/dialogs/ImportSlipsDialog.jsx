@@ -218,8 +218,11 @@ export default function ImportSlipsDialog({
                         <td className="px-2 py-1.5 text-xs text-ds-text-primary">
                           <span className="font-mono">{declarationText(planned, inputRow)}</span>
                           {inputRow.customerId && <span className="block break-words">
-                            Bên thuê · {planned.fields?.customerName || inputRow.customerId}
+                            Bên thuê Golden · {planned.fields?.customerName || inputRow.customerId}
                             {inputRow.serviceDate ? " · " + formatDisplayDate(inputRow.serviceDate) : ""}
+                          </span>}
+                          {inputRow.beneficiaryTaxCode && <span className="block break-words">
+                            Doanh nghiệp được phục vụ · {planned.fields?.beneficiaryName || inputRow.beneficiaryTaxCode}
                           </span>}
                         </td>
                         <td className="px-2 py-1.5 text-right tabular-nums text-ds-text-primary">

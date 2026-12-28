@@ -164,7 +164,7 @@ export default function SlipFormPanel({
   const [staffName, setStaffName] = useState(() => slip?.staffName ?? (viewer.kind === "submitter" ? viewer.staffName : initialStaff) ?? "");
   const [month, setMonth] = useState(() => slip?.month ?? pageMonth);
   const [customer, setCustomer] = useState(() => slip?.customerId ? {
-    id: slip.customerId, name: slip.customerName, taxCode: slip.customerTaxCode, kind: slip.customerKind,
+    id: slip.customerId, name: slip.customerName, taxCode: slip.customerTaxCode, kind: slip.customerKind, selectedDay: slip.serviceDate,
   } : null);
   const [beneficiary, setBeneficiary] = useState(() => slip?.beneficiaryTaxCode ? {
     taxCode: slip.beneficiaryTaxCode, name: slip.beneficiaryName,
@@ -272,7 +272,7 @@ export default function SlipFormPanel({
   const validationError = () => {
     if (!type) return CHECKS.pickType;
     if (!staffName) return CHECKS.pickStaff;
-    if (beneficiary && !customer && !isGrade) return "Chọn bên thuê dịch vụ hoặc bỏ doanh nghiệp được phục vụ.";
+    if (beneficiary && !customer && !isGrade) return "Chọn bên thuê Golden hoặc bỏ doanh nghiệp được phục vụ.";
     if (customer && !isGrade && (!validDate || !month || month < customerStartMonth ||
       !serviceDate.startsWith(month + "-") || (today && serviceDate > today))) {
       return "Chọn ngày làm dịch vụ trong tháng tính điểm, từ 01/12/2026 đến hôm nay.";
@@ -434,7 +434,7 @@ export default function SlipFormPanel({
 
           {type && !isGrade && (
             <CustomerPicker customer={customer} beneficiary={beneficiary} month={month} today={today} serviceDate={serviceDate}
-              onValid={setValidDate}
+              validDate={validDate} onValid={setValidDate}
               onDate={(value) => { setServiceDate(value); markDirty(); }}
               onSelectBeneficiary={(item) => { setBeneficiary(item); markDirty(); }}
               onSelect={(item) => {
@@ -443,7 +443,6 @@ export default function SlipFormPanel({
                   setServiceDate("");
                   setBeneficiary(null);
                 }
-                else if (!serviceDate && today.startsWith(month + "-")) setServiceDate(today);
                 markDirty();
               }}
             />

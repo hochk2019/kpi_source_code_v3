@@ -1,5 +1,23 @@
 ## Handoff
 
+Goal — cng-4l99. Nghiệm thu trực tiếp Đối tác dịch vụ trên trình duyệt và cập nhật KPI Docker sau khi đạt.
+Done when — Luồng hồ sơ, khách qua đại lý và phiếu trên 4180 đạt, dọn sạch mẫu, commit cục bộ, sao lưu và đối chiếu bản LAN trước sau.
+Open decisions — Lan yêu cầu cập nhật riêng Docker, không push.
+Done — Đã nghiệm thu hồ sơ, phiếu, liên kết, Excel và quyền qua các đợt kiểm thử. Xem .kiro/specs/mst-commercial-roles/progress.md.
+Verify — Chromium 141 trên 4180, đọc lại kết quả lưu và dọn mẫu, đối chiếu 9 bảng và KPI tháng 11, 12/2026 khớp.
+Risk — Cập nhật hai dịch vụ web và API có thể làm gián đoạn ngắn. Giữ bản sao PostgreSQL và hai image trước cập nhật.
+Decision — Commit cục bộ, chỉ cập nhật web và API của kpi-prod, giữ nguyên DB và proxy.
+Next — Đối chiếu bản LAN và lưu kết quả phát hành bên cạnh bản sao lưu cục bộ, không push.
+
+Goal — cng-easi. Hợp nhất Đối tác dịch vụ và liên thông bên thuê theo MST, theo ngày.
+Done when — Một dòng cho mỗi MST, tìm thấy cả đại lý chỉ dịch vụ, phiếu và Excel khớp ngày, giữ nguyên lịch sử và KPI trên kho thử.
+Open decisions — Lan đã chọn B, chỉ nghiệm thu, chưa commit, push hoặc cập nhật Docker.
+Done — Danh mục Đối tác dịch vụ, hồ sơ theo MST và chọn hai bên trên phiếu, Excel và báo cáo. Đã dọn mẫu.
+Verify — 797 tệp đạt, 8.807 ca đạt trong test:safe:all và 2 ca PostgreSQL đạt riêng. Kiểm tra kiểu hai phía và biên dịch máy chủ đạt. Lint 0 lỗi và 8 cảnh báo cũ. KPI 11 và 12/2026 khớp từng lượt thử.
+Risk — Kiểm thử thành phần và API, chưa thao tác trình duyệt. Kho thử có đồng bộ ECUS tự động. Xem .kiro/specs/mst-commercial-roles/progress.md.
+Decision — Phân biệt quan hệ đã xác nhận và tên HQ cũ. Chỉ phân loại, không chuyển đổi hàng loạt hoặc thay cách tính điểm.
+Next — Lan kiểm tra trên 4180 rồi quyết định khi nào commit. Chưa push hoặc cập nhật Docker.
+
 Goal — cng-tcxa. Phân biệt MST chỉ làm dịch vụ và cảnh báo khi có tờ khai.
 Done — Danh sách, bộ lọc, hồ sơ, chuông và xuất Excel/CSV hiển thị Không cần gán hoặc Cần kiểm tra cho MST chỉ dịch vụ. Đã dọn dữ liệu mẫu.
 Verify — 796 tệp, 8.785 ca đạt trong test:safe:all, 2 ca PostgreSQL đạt riêng. Kiểm tra kiểu máy chủ và giao diện đạt. Lint 0 lỗi, 8 cảnh báo cũ. API kho thử xác nhận KPI 11–12/2026, 488 giai đoạn, 1.006 sự kiện phân công khớp trước sau.
@@ -1652,6 +1670,10 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-4l99 đã nghiệm thu trình duyệt, bàn giao phát hành KPI. Biên bản sau phát hành ở thư mục sao lưu cục bộ.
+
+-- cng-easi đã nghiệm thu trên kho thử. Xem Handoff.
 
 -- cng-tcxa đã đóng sau nghiệm thu kho thử. Xem Handoff.
 
