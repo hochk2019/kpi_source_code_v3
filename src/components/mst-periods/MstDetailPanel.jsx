@@ -243,7 +243,7 @@ export default function MstDetailPanel({
             ) : null}
 
             {detail && relatedRole ? (
-              <MstRoleProfileContent key={relatedRole.taxCode} profile={relatedRole} onBack={() => setRelatedRole(null)} />
+              <MstRoleProfileContent key={relatedRole.taxCode} profile={relatedRole} onBack={() => setRelatedRole(null)} onRoleSaved={reloadAfterWrite} />
             ) : detail ? (
               <>
                 {detail.state === "review" ? (

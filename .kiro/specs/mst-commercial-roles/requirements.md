@@ -1,5 +1,12 @@
 # Vai trò MST theo ngày hiệu lực
 
+## cng-0yvx — Hồ sơ chung
+
+- Người có quyền Sửa MST hoặc quản trị tài khoản được sửa tên đầy đủ và viết tắt theo MST. Cho phép bỏ viết tắt. Lưu lịch sử và chặn ghi đè khi hai người cùng sửa.
+- Quan hệ hiện hành ưu tiên vai trò theo ngày. Khi chưa khai vai trò và chỉ có liên kết HQ, hiện nguồn cũ cho hôm nay. Không suy ngược cho ngày khác. Nguồn khác nhau cần đối chiếu. Quản trị được xác nhận giữ vai trò hoặc sửa vai trò.
+- Tên dùng tính giấy phép, phân công, phiếu đã lưu và tờ khai cũ được giữ nguyên. Không nhận diện MST theo tên gần giống.
+- Hiển thị số tờ theo bên thuê, phiếu đã duyệt theo quyền, máy truyền, loại trừ giấy phép và danh sách khách. Nhắc các quan hệ cần xem trong bản tin và chuông quản trị.
+
 ## cng-easi — Đối tác dịch vụ
 
 - Gộp hai tab đại lý và khách dịch vụ, giữ đường dẫn cũ và quyền xem, sửa. Một MST xuất hiện một lần kể cả khi có tên viết tắt trong danh mục HQ.

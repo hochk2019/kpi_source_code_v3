@@ -51,7 +51,7 @@ describe('new service partner', () => {
       revision: '1', role, agencyTaxCode: null, agencyName: null, effectiveFrom: today, changedBy: 'ops',
       opensDeclarations: false, handlesServices: true,
     } });
-    expect(store.insertPartner).toHaveBeenCalledWith(taxCode, 'Công ty mẫu', 'ops');
+    expect(store.insertPartner).toHaveBeenCalledWith(taxCode, 'Công ty mẫu', 'ops', undefined);
     expect((await roles.suggestion(taxCode, today)).payer).toMatchObject({
       id: 'mst:' + taxCode, kind: role === 'agency' ? 'agency' : 'service',
     });

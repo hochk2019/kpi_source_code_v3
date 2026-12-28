@@ -85,6 +85,10 @@ describe('rangeText', () => {
 });
 
 describe('filterItems', () => {
+  it('tìm theo tên viết tắt mới của MST', () => {
+    const item = { ...ITEMS[0], shortName: 'Đại An GL' };
+    expect(filterItems([item], { q: 'dai an gl' }, TODAY)).toEqual([item]);
+  });
   it('không có bộ lọc nào → giữ nguyên toàn bộ', () => {
     expect(mstsOf(filterItems(ITEMS, {}, TODAY))).toEqual([
       '0101111111',

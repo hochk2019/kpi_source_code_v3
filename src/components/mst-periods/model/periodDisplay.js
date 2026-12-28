@@ -91,9 +91,10 @@ const personsOf = (period) => (period ? [period.person_import, period.person_exp
 
 const periodsOf = (item) => [item?.current, item?.latest].filter(Boolean);
 
+const searchText = value => normalizeName(value).replace(/đ/g, "d");
 const searchBlobOf = (item) =>
-  normalizeName(
-    [item?.mst, item?.company, ...periodsOf(item).flatMap((period) => personsOf(period))].filter(Boolean).join(" "),
+  searchText(
+    [item?.mst, item?.company, item?.shortName, ...periodsOf(item).flatMap((period) => personsOf(period))].filter(Boolean).join(" "),
   );
 
 // Khớp người: đúng chuỗi như trước; khi có memberKeyOf (bản đồ tên/bí danh -> khóa nhân viên chuẩn)
@@ -126,7 +127,7 @@ const utcDay = (isoText) => {
 export function filterItems(items, filters = {}, today = "", memberKeyOf = null) {
   const list = Array.isArray(items) ? items : [];
   const state = text(filters.state);
-  const query = normalizeName(filters.q ?? "");
+  const query = searchText(filters.q ?? "");
   const staff = text(filters.staff);
   const team = text(filters.team);
   const origin = text(filters.origin);

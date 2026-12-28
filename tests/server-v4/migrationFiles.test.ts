@@ -272,6 +272,7 @@ describe('Migration SQL Content', () => {
     const triggerMigrations = allMigrations.filter(
       (m) =>
         m.version >= 2 &&
+        m.name !== 'partner_profiles' && // Chỉ ghi nối tiếp phiên bản tên và xác nhận, không sửa bản cũ.
         m.name !== 'declaration_events_schema' &&
         m.name !== 'declaration_events_audit_no_fk' &&
         m.name !== 'kpi_adjustments_soft_delete' &&

@@ -9,6 +9,8 @@ export type OverviewAgency = { agents: string[]; company: string };
 /** Một giai đoạn của bảng tổng quan: các trường của Period cộng thêm cột đọc thêm từ SQL. */
 export type OverviewPeriodRow = Period & {
   serviceOnly?: boolean;
+  displayCompany?: string;
+  shortName?: string;
   /** Hồ sơ có vai trò nhưng chưa từng có giai đoạn. Không dùng để tính phân công. */
   profileOnly?: boolean;
   company: string;
@@ -57,13 +59,14 @@ export function summarizeAssignmentDisplay(rows: readonly OverviewPeriodRow[], t
     : summary.state;
   return {
     ...summary, periods, state, missing: serviceOnly ? null : summary.missing,
-    company: (summary.latest as OverviewPeriodRow | null)?.company ?? rows[0]?.company ?? null,
+    company: rows[0]?.displayCompany || ((summary.latest as OverviewPeriodRow | null)?.company ?? rows[0]?.company ?? null),
   };
 }
 
 export type MstOverviewItem = {
   mst: string;
   company: string | null;
+  shortName?: string;
   state: AssignmentDisplayState;
   missing: 'import' | 'export' | null;
   current: OverviewPeriodSummary | null;
@@ -120,6 +123,7 @@ export function buildOverview(input: MstOverviewInputs & { today: string }): Mst
     return {
       mst,
       company: summary.company,
+      ...(periods[0]?.shortName ? { shortName: periods[0].shortName } : {}),
       state: summary.state,
       missing: summary.missing,
       current: summarizePeriod(summary.current),

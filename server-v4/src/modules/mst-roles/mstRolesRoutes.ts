@@ -5,6 +5,9 @@ import type { AuthStore } from '../auth/authStore.js';
 import type { AuthAccountRecord } from '../auth/authTypes.js';
 import { MstCommercialRoles, MstRoleError } from './mstCommercialRoles.js';
 import { createPostgresMstRoleStore } from './postgresMstRoleStore.js';
+import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
+import { readPartnerLinks, reviewPartnerLinks, savePartnerNames } from './partnerLinks.js';
+import { readAgencyVolumes, readPartnerInsights } from './partnerInsights.js';
 import { confirmPayers, listPendingPayers } from './declarationPayers.js';
 import type { LicenseReconcileRules } from '../declarations/licenseReconcileService.js';
 
@@ -29,6 +32,24 @@ export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, 
       }
     };
 
+  if (pool) {
+    router.get('/partner-links', handle(async (_service, actor) => {
+      const [links, volumes] = await Promise.all([readPartnerLinks(pool),readAgencyVolumes(pool)]);
+      return { counts: links.clients.reduce<Record<string,number>>((counts, row) => {
+        for (const code of row.agencyTaxCodes) counts[code] = (counts[code] ?? 0) + 1;
+        return counts;
+      }, {}), volumes, conflicts: links.conflicts, canManage: !!(actor.permissions.mstEdit || actor.permissions.accountManage) };
+    }));
+    router.post('/:mst/review-links', handle((_service, actor, req) =>
+      reviewPartnerLinks(pool, actor, String(req.params.mst), req.body)));
+    router.put('/:mst/names', handle(async (service, actor, req) => {
+      const mst = String(req.params.mst);
+      await savePartnerNames(pool, actor, mst, req.body);
+      return service.read(mst, actor);
+    }));
+    router.get('/:mst/insights', handle((_service, actor, req) =>
+      readPartnerInsights(pool, actor.permissions, String(req.params.mst), rules)));
+  }
   if (pool && rules) {
     router.get('/pending-payers', handle((_service, actor, req) => listPendingPayers(pool, actor, req.query)));
     router.post('/confirm-payers', handle((_service, actor, req) => confirmPayers(pool, actor, req.body, rules)));
@@ -36,8 +57,13 @@ export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, 
   router.post('/partners', handle((service, actor, req) => service.createPartner(actor, req.body)));
   router.get('/:mst/payer', handle((service, _actor, req) =>
     service.suggestion(String(req.params.mst), typeof req.query.date === 'string' ? req.query.date : '')));
-  router.get('/:mst/clients', handle((service, _actor, req) =>
-    service.clientsOn(String(req.params.mst), typeof req.query.date === 'string' ? req.query.date : '')));
+  router.get('/:mst/clients', handle(async (service, _actor, req) => {
+    const mst = String(req.params.mst);
+    const date = typeof req.query.date === 'string' ? req.query.date : '';
+    if (!pool || date !== vietnamYmd(new Date())) return service.clientsOn(mst, date);
+    const { clients } = await readPartnerLinks(pool,true);
+    return { items: clients.filter(row => row.agencyTaxCodes.includes(mst)), includesLegacy: true };
+  }));
   router.get('/:mst/agencies', handle((service, _actor, req) =>
     service.agenciesOn(typeof req.query.date === 'string' ? req.query.date : '')));
   router.get('/:mst', handle((service, actor, req) => service.read(String(req.params.mst), actor)));

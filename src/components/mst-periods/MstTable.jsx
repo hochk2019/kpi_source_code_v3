@@ -97,6 +97,7 @@ function MstTableRow({
       ) : null}
       <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">{item.mst}</td>
       <td className="h-10 max-w-64 truncate border-b border-ds-border-subtle px-2.5" title={item.company ?? ""}>
+        {item.shortName && item.shortName !== item.company && <strong className="mr-2">{item.shortName}</strong>}
         {item.company ?? <span className="text-ds-text-muted">{EMPTY_MARK}</span>}
       </td>
       <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap">

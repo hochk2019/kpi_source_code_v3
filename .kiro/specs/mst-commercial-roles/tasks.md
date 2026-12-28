@@ -1,5 +1,12 @@
 # Kiểm tra và triển khai
 
+## cng-0yvx — Tên và hồ sơ chung
+
+- [x] Kiểm kê hai nguồn theo MST, tách tên HQ thiếu MST.
+- [x] Đặt và sửa tên, bỏ tên viết tắt, xem lịch sử, tìm trên Gán MST, Đối tác dịch vụ và tra bên thuê.
+- [x] Kiểm tra một khách có hai nguồn trùng, khách cũ chưa có vai trò, quan hệ mâu thuẫn, xác nhận và cảnh báo lại sau thay đổi.
+- [x] Kiểm tra phân quyền ghi, tên gốc trong phân công, thống kê và bản tin. Đối chiếu trên kho thử và dọn mẫu.
+
 ## cng-easi — Đối tác dịch vụ
 
 - [x] Danh mục hợp nhất, bộ lọc và quyền, tạo hồ sơ, mở liên kết cũ.

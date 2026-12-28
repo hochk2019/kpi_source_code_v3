@@ -21,7 +21,7 @@ export default function MstAgencyClients({ mst, today, onOpenProfile }) {
       .then((data) => {
         if (!active) return;
         if (!Array.isArray(data?.items)) throw new Error("Không tải được danh sách khách.");
-        setResult({ day: lookupDay, items: data.items });
+        setResult({ day: lookupDay, items: data.items, includesLegacy: data.includesLegacy });
       })
       .catch((error) => {
         if (active) setResult({ day: lookupDay, error: error?.message || "Không tải được danh sách khách." });
@@ -36,6 +36,9 @@ export default function MstAgencyClients({ mst, today, onOpenProfile }) {
         <label htmlFor={id} className="text-xs text-ds-text-secondary">Xem khách vào ngày</label>
         <DateInput id={id} value={day} required onValueChange={setDay} onValidityChange={setValidDay} />
       </div>
+      {lookupDay && lookupDay !== today && <p className="text-xs text-ds-text-secondary">
+        Chỉ xem quan hệ có ngày hiệu lực. Liên kết HQ cũ chỉ hiển thị khi xem hôm nay.
+      </p>}
       {!lookupDay ? (
         <p className="text-xs text-ds-text-secondary">Nhập ngày để xem danh sách khách.</p>
       ) : !lookup ? (
@@ -49,12 +52,19 @@ export default function MstAgencyClients({ mst, today, onOpenProfile }) {
         <ul className="divide-y divide-ds-border-subtle">
           {lookup.items.map((item) => (
             <li key={item.taxCode} className="flex flex-wrap items-baseline justify-between gap-x-2 py-1">
-              {onOpenProfile ? (
+              {onOpenProfile && item.hasProfile !== false ? (
                 <Button type="button" variant="link" className="h-auto max-w-full whitespace-normal px-0 py-1 text-left"
                   onClick={() => onOpenProfile(item)}>{item.name}</Button>
               ) : <span className="break-words">{item.name}</span>}
               <span className="text-xs text-ds-text-secondary">
-                {item.taxCode} · từ {isoToDisplayDate(item.effectiveFrom)}
+                {item.taxCode}{item.effectiveFrom && " · từ " + isoToDisplayDate(item.effectiveFrom)}
+                {lookup.includesLegacy && <span className="block">
+                  {({ legacy: "Liên kết HQ cũ", confirmed: "Theo vai trò", conflict: "Cần đối chiếu", reviewed: "Đã đối chiếu" })[item.source]}
+                  {" · " + item.d90 + " tờ của khách trong 90 ngày"}
+                  {item.hasProfile === false && <span className="block text-ds-warning-text">Chưa có hồ sơ · bổ sung ở Gán MST</span>}
+                  {(item.personImport || item.personExport) && <span className="block">Nhập · {item.personImport || "—"} / Xuất · {item.personExport || "—"}</span>}
+                  {item.reviewedBy && <span className="block">Đối chiếu bởi {item.reviewedBy}</span>}
+                </span>}
               </span>
             </li>
           ))}

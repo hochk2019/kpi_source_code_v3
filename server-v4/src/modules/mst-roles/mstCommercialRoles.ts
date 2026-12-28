@@ -22,6 +22,7 @@ const roleInput = z.object({
 const partnerInput = z.object({
   taxCode: z.string().transform(raw => raw.replace(/[\s.-]/g, '')).refine(isRegistrableTaxCode),
   name: z.string().trim().min(1).max(250).transform(raw => raw.replace(/\s+/g, ' ')),
+  shortName: z.string().trim().max(80).transform(s => s.replace(/\s+/g, ' ')).optional(),
   role: z.enum(['agency', 'direct']),
   opensDeclarations: z.boolean(),
   handlesServices: z.boolean(),
@@ -40,6 +41,11 @@ export type MstRoleVersion = Change & {
 export type MstRoleProfile = {
   taxCode: string;
   name: string;
+  originalName?: string;
+  fullName?: string;
+  shortName?: string;
+  nameRevision?: string | null;
+  nameHistory?: Array<{ fullName: string; shortName: string; changedBy: string; changedAt: string }>;
   customerName: string | null;
   agencyId: string | null;
   agencyName: string | null;
@@ -48,7 +54,7 @@ export type MstRoleProfile = {
   serviceRegistered: boolean;
 };
 export type MstRoleStore = {
-  insertPartner(taxCode: string, name: string, username: string): Promise<boolean>;
+  insertPartner(taxCode: string, name: string, username: string, shortName?: string): Promise<boolean>;
   profile(taxCode: string): Promise<MstRoleProfile | null>;
   history(taxCode: string): Promise<MstRoleVersion[]>;
   agencies(on: string): Promise<Array<{ taxCode: string; name: string }>>;
@@ -94,7 +100,7 @@ export class MstCommercialRoles {
     }
     await this.store.transaction(async store => {
       if (await store.profile(taxCode) || (await store.history(taxCode)).length ||
-          !await store.insertPartner(taxCode, name, actor.username)) {
+          !await store.insertPartner(taxCode, name, actor.username, parsed.data.shortName)) {
         throw new MstRoleError(409, 'duplicate_partner', 'MST này đã có hồ sơ. Hãy mở hồ sơ để sửa vai trò.');
       }
       await store.append(taxCode, {
@@ -109,9 +115,16 @@ export class MstCommercialRoles {
     const [profile, history, agencies, hqAgencies] = await Promise.all([
       profileOf(this.store, taxCode), this.store.history(taxCode), this.store.agencies(today), this.store.hqAgencies(taxCode),
     ]);
-    const current = effective(history, today);
+    const active = effective(history, today);
+    const display = new Map(agencies.map(a => [a.taxCode, a.name]));
+    const current = active?.agencyTaxCode ? { ...active,
+      agencyName: display.get(active.agencyTaxCode) || active.agencyName,
+      additionalAgencies: active.additionalAgencies?.map(a => ({ ...a, name: display.get(a.taxCode) || a.name })),
+    } : active;
     return {
       taxCode, name: profile.name, today, canManage: canManage(actor), current, history, agencies, hqAgencies,
+      fullName: profile.fullName || profile.name, shortName: profile.shortName || '',
+      nameRevision: profile.nameRevision ?? null, nameHistory: profile.nameHistory ?? [], hqLabel: profile.agencyName,
       isAgency: current ? current.role === 'agency' : Boolean(profile.agencyId),
       defaults: { opensDeclarations: profile.opensDeclarations, handlesServices: profile.handlesServices },
     };
@@ -158,7 +171,7 @@ export class MstCommercialRoles {
           .filter(date => date > effectiveFrom && (!until || date < until)));
         if (!agency || (active ? active.role !== 'agency' : !agency.agencyId) ||
             [...futureDates].some(date => effective(roles, date)?.role !== 'agency')) throw invalidAgency();
-        parties.push({ taxCode: code, name: agency.agencyName || agency.name });
+        parties.push({ taxCode: code, name: agency.originalName || agency.agencyName || agency.name });
       }
       if (role !== 'agency' && await store.agencyInUse(taxCode, effectiveFrom, until)) {
         throw new MstRoleError(409, 'agency_in_use', 'Đại lý còn khách liên kết trong giai đoạn này. Hãy sửa quan hệ của khách trước.');
@@ -189,7 +202,7 @@ export class MstCommercialRoles {
     const catalog = kind === 'agency' && payer.agencyId;
     return {
       id: catalog ? 'agency:' + payer.agencyId : 'mst:' + payer.taxCode,
-      name: (catalog ? payer.agencyName : payer.customerName) || payer.name,
+      name: payer.nameRevision ? payer.name : (catalog ? payer.agencyName : payer.customerName) || payer.name,
       taxCode: payer.taxCode, kind, service: payer.serviceRegistered || kind === 'service',
     };
   }

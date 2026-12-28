@@ -3,6 +3,7 @@ import { createBackupStatusReader } from '../admin/overviewReaders.js';
 import { backupStale } from '../admin/todos/backupStale.js';
 import { formatCount, formatVietnamDateTime } from '../admin/todos/todoFormat.js';
 import { listPendingPayers } from '../mst-roles/declarationPayers.js';
+import { readPartnerLinks } from '../mst-roles/partnerLinks.js';
 import { scheduleUsesEmail } from '../report-delivery/reportDeliveryPeriod.js';
 import type { ReportDeliveryRuntime } from '../report-delivery/reportDeliveryRuntime.js';
 import { isAdmin } from './aiPrivacy.js';
@@ -169,6 +170,14 @@ export function createOperationsReader(pool: PgTransactionPool, readSync: ReadSy
         const { total } = await listPendingPayers(pool, actor, {});
         return { level: total ? 'warning' : 'ok', detail: formatCount(total) + ' tờ chờ xác nhận từ 01/12/2026.' };
       });
+    }
+    if (p.mstEdit || p.accountManage) {
+      add('partner-links', 'Quan hệ đại lý', '/?section=operations&tab=mst-hq&mstTab=hq&partnerReview=1',
+        'Đối chiếu quan hệ', async () => {
+          const { conflicts } = await readPartnerLinks(pool);
+          return { level: conflicts.length ? 'warning' : 'ok',
+            detail: formatCount(conflicts.length) + ' MST có vai trò khác liên kết HQ cũ cần đối chiếu.' };
+        });
     }
     if (p.reportsSchedule || p.accountManage) {
       add('reports', 'Gửi báo cáo', '/?tab=admin&view=schedule', 'Xem lịch gửi', () => reportStatus(pool, delivery));

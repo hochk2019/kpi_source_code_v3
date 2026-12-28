@@ -4,10 +4,16 @@ import type { MstRoleProfile, MstRoleStore, MstRoleVersion } from './mstCommerci
 
 const PROFILE_SQL = `
   SELECT $1::text AS "taxCode",
-         COALESCE(NULLIF(c.company_name, ''), s.name, a.label, $1) AS name,
+         COALESCE(n.full_name, NULLIF(c.company_name, ''), s.name, a.label, $1) AS name,
+         COALESCE(n.full_name,NULLIF(a.full_name,''),NULLIF(c.company_name,''),s.name,a.label,$1) AS "fullName",
+         COALESCE(n.short_name,a.short_name,'') AS "shortName", n.revision::text AS "nameRevision",
+         (SELECT jsonb_agg(jsonb_build_object('fullName',full_name,'shortName',short_name,'revision',revision::text,
+           'changedBy',changed_by,'changedAt',changed_at) ORDER BY revision DESC)
+          FROM partner_name_history WHERE tax_code=seed.tax_code) AS "nameHistory",
          CASE WHEN c.tax_code IS NOT NULL OR s.tax_code IS NOT NULL
            THEN COALESCE(NULLIF(c.company_name, ''), s.name, $1) END AS "customerName",
          a.id::text AS "agencyId", a.label AS "agencyName",
+         COALESCE(a.label,NULLIF(c.company_name,''),s.name) AS "originalName",
          c.tax_code IS NOT NULL AS "opensDeclarations",
          (s.tax_code IS NOT NULL OR a.id IS NOT NULL) AS "handlesServices",
          s.tax_code IS NOT NULL AS "serviceRegistered"
@@ -17,6 +23,7 @@ const PROFILE_SQL = `
     ORDER BY (valid_during @> CURRENT_DATE) DESC, lower(valid_during) DESC NULLS LAST, updated_at DESC
     LIMIT 1
   ) c ON TRUE
+  LEFT JOIN partner_names n ON n.tax_code = seed.tax_code
   LEFT JOIN service_customers s ON s.tax_code = seed.tax_code
   LEFT JOIN customs_agencies a ON a.tax_code = seed.tax_code
   WHERE c.tax_code IS NOT NULL OR s.tax_code IS NOT NULL OR a.id IS NOT NULL
@@ -45,8 +52,9 @@ const AGENCIES_SQL = `
     UNION
     SELECT tax_code FROM applicable WHERE role = 'agency'
   )
-  SELECT k.tax_code AS "taxCode", COALESCE(a.label, c.company_name, s.name, k.tax_code) AS name
+  SELECT k.tax_code AS "taxCode", COALESCE(NULLIF(n.short_name,''),n.full_name,a.label, c.company_name, s.name, k.tax_code) AS name
   FROM candidates k
+  LEFT JOIN partner_names n ON n.tax_code=k.tax_code
   LEFT JOIN applicable r ON r.tax_code = k.tax_code
   LEFT JOIN customs_agencies a ON a.tax_code = k.tax_code
   LEFT JOIN service_customers s ON s.tax_code = k.tax_code
@@ -112,11 +120,15 @@ export async function lockMstRoles(target: PgTransactionClient): Promise<void> {
 
 export function createPostgresMstRoleStore(pool: PgTransactionPool, target: PgTransactionClient = pool): MstRoleStore {
   return {
-    async insertPartner(taxCode, name, username) {
+    async insertPartner(taxCode, name, username, shortName) {
       const result = await target.query(
         'INSERT INTO service_customers (tax_code, name, created_by) VALUES ($1, $2, $3) ON CONFLICT (tax_code) DO NOTHING',
         [taxCode, name, username],
       );
+      if (result.rowCount && shortName) {
+        await target.query('INSERT INTO partner_name_history(tax_code,revision,full_name,short_name,changed_by) VALUES ($1,1,$2,$3,$4)',
+          [taxCode,name,shortName,username]);
+      }
       return result.rowCount === 1;
     },
     async profile(taxCode) {
@@ -131,7 +143,15 @@ export function createPostgresMstRoleStore(pool: PgTransactionPool, target: PgTr
       return (await target.query<{ taxCode: string; name: string }>(AGENCIES_SQL, [on])).rows;
     },
     async agencyInUse(taxCode, from, until) {
-      return (await target.query<{ used: boolean }>(LINKED_CLIENTS_CTE + ' SELECT EXISTS (SELECT FROM linked) AS used', [taxCode, from, until])).rows[0]?.used ?? false;
+      return (await target.query<{ used: boolean }>(LINKED_CLIENTS_CTE + `
+        SELECT EXISTS (SELECT FROM linked) OR EXISTS (
+          SELECT FROM customs_agencies a
+          JOIN tax_code_agency_binding_agents l ON l.agent_name_normalized=a.label_normalized
+          JOIN tax_code_agency_bindings b ON b.id=l.binding_id
+          WHERE a.tax_code=$1 AND b.tax_code<>$1 AND NOT EXISTS (
+            SELECT FROM mst_commercial_roles r WHERE r.tax_code=b.tax_code AND r.effective_from <= $2::date
+          )
+        ) AS used`, [taxCode, from, until])).rows[0]?.used ?? false;
     },
     clientsOn(taxCode, day) {
       return readMstAgencyClients(target, taxCode, day, null, true);

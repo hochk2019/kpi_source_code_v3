@@ -9,6 +9,7 @@ import { customerButton, customerInput } from "./customers.js";
 export default function NewPartnerDialog({ items, onClose, onSaved, onOpenProfile }) {
   const [rawTaxCode, setRawTaxCode] = useState("");
   const [name, setName] = useState("");
+  const [shortName, setShortName] = useState("");
   const [role, setRole] = useState("direct");
   const [opensDeclarations, setOpensDeclarations] = useState(false);
   const [handlesServices, setHandlesServices] = useState(true);
@@ -42,7 +43,7 @@ export default function NewPartnerDialog({ items, onClose, onSaved, onOpenProfil
     setBusy(true);
     try {
       await requestV4Json("POST", "/api/v4/mst-roles/partners", {
-        taxCode, name: name.trim(), role,
+        taxCode, name: name.trim(), role, ...(shortName.trim() ? { shortName: shortName.trim() } : {}),
         opensDeclarations: agency && opensDeclarations,
         handlesServices: !agency || handlesServices,
       });
@@ -71,6 +72,10 @@ export default function NewPartnerDialog({ items, onClose, onSaved, onOpenProfil
               <label className="grid gap-1">Tên doanh nghiệp
                 <input ref={nameInput} name="partnerName" autoComplete="organization" maxLength={250} disabled={busy}
                   className={customerInput} value={name} onChange={(event) => setName(event.target.value)} />
+              </label>
+              <label className="grid gap-1">Tên viết tắt (tùy chọn)
+                <input maxLength={80} disabled={busy} className={customerInput}
+                  value={shortName} onChange={(event) => setShortName(event.target.value)} />
               </label>
               <label className="grid gap-1">Vai trò
                 <select name="partnerRole" value={role} className={customerInput}

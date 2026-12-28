@@ -1,5 +1,27 @@
 # Tiến độ
 
+## Đánh giá dữ liệu Đối tác dịch vụ trên bản sao ngày 28/12/2026
+
+Đã đọc qua API, PostgreSQL chỉ đọc và kiểm tra bộ lọc trên trình duyệt. Có 39 mục, gồm 10 đại lý có MST, 29 tên HQ cũ thiếu MST và 0 khách lẻ. Trong 10 đại lý, 5 hồ sơ có vai trò theo ngày và 5 hiện theo danh mục HQ. Có 188 MST khách được đối chiếu giữa hai nguồn, gồm 163 chỉ HQ, 7 khớp, 15 chỉ vai trò mới và 3 cần xác minh. Trong nhóm chỉ HQ, 104 khách chưa quy được về MST đại lý, 93 khách không có tờ trong 90 ngày và một liên kết G&B trỏ về chính MST G&B. Có 20 MST thiếu hồ sơ trong tập đối chiếu.
+
+Từ ngày 30/09 đến 28/12 có 2.502 tờ đang sử dụng mang tên đại lý. Cột thống kê nhận được 1.432 tờ, còn 1.070 chưa ghép vì nhãn không khớp một mục có MST. Ưu tiên xác minh KORNET, TCLine và PSGLS, cùng ba hồ sơ Hankook Casting, Intops và Lee Commerce. PANTOS có 5 khách và 2 tờ khớp nhãn đơn, còn 70 tờ Sumika có nhãn ghép PANAKOR và PANTOS. Không thể suy ra bên thuê từ tên ghép. Toàn bộ 224 phiếu trong kho thử chưa có MST bên thuê. Phiên này chỉ đánh giá và ghi nhận, dữ liệu nghiệp vụ giữ nguyên.
+
+## Kiểm tra trên bản sao Docker ngày 28/12/2026
+
+Chụp dữ liệu nghiệp vụ lúc 22:07:31 giờ Việt Nam. Đọc nguồn bằng giao dịch chỉ đọc và đối chiếu toàn bộ nội dung của 27 bảng trước khi xác nhận ở kho thử. Có 45.994 bản ghi tờ khai, 45.582 đang sử dụng và 224 phiếu. Giữ cấu trúc 40, tài khoản thử và các kết nối riêng của kho thử. Lưu bản dự phòng của kho thử trước khi chép. Tắt lịch gửi báo cáo và đồng bộ ECUS tự động ở tiến trình thử hiện tại.
+
+Chromium xác nhận phiên khách vào danh mục HQ, yêu cầu xem quan hệ mới trả về 401. Phiên quản trị vào Đối tác dịch vụ, mở hồ sơ và thấy quyền Sửa tên. API kho thử có 39 đối tác, FCL có 4 khách từ liên kết HQ cũ, PANTOS có vai trò đại lý và 3 quan hệ cần đối chiếu. KPI tháng 11 và tháng 12 khớp cả số tờ khai và điểm trên hai API.
+
+## cng-0yvx ngày 28/12/2026
+
+Kiểm kê chỉ đọc trước khi triển khai. 173 MST có liên kết HQ, gồm 163 chỉ có nguồn cũ, 7 trùng bộ MST đại lý, 3 khác vai trò. 15 khách chỉ có quan hệ mới. 29 nhãn thiếu MST cần gắn trước khi có thể ghép. Đây là ảnh chụp lúc kiểm tra, không phải số liệu cố định. Không cập nhật Docker.
+
+Trên kpi_cutover đã áp dụng 040. So sánh dấu kiểm tra nội dung 9 bảng gồm tờ khai, phiếu, vai trò, khách, đại lý, phân công và liên kết trước và sau thay đổi. KPI 11/2026 có 2.534 tờ và 5.262,8 điểm, 12/2026 có 2.379 tờ và 5.094,5 điểm. Tổng và danh sách điểm từng người khớp sau khi dọn mẫu.
+
+Kiểm tra Chromium trên 4180 với mẫu riêng. Một đại lý cũ có khách chỉ HQ, khách khớp vai trò và khách khai trực tiếp. Danh sách đếm 2, khách trực tiếp cần đối chiếu, bản tin báo đúng. Thử bỏ vai trò khi còn khách HQ bị chặn. Sửa tên đại lý, lưu biệt danh, kiểm tra lịch sử, từ chối bản sửa cũ, gợi ý bên thuê theo tên mới, giữ tên tính KPI cũ. Tạo khách lẻ có tên viết tắt và thử xóa viết tắt. Đổi tên khách trực tiếp, tra bằng viết tắt, đối chiếu tên gốc trong giai đoạn. Giữ vai trò hai bước, cảnh báo hết và xuất hiện lại khi thay nhãn nguồn. Mở lại công cụ HQ.
+
+Giới hạn vận hành. Khi xem ngày khác hôm nay chỉ dùng quan hệ có ngày hiệu lực. Thiếu hồ sơ thì hiện hướng dẫn bổ sung ở Gán MST. Số tờ của khách có thể khác số tờ qua đại lý do tờ chưa xác định được bên thuê hoặc khách có nhiều đại lý. Thống kê theo đại lý ưu tiên quyết định bên thuê và chỉ dùng tên HQ khớp trọn vẹn khi chưa có quyết định. Số phiếu tính bên thuê, chỉ hiện cho quyền duyệt, không tính phiếu bị xóa. Không tự gắn đại lý vào bất kỳ tờ cũ nào.
+
 ## cng-4l99 ngày 28/12/2026
 
 Đã nghiệm thu lại trên Chromium 141, giao diện 4180 và API 5001 dùng PostgreSQL thử. Mở tab mới và liên kết cũ, vào công cụ HQ rồi quay lại. Tạo đại lý và khách lẻ, nhập MST trùng mở đúng hồ sơ. Đổi khách lẻ sang khách qua đại lý có thể làm trực tiếp, tải lại trang, kiểm tra số khách và mở hồ sơ hai chiều. Mở tệp Excel đã tải xuống, kiểm tra đúng bộ lọc và MST. Kiểm tra trang không tràn ngang ở 390, 768 và 1440 px.

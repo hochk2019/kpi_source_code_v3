@@ -18,14 +18,15 @@ type PoolLike = Pick<Pool, 'query'>;
 // Phép chiếu của MST_ROW_PROJECTION_SQL cộng thêm origin/created_at (migration 016) và LEFT JOIN
 // binding đại lý HQ — viết riêng ở đây, không sửa projection gốc của đường đọc/ghi hiện có.
 export const CURRENT_MST_ROLES_SQL = `
-  SELECT DISTINCT ON (tax_code) tax_code, role, agency_name, additional_agencies, allow_direct,
+  SELECT DISTINCT ON (tax_code) tax_code, role, agency_name, agency_tax_code, additional_agencies, allow_direct,
     (handles_services AND NOT opens_declarations) AS service_only
   FROM mst_commercial_roles WHERE effective_from <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
   ORDER BY tax_code, effective_from DESC, revision DESC`;
 
 const READ_OVERVIEW_PERIODS_SQL =
   'SELECT ma.id AS id, COALESCE(ma.tax_code, r.tax_code) AS mst, r.service_only, ' +
-  'COALESCE(ma.company_name, sc.name, ca.label) AS company, ' +
+  'COALESCE(ma.company_name, sc.name, ca.label) AS company, pn.full_name AS display_company, ' +
+  'COALESCE(pn.short_name, ca.short_name) AS short_name, ' +
   "COALESCE(NULLIF(im.full_name, ''), ma.person_import_name, '') AS person_import, " +
   "COALESCE(NULLIF(em.full_name, ''), ma.person_export_name, '') AS person_export, " +
   "COALESCE(NULLIF(t.name, ''), ma.team_name, '') AS team, " +
@@ -43,15 +44,18 @@ const READ_OVERVIEW_PERIODS_SQL =
   'LEFT JOIN tax_code_agency_bindings b ON b.tax_code = ma.tax_code ' +
   `FULL JOIN (
      SELECT tax_code, service_only,
-       CASE WHEN role = 'via_agency' THEN ARRAY[agency_name] ||
-         ARRAY(SELECT p->>'name' FROM jsonb_array_elements(additional_agencies) p) ||
+       CASE WHEN role = 'via_agency' THEN ARRAY[COALESCE((SELECT COALESCE(NULLIF(short_name,''),full_name)
+         FROM partner_names WHERE tax_code=current_roles.agency_tax_code),agency_name)] ||
+         ARRAY(SELECT COALESCE(NULLIF(n.short_name,''),n.full_name,p->>'name') FROM jsonb_array_elements(additional_agencies) p
+           LEFT JOIN partner_names n ON n.tax_code=p->>'taxCode') ||
          CASE WHEN allow_direct THEN ARRAY['Trực tiếp'] ELSE ARRAY[]::text[] END
        WHEN role = 'direct' THEN ARRAY['Trực tiếp']
        ELSE ARRAY['Đại lý thuê Golden'] END AS payer_names
      FROM (${CURRENT_MST_ROLES_SQL}) current_roles
    ) r ON r.tax_code = ma.tax_code
+   LEFT JOIN partner_names pn ON pn.tax_code=COALESCE(ma.tax_code,r.tax_code)
    LEFT JOIN service_customers sc ON ma.id IS NULL AND sc.tax_code = r.tax_code
-   LEFT JOIN customs_agencies ca ON ma.id IS NULL AND ca.tax_code = r.tax_code
+   LEFT JOIN customs_agencies ca ON ca.tax_code = COALESCE(ma.tax_code,r.tax_code)
    WHERE (ma.id IS NOT NULL OR sc.tax_code IS NOT NULL OR ca.id IS NOT NULL)`;
 
 // Chi tiết một MST dùng đúng projection mở rộng của overview để agency đi cùng từng giai đoạn.
@@ -125,6 +129,8 @@ type PeriodRow = {
   service_only?: boolean;
   mst?: unknown;
   company?: unknown;
+  display_company?: unknown;
+  short_name?: unknown;
   person_import?: unknown;
   person_export?: unknown;
   team?: unknown;
@@ -266,6 +272,8 @@ function mapPeriodRow(row: PeriodRow, agentsByBinding: Map<string, string[]>): O
     ...(row.id === null ? { profileOnly: true } : {}),
     mst: normalizeText(row.mst),
     company: normalizeText(row.company),
+    ...(row.display_company ? { displayCompany: normalizeText(row.display_company) } : {}),
+    ...(row.short_name ? { shortName: normalizeText(row.short_name) } : {}),
     person_import: normalizeText(row.person_import),
     person_export: normalizeText(row.person_export),
     team: normalizeText(row.team),

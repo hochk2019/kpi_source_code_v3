@@ -7,6 +7,8 @@ import { loadXlsx } from "@/lib/loadXlsx.js";
 import { localIsoDate } from "@/shared/localIsoDate.js";
 import { toast } from "@/shared/toast";
 import NewPartnerDialog from "./NewPartnerDialog.jsx";
+import PartnerReview from "./PartnerReview.jsx";
+import { requestV4Json } from "@/lib/v4WriteRequest.js";
 import { customerButton, customerInput, customerRole, findCustomers, useCustomers } from "./customers.js";
 
 const filters = { all: "Tất cả đối tác", agency: "Đại lý", service: "Khách dịch vụ lẻ", unlisted: "Chưa phân loại" };
@@ -24,16 +26,9 @@ function readFilters() {
   };
 }
 
-function partnerRows(items) {
-  const clients = new Map();
+function partnerRows(items, links) {
   const partners = new Map();
   for (const item of items) {
-    if (item.role === "via_agency" && item.taxCode) {
-      for (const agency of item.agencyTaxCodes ?? []) {
-        if (!clients.has(agency)) clients.set(agency, new Set());
-        clients.get(agency).add(item.taxCode);
-      }
-    }
     // Người mở tờ trực tiếp và khách qua đại lý vẫn tra được ở Gán MST và trên phiếu.
     if (item.kind === "company" || item.role === "via_agency") continue;
     const key = item.taxCode || item.id;
@@ -44,7 +39,8 @@ function partnerRows(items) {
     ...row,
     scope: row.kind === "unlisted" ? "—" : row.opensDeclarations ? (row.handlesServices ? "Mở tờ khai và dịch vụ" : "Mở tờ khai")
       : row.handlesServices || row.kind === "service" ? "Chỉ dịch vụ" : "—",
-    clients: row.kind === "agency" ? clients.get(row.taxCode)?.size ?? 0 : null,
+    clients: row.kind === "agency" && links ? links.counts[row.taxCode] ?? 0 : null,
+    volume: row.kind === "agency" && links ? links.volumes[row.taxCode] ?? 0 : null,
   }));
 }
 
@@ -59,8 +55,9 @@ async function exportPartners(rows) {
       "Vai trò": customerRole(row),
       "Phạm vi công việc": row.scope,
       "Khách qua đại lý": row.clients ?? "",
+      "Tờ qua đại lý (90 ngày)": row.volume ?? "",
     })));
-    sheet["!cols"] = [18, 49, 19, 26, 25, 19].map((wch) => ({ wch }));
+    sheet["!cols"] = [18, 49, 19, 26, 25, 19, 27].map((wch) => ({ wch }));
     xlsx.utils.book_append_sheet(workbook, sheet, "Đối tác dịch vụ");
     xlsx.writeFile(workbook, "doi-tac-dich-vu_" + localIsoDate() + ".xlsx");
   } catch {
@@ -74,6 +71,27 @@ export default function ServiceCustomersTab({ canEdit = false, currentUser = nul
   const [adding, setAdding] = useState(false);
   const [profile, setProfile] = useState(null);
   const { kind, query, catalog } = view;
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [links, setLinks] = useState(null);
+  const [offline, setOffline] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [reviewOpen, setReviewOpen] = useState(() => new URLSearchParams(window.location.search).get("partnerReview") === "1");
+  function reload() {
+    directory.reload();
+    setRefresh(n => n + 1);
+  }
+  useEffect(() => {
+    if (catalog !== null) return;
+    let active = true;
+    setLinks(null);
+    setOffline(false);
+    requestV4Json("GET", "/api/v4/mst-roles/partner-links").then(data => {
+      if (!active) return;
+      if (!data?.counts || !data.volumes || !Array.isArray(data.conflicts)) throw Error();
+      setLinks(data);
+    }).catch(() => { if (active) setOffline(true); });
+    return () => { active = false; };
+  }, [catalog, refresh]);
   const canAdd = directory.canManage && (canEdit || currentUser?.permissions?.accountManage);
 
   useEffect(() => {
@@ -96,7 +114,7 @@ export default function ServiceCustomersTab({ canEdit = false, currentUser = nul
     window.history.replaceState(window.history.state, "", url);
   }
 
-  const partners = useMemo(() => partnerRows(directory.items), [directory.items]);
+  const partners = useMemo(() => partnerRows(directory.items, links), [directory.items, links]);
   const rows = useMemo(() => findCustomers(
     kind === "all" ? partners : partners.filter((row) => row.kind === kind), query,
   ), [partners, kind, query]);
@@ -104,8 +122,12 @@ export default function ServiceCustomersTab({ canEdit = false, currentUser = nul
   const page = Math.min(view.page, pages);
   const openProfile = (item) => { setAdding(false); setProfile(item); };
   const tools = (
-    <Button type="button" variant="outline" className={customerButton}
-      onClick={() => update({ catalog: "" })}>Tên và liên kết HQ</Button>
+    <>
+      <Button type="button" variant="outline" aria-expanded={toolsOpen} className={customerButton}
+        onClick={() => setToolsOpen(open => !open)}>Công cụ</Button>
+      {toolsOpen && <Button type="button" variant="outline" className={customerButton}
+        onClick={() => { setToolsOpen(false); update({ catalog: "" }); }}>Tên và liên kết HQ</Button>}
+    </>
   );
 
   if (catalog !== null) return (
@@ -157,6 +179,10 @@ export default function ServiceCustomersTab({ canEdit = false, currentUser = nul
                 </Button>
               )}
             </div>
+            {offline && <p role="alert">Chưa tải được quan hệ và số tờ qua đại lý.
+              <Button variant="link" onClick={reload}>Thử lại</Button></p>}
+            {links && <PartnerReview links={links} initiallyOpen={reviewOpen} onOpen={openProfile}
+              onReload={() => { setReviewOpen(true); reload(); }} />}
             <div tabIndex={0} className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card">
               <table aria-label="Danh sách đối tác" className="w-full min-w-[800px] text-left">
                 <thead className="bg-ds-surface-muted text-ds-text-secondary">
@@ -165,6 +191,7 @@ export default function ServiceCustomersTab({ canEdit = false, currentUser = nul
                       <th key={title} scope="col" className="px-3 py-2 font-medium">{title}</th>
                     ))}
                     <th scope="col" className="px-3 py-2 text-right font-medium">Khách qua đại lý</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">Tờ qua đại lý · 90 ngày</th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
@@ -177,18 +204,19 @@ export default function ServiceCustomersTab({ canEdit = false, currentUser = nul
                       <td className="px-3 py-2">{customerRole(row)}</td>
                       <td className="px-3 py-2">{row.scope}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{row.clients === null ? "—" : number.format(row.clients)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{row.volume === null ? "—" : number.format(row.volume)}</td>
                       <td className="px-3 text-right">
                         {row.kind === "unlisted" ? (
                           <Button type="button" variant="ghost" className={customerButton}
                             onClick={() => update({ catalog: row.name })}>{canManageHq ? "Bổ sung tên khai báo" : "Xem tên khai báo"}</Button>
                         ) : (
                           <Button type="button" variant="ghost" className={customerButton}
-                            onClick={() => openProfile(row)}>Xem vai trò</Button>
+                            onClick={() => openProfile({ ...row, name: row.fullName || row.name })}>Xem hồ sơ</Button>
                         )}
                       </td>
                     </tr>
                   ))}
-                  {!rows.length && <tr><td colSpan={7} className="p-5 text-center text-ds-text-secondary">
+                  {!rows.length && <tr><td colSpan={8} className="p-5 text-center text-ds-text-secondary">
                     Không có đối tác phù hợp.
                     {(query || kind !== "all") && <Button type="button" variant="link" onClick={() => update({ query: "", kind: "all", page: 1 })}>Bỏ lọc</Button>}
                   </td></tr>}
@@ -209,9 +237,9 @@ export default function ServiceCustomersTab({ canEdit = false, currentUser = nul
         onOpenProfile={openProfile} onSaved={(taxCode) => {
           setAdding(false);
           update({ query: taxCode, kind: "all", page: 1 });
-          directory.reload();
+          reload();
         }} />}
-      {profile && <MstRoleProfileDialog profile={profile} onClose={() => setProfile(null)} onRoleSaved={directory.reload} />}
+      {profile && <MstRoleProfileDialog profile={profile} onClose={() => setProfile(null)} onRoleSaved={reload} />}
     </section>
   );
 }

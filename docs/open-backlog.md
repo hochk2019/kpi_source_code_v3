@@ -10,6 +10,8 @@
 
 ## Khách dịch vụ và thực hiện tờ khai
 
+Hồ sơ theo MST, tên viết tắt và đối chiếu quan hệ cng-0yvx được kiểm tra riêng trên kho thử. [Phạm vi, kết quả và giới hạn](../.kiro/specs/mst-commercial-roles/progress.md).
+
 Đã nghiệm thu cng-easi trên kho thử. Hợp nhất Đối tác dịch vụ theo MST, liên thông phiếu và Excel theo ngày, giữ riêng công cụ tên và liên kết HQ. [Đối chiếu dữ liệu](../.kiro/specs/mst-commercial-roles/progress.md).
 
 Đã nghiệm thu cng-tcxa trên kho thử. MST chỉ dịch vụ có bộ lọc Không cần gán và Cần kiểm tra khi có tờ khai. [Kết quả nghiệm thu](../.kiro/specs/mst-commercial-roles/progress.md).

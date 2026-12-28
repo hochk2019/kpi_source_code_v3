@@ -15,6 +15,7 @@ import { KpiAdjustmentsRepository } from '../kpi-adjustments/KpiAdjustmentsRepos
 import { TeamsRepository } from '../teams/TeamsRepository.js';
 import { resolveAssignee, containsDate } from '../mst-assignments/mstPeriodRules.js';
 import { readPayerRoles } from '../mst-roles/declarationPayers.js';
+import { readPartnerLinks } from '../mst-roles/partnerLinks.js';
 import { AiHttpError } from './aiService.js';
 import { isAdmin, scopeName, canSeePerson, same } from './aiPrivacy.js';
 import type { AiActor } from './aiTools.js';
@@ -281,7 +282,7 @@ export function createEvidenceReader(pool: PgTransactionPool, p: RuntimePersiste
         ],
       };
     }
-    if (!/^\d{10}(-?\d{3})?$/.test(id)) return deny();
+    if (!/^(?:\d{10}(-?\d{3})?|\d{12})$/.test(id)) return deny();
     const history = await periods(id);
     const period = history
       .filter((r) => containsDate(r, day))
@@ -308,6 +309,19 @@ export function createEvidenceReader(pool: PgTransactionPool, p: RuntimePersiste
         '.',
       'Quan hệ thương mại không thay thế đại lý KPI đã lưu trên từng tờ.',
     ];
+    if (day === today && isAdmin(actor) && (actor.permissions.mstEdit || actor.permissions.accountManage)) {
+      const { clients } = await readPartnerLinks(pool);
+      const own = clients.find(c => c.taxCode === id);
+      const linked = clients.filter(c => c.agencyTaxCodes.includes(id));
+      if (own) {
+        lines.push('Hồ sơ ' + own.name + '. Liên kết HQ cũ — ' + (own.legacyNames.join(', ') || 'không có') +
+          '. Vai trò hiện tại — ' + (own.currentNames.join(', ') || 'chưa xác nhận') + '.');
+        if (own.source === 'conflict') lines.push('Cần đối chiếu quan hệ đại lý trước khi kết luận bên thuê.');
+        if (own.source === 'reviewed') lines.push('Đã đối chiếu và giữ vai trò hiện tại.');
+      }
+      if (linked.length) lines.push(linked.length + ' khách qua đại lý, trong đó ' +
+        linked.filter(c => c.source === 'legacy').length + ' khách chỉ có liên kết HQ cũ.');
+    }
     if (showOperators) {
       const counts = await pool.query(
         `SELECT v.actual_staff AS staff,count(*)::int AS n FROM declarations d

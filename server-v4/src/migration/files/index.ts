@@ -44,6 +44,7 @@ import { migration036 } from './036_operator_review.js';
 import { migration037 } from './037_mst_commercial_roles.js';
 import { migration038 } from './038_slip_beneficiary.js';
 import { migration039 } from './039_multiple_payers.js';
+import { migration040 } from './040_partner_profiles.js';
 
 export const allMigrations: MigrationFile[] = [
   migration001,
@@ -85,6 +86,7 @@ export const allMigrations: MigrationFile[] = [
   migration037,
   migration038,
   migration039,
+  migration040,
 ].sort((a, b) => a.version - b.version);
 
 /**

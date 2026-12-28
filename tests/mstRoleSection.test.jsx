@@ -27,6 +27,27 @@ beforeEach(() => { requestV4Json.mockReset().mockResolvedValue(data); });
 afterEach(cleanup);
 
 describe("Vai trò MST", () => {
+  it("đổi tên và xóa tên viết tắt theo phiên bản riêng, giữ tên HQ", async () => {
+    const profile = { ...data, fullName: "Tên cũ", shortName: "ABC", nameRevision: "2", hqLabel: "HQ1" };
+    requestV4Json.mockResolvedValueOnce(profile).mockResolvedValueOnce({ ...profile, fullName: "Tên mới", shortName: "" });
+    render(<MstRoleSection mst={mst} company="Tên cũ" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa tên" }));
+    expect(screen.queryByRole("button", { name: "Sửa vai trò" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Tên doanh nghiệp"), { target: { value: "Tên mới" } });
+    fireEvent.change(screen.getByLabelText(/Tên viết tắt/), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu tên" }));
+    await screen.findByText("Đã lưu tên.");
+    expect(requestV4Json).toHaveBeenLastCalledWith("PUT", url + "/names", { fullName: "Tên mới", shortName: "", expectedRevision: "2" });
+    expect(screen.getByText(/Tên HQ dùng cho KPI · HQ1/)).toBeTruthy();
+  });
+  it("không mở liên kết HQ chưa có hồ sơ và hướng dẫn bổ sung MST", async () => {
+    requestV4Json.mockResolvedValueOnce({ ...data, isAgency: true, current: null, history: [] })
+      .mockResolvedValueOnce({ includesLegacy: true, items: [{ name: "Khách HQ", taxCode: "1234567890", hasProfile: false, source: "legacy", d90: 0 }] });
+    render(<MstRoleSection mst={mst} company="Đại lý" onOpenProfile={vi.fn()} />);
+    await screen.findByText(/Chưa có hồ sơ · bổ sung ở Gán MST/);
+    expect(screen.queryByRole("button", { name: "Khách HQ" })).toBeNull();
+  });
+
   it("nêu rõ nguồn đại lý cũ khi hồ sơ chưa lưu vai trò", async () => {
     requestV4Json.mockResolvedValueOnce({ ...data, current: null, history: [], isAgency: true })
       .mockResolvedValueOnce({ items: [] });
@@ -128,11 +149,11 @@ describe("Vai trò MST", () => {
     requestV4Json.mockResolvedValueOnce({
       items: [{ id: "mst:" + mst, taxCode: mst, name: "JAEYOUNG VINA", kind: "service", service: true }],
       canManage: true,
-    }).mockResolvedValueOnce({ ...data, history: [], current: null });
+    }).mockResolvedValueOnce({ counts: {}, volumes: {}, conflicts: [] }).mockResolvedValueOnce({ ...data, history: [], current: null });
     render(<ServiceCustomersTab canEdit />);
     expect(await screen.findByRole("columnheader", { name: "Vai trò" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Khách dịch vụ lẻ/ })).toBeTruthy();
-    fireEvent.click(await screen.findByRole("button", { name: "Xem vai trò" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Xem hồ sơ" }));
     const dialog = await screen.findByRole("dialog", { name: "Vai trò MST" });
     fireEvent.click(await within(dialog).findByRole("button", { name: "Sửa vai trò" }));
     expect(within(dialog).getByRole("checkbox", { name: "Mở tờ khai" }).checked).toBe(false);

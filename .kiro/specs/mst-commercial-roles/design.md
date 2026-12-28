@@ -1,5 +1,9 @@
 # Thiết kế
 
+## cng-0yvx — Nhận diện theo MST
+
+Cấu trúc 040 thêm lịch sử tên và xác nhận theo MST. Bản tên mới nhất áp dụng cho hồ sơ, phiếu mới và danh sách. Giữ khóa và nhãn HQ gốc, không viết lại dữ liệu lịch sử. Mỗi xác nhận gắn với phiên bản vai trò và bộ nhãn HQ kèm MST, thay đổi nguồn sẽ yêu cầu xem lại khi vẫn lệch. Tính số khách riêng theo từng đại lý, phân biệt số tờ đứng tên khách với số tờ đã xác định đại lý. Thống kê chi tiết chỉ tải khi mở. Công cụ HQ cũ dành cho tên khai báo và bổ sung MST.
+
 ## cng-easi — Phương án B
 
 Gán MST | Đối tác dịch vụ | Máy tính | Cần xem phân công

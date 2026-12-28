@@ -1,5 +1,27 @@
 ## Handoff
 
+Goal — Commit cục bộ bản hồ sơ đối tác đã nghiệm thu và cập nhật KPI Docker trên cổng 5000.
+Done when — Có commit cục bộ, bản sao lưu PostgreSQL, hình ảnh Docker cũ để phục hồi và kết quả đối chiếu KPI trước sau.
+Open decisions — Lan đã yêu cầu cập nhật riêng Docker, không push. Phát hành phần đã nghiệm thu, giữ ba quan hệ cần đối chiếu để Lan xử lý theo nghiệp vụ.
+
+Goal — Nạp bản sao dữ liệu nghiệp vụ từ KPI Docker vào kho thử và kiểm tra hai chế độ xem Đối tác dịch vụ.
+Done when — Đối chiếu bản sao nguồn, đọc KPI qua hai API, xác nhận chế độ khách và đăng nhập trên 4180.
+Open decisions — Lan có thể thử dữ liệu vừa nạp trên 4180.
+Done — Sao chép 27 bảng và cấu hình nghiệp vụ chọn lọc từ ảnh chụp ngày 28/12/2026 lúc 22:07:31. Bản dự phòng kho thử cũ là kpi_cutover_before_clone_20261228150731.
+Verify — 45.994 bản ghi tờ khai, 45.582 đang sử dụng. 39 đối tác, FCL có 4 khách HQ cũ, PANTOS là đại lý, 3 quan hệ cần đối chiếu. Chromium phiên khách và phiên quản trị đạt. KPI tháng 11 có 2.529 tờ, 5.836,3 điểm và tháng 12 có 2.372 tờ, 5.545,8 điểm, khớp Docker.
+Risk — Dữ liệu thử là bản chụp theo thời điểm. Chế độ khách chỉ mở danh mục HQ, API hồ sơ mới yêu cầu đăng nhập.
+Decision — Giữ tài khoản, cấu trúc 40 và cấu hình kết nối của kho thử. Tắt lịch gửi mail và đồng bộ ECUS tự động cho tiến trình thử hiện tại.
+Next — Kiểm tra trên 4180 bằng tài khoản đang dùng cho kho thử.
+
+Goal — cng-0yvx. Hồ sơ đối tác chung theo MST, sửa tên và viết tắt, xem khách HQ cũ, đối chiếu vai trò và cảnh báo khi hai nguồn lệch.
+Done when — Kiểm tra tên trên Gán MST, Đối tác dịch vụ và phiếu. Tách biệt tên trên tờ, quy tắc giấy phép và phân công. Kiểm tra trên 4180, so sánh KPI kho thử.
+Open decisions — Không phát hành, không tự sửa quan hệ cũ.
+Done — Tên đầy đủ và viết tắt theo MST, mở hồ sơ, nguồn khách, đối chiếu và cảnh báo. Đã áp dụng 040 riêng trên kho thử.
+Verify — Chromium 4180 và PostgreSQL thử, 9 bảng và KPI 11–12/2026 khớp. 798 tệp kiểm thử đạt, hai bài PostgreSQL đã chạy riêng.
+Risk — Chỉ ghép bằng MST, tên HQ chưa có MST cần bổ sung. Giao diện không suy ngược quan hệ cũ sang các ngày khác.
+Decision — Tên hiển thị tách khỏi tên trong quy tắc, phiếu, tờ và giai đoạn gốc. Giữ lịch sử tên và xác nhận.
+Next — Lan xem bản thử. Chưa commit, push hay cập nhật bản thật.
+
 Goal — cng-4l99. Nghiệm thu trực tiếp Đối tác dịch vụ trên trình duyệt và cập nhật KPI Docker sau khi đạt.
 Done when — Luồng hồ sơ, khách qua đại lý và phiếu trên 4180 đạt, dọn sạch mẫu, commit cục bộ, sao lưu và đối chiếu bản LAN trước sau.
 Open decisions — Lan yêu cầu cập nhật riêng Docker, không push.
@@ -1670,6 +1692,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-0yvx đã nghiệm thu trên kpi_cutover. Xem .kiro/specs/mst-commercial-roles/progress.md. Chờ yêu cầu phát hành.
 
 -- cng-4l99 đã nghiệm thu trình duyệt, bàn giao phát hành KPI. Biên bản sau phát hành ở thư mục sao lưu cục bộ.
 

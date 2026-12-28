@@ -246,22 +246,24 @@ const CUSTOMER_DIRECTORY_SQL = `
     WHERE a.tax_code <> '' GROUP BY b.tax_code
   )
   SELECT COALESCE('agency:' || a.id::text, 'mst:' || COALESCE(c.tax_code, s.tax_code)) AS id,
-         COALESCE(a.label, NULLIF(c.company_name, ''), s.name, c.tax_code) AS name,
+         COALESCE(n.full_name,a.label, NULLIF(c.company_name, ''), s.name, c.tax_code) AS name,
          COALESCE(c.tax_code, s.tax_code, a.tax_code, '') AS "taxCode",
          CASE WHEN a.id IS NOT NULL THEN 'agency' WHEN c.tax_code IS NULL THEN 'service' ELSE 'company' END AS kind,
          s.tax_code IS NOT NULL AS service,
-         COALESCE(NULLIF(c.company_name, ''), s.name) AS "companyName",
-         a.id::text AS "agencyId", a.full_name AS "fullName", a.short_name AS "shortName",
+         COALESCE(n.full_name,NULLIF(c.company_name, ''), s.name) AS "companyName",
+         a.id::text AS "agencyId", COALESCE(n.full_name,a.full_name) AS "fullName",
+         COALESCE(n.short_name,a.short_name) AS "shortName", a.label AS "hqLabel",
          c.tax_code IS NOT NULL AS "opensDeclarations",
          (s.tax_code IS NOT NULL OR a.id IS NOT NULL) AS "handlesServices",
          COALESCE(l.codes, '{}') AS "agencyTaxCodes", h.versions AS "roleHistory"
   FROM companies c FULL JOIN service_customers s ON c.tax_code = s.tax_code
   FULL JOIN customs_agencies a ON a.tax_code = COALESCE(c.tax_code, s.tax_code)
+  LEFT JOIN partner_names n ON n.tax_code = COALESCE(c.tax_code, s.tax_code, a.tax_code)
   LEFT JOIN history h ON h.tax_code = COALESCE(c.tax_code, s.tax_code, a.tax_code)
   LEFT JOIN links l ON l.tax_code = COALESCE(c.tax_code, s.tax_code, a.tax_code)
   UNION ALL
   SELECT 'unlisted:' || b.agent_name_normalized, min(b.agent_name), '', 'unlisted', FALSE,
-         NULL, NULL, NULL, NULL, FALSE, FALSE, '{}', NULL
+         NULL, NULL, NULL, NULL, NULL, FALSE, FALSE, '{}', NULL
   FROM tax_code_agency_binding_agents b
   WHERE b.agent_name_normalized <> '' AND NOT EXISTS (
     SELECT 1 FROM customs_agencies a WHERE a.label_normalized = b.agent_name_normalized

@@ -4,6 +4,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { isoToDisplayDate } from "@/components/ui/date-input.utils";
 import { requestV4Json } from "@/lib/v4WriteRequest.js";
 import MstAgencyClients from "./MstAgencyClients.jsx";
+import { PartnerIdentity, PartnerInsights } from "./PartnerIdentity.jsx";
 
 const roleLabels = {
   direct: "Khách trực tiếp",
@@ -276,6 +277,7 @@ export default function MstRoleSection({
   const [error, setError] = useState(null);
   const [loadCount, setLoadCount] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [editingName, setEditingName] = useState(false);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -290,6 +292,7 @@ export default function MstRoleSection({
 
   function reload() {
     setEditing(false);
+    setEditingName(false);
     setError(null);
     setData(null);
     setLoadCount((count) => count + 1);
@@ -305,9 +308,15 @@ export default function MstRoleSection({
 
   return (
     <section aria-labelledby={heading} className="mb-5 min-w-0 text-sm text-ds-text-primary">
+      {data?.fullName && !editing && <PartnerIdentity data={data} editing={editingName} setEditing={setEditingName}
+        onReload={reload} onSaved={result => {
+        setData(validateRoleData(result, mst));
+        setNotice("");
+        onRoleSaved?.(result);
+      }} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={heading} className="font-semibold">Quan hệ với Golden</h3>
-        {data?.canManage && !editing && (
+        {data?.canManage && !editing && !editingName && (
           <Button type="button" size="sm" variant="outline" onClick={() => { setNotice(""); setEditing(true); }}>Sửa vai trò</Button>
         )}
       </div>
@@ -332,6 +341,7 @@ export default function MstRoleSection({
           {(data.isAgency || data.current?.role === "agency") && (
             <MstAgencyClients mst={mst} today={data.today} onOpenProfile={onOpenProfile} />
           )}
+          <PartnerInsights key={data.current?.revision} mst={mst} />
           <RoleHistory entries={data.history} today={data.today} />
           {notice && <p role="status" className="mt-2 text-ds-success-text">{notice}</p>}
         </>

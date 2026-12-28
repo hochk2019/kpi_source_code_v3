@@ -17,6 +17,7 @@ function fixture(sync: Record<string, unknown> = {}, fail = '') {
   ]);
   const query = vi.fn(async (sql: string, args?: unknown[]) => {
     if (fail && sql.includes(fail)) throw Error('private details');
+    if (sql.includes('partner_link_reviews')) return { rows: [{ role: 'direct', codes: [], legacyCodes: ['1'] }] };
     if (sql.includes('import_jobs')) {
       expect(sql).toContain("reason NOT LIKE 'auto:%'");
       expect(sql).toContain("actor <> 'auto-sync'");
@@ -80,13 +81,14 @@ describe('Bản tin vận hành nội bộ', () => {
     const t = fixture({ running: true, consecutiveFailures: 3 });
     const { items, checkedAt } = await t.read(admin);
     expect(Date.parse(checkedAt)).toBeGreaterThan(0);
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(6);
     const byId = Object.fromEntries(items.map((x) => [x.id, x]));
     expect(byId['sync-failing'].detail).toMatch(/đang chạy/i);
     expect(byId['sync-failing'].detail).toContain('08:00 18/12/2026');
     expect(byId['sync-failing'].detail).toContain('09:00 20/12/2026');
     expect(byId.mismatch.detail).toContain('1.234');
     expect(byId.mismatch.href).toContain('range=all&flags=mismatch');
+    expect(byId['partner-links']).toMatchObject({ level: 'warning', href: expect.stringContaining('partnerReview=1') });
     expect(byId.payers.detail).toContain('3 tờ');
     expect(byId.payers.href).toContain('payers=1');
     expect(byId['backup-stale'].level).toBe('error');

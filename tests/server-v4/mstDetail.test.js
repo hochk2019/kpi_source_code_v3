@@ -56,6 +56,11 @@ const detailInput = (overrides = {}) => ({
 });
 
 describe("buildDetail (mst-assignment-periods A6)", () => {
+  it("đổi tên hiển thị vẫn giữ tên gốc khi đối chiếu trước khi sửa phân công", () => {
+    const detail = buildDetail(detailInput({ periods: [{ ...P2, displayCompany: "Tên mới" }] }));
+    expect(detail.company).toBe("Tên mới");
+    expect(detail.periods[0].company).toBe(P2.company);
+  });
   it("chỉ dịch vụ đổi cảnh báo theo tờ còn hiệu lực, không tạo giai đoạn giả", () => {
     const profile = { ...P1, profileOnly: true, serviceOnly: true };
     const input = detailInput({ periods: [profile] });

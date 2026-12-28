@@ -23,7 +23,7 @@ const fold = (s) => stripDiacritics(s).toLowerCase().replace(/đ/g, "d").replace
 export function findCustomers(items, query) {
   const normalized = fold(query);
   return normalized ? items.filter((item) =>
-    fold([item.name, item.companyName, item.fullName, item.shortName, item.taxCode, item.id].join(" ")).includes(normalized)) : items;
+    fold([item.name, item.companyName, item.fullName, item.shortName, item.hqLabel, item.taxCode, item.id].join(" ")).includes(normalized)) : items;
 }
 
 // Chỉ tải danh mục khi mở tab hoặc bấm chọn, không tải tờ khai khi tìm khách.

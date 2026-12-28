@@ -34,7 +34,10 @@ export function MstRoleProfileContent({ profile, onBack, onRoleSaved }) {
       </div>
       <MstRoleSection key={current.taxCode} mst={current.taxCode} company={current.name}
         opensDeclarations={current.opensDeclarations} handlesServices={current.handlesServices}
-        onOpenProfile={openProfile} onRoleSaved={onRoleSaved} />
+        onOpenProfile={openProfile} onRoleSaved={updated => {
+          if (updated) setTrail(stack => stack.map(item => item.taxCode === updated.taxCode ? { ...item, name: updated.fullName } : item));
+          onRoleSaved?.();
+        }} />
     </div>
   );
 }

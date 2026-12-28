@@ -31,6 +31,12 @@ const emptyOverview = (overrides = {}) => ({
 });
 
 describe("buildOverview (mst-assignment-periods A5)", () => {
+  it("hiển thị tên mới và viết tắt cùng MST mà không sửa giai đoạn", () => {
+    const period = periodRow({ displayCompany: "Tên mới", shortName: "TM" });
+    const result = buildOverview(emptyOverview({ periods: [period] }));
+    expect(result.items[0]).toMatchObject({ company: "Tên mới", shortName: "TM" });
+    expect(period.company).toBe("Công ty A");
+  });
   it("chỉ dịch vụ tách khỏi chờ gán, có tờ thì cảnh báo, giữ nguyên giai đoạn", () => {
     const periods = [
       periodRow({ serviceOnly: true, person_import: "", person_export: "" }),

@@ -204,9 +204,12 @@ export async function openHQTab(page) {
   const catalog = page.locator('[data-testid="hq-agency-catalog-tab"]');
   if (!(await catalog.isVisible().catch(() => false))) {
     await root.getByRole('tab', { name: 'Đối tác dịch vụ', exact: true }).click();
-    const tools = root.getByRole('button', { name: 'Tên và liên kết HQ', exact: true });
+    const tools = root.getByRole('button', { name: 'Công cụ', exact: true });
     await tools.or(catalog).first().waitFor();
-    if (await tools.isVisible()) await tools.click();
+    if (await tools.isVisible()) {
+      if (await tools.getAttribute('aria-expanded') !== 'true') await tools.click();
+      await root.getByRole('button', { name: 'Tên và liên kết HQ', exact: true }).click();
+    }
   }
   await catalog.waitFor();
 
