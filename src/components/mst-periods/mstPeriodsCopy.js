@@ -13,6 +13,8 @@ export const MST_PERIODS_COPY = deepFreeze({
   strip: {
     all: "Tất cả",
     pending: "Chờ gán",
+    review: "Cần kiểm tra",
+    not_required: "Không cần gán",
     partial: "Thiếu người",
     expired: "Hết giai đoạn",
     conflict: "Xung đột",
@@ -65,6 +67,7 @@ export const MST_PERIODS_COPY = deepFreeze({
   rowActions: {
     assign: "Gán cho MST",
     handover: "Chuyển giao",
+    profile: "Xem hồ sơ",
   },
   selection: {
     row: "Chọn {mst}",
@@ -90,6 +93,8 @@ export const MST_PERIODS_COPY = deepFreeze({
   states: {
     assigned: "Đã gán",
     pending: "Chờ gán",
+    review: "Cần kiểm tra",
+    not_required: "Không cần gán",
     partialImport: "Thiếu người nhập",
     partialExport: "Thiếu người xuất",
     expired: "Hết giai đoạn",
@@ -111,6 +116,9 @@ export const MST_PERIODS_COPY = deepFreeze({
     retry: "Tải lại",
   },
   panel: {
+    serviceOnly: "MST chỉ làm dịch vụ và chưa có tờ khai.",
+    serviceReview: "MST chỉ làm dịch vụ nhưng đã có tờ khai. Kiểm tra tờ khai và phạm vi công việc trước khi phân công.",
+    viewDeclarations: "Tìm tờ khai theo MST",
     sections: {
       periods: "Giai đoạn",
       history: "Lịch sử thay đổi",

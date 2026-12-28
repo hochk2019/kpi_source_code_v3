@@ -20,6 +20,7 @@ import {
   countDuplicateDeclarationGroups,
   countPendingSlips,
   countUnassignedMst,
+  countServiceDeclarations,
   createBackupStatusReader,
   createCountsReader,
   createDatabaseStatsReader,
@@ -90,6 +91,7 @@ function assembleTodoDeps(options: AdminRouterOptions, readBackupStatus = shareB
     readBackupStatus,
     countDeclarationsWithoutStaff: () => countDeclarationsWithoutStaff(pool),
     countUnassignedMst: () => countUnassignedMst(pool),
+    countServiceDeclarations: () => countServiceDeclarations(pool),
     countPendingSlips: () => countPendingSlips(pool),
     countDuplicateDeclarationGroups: () => countDuplicateDeclarationGroups(pool),
     readUnknownTypeCodes: readUnknownTypeCodesPort
@@ -183,12 +185,19 @@ export function buildAdminOverviewRouter(options: AdminRouterOptions): Router {
       const views = resolveAdminViews(account.permissions as Record<string, unknown> | undefined);
       const mayStatus = views.includes('status');
       const canManage = holdsAccountManage(account);
+      const mayCheckService = canManage || account.permissions?.mstEdit === true;
       if (!mayStatus && !canManage) {
-        res.json({ ok: true, items: [], count: 0 });
+        const { todos: items } = mayCheckService
+          ? await runTodoRules({ countServiceDeclarations: () => countServiceDeclarations(options.pool!) })
+          : { todos: [] };
+        res.json({ ok: true, items, count: items.length });
         return;
       }
       const { todos } = await runTodoRules(assembleTodoDeps(options));
       const items = todos.filter((todo) => {
+        if (todo.id === 'mst-service-review') {
+          return mayCheckService;
+        }
         if (todo.level === 'incident') {
           return mayStatus;
         }

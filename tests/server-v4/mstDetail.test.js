@@ -56,6 +56,14 @@ const detailInput = (overrides = {}) => ({
 });
 
 describe("buildDetail (mst-assignment-periods A6)", () => {
+  it("chỉ dịch vụ đổi cảnh báo theo tờ còn hiệu lực, không tạo giai đoạn giả", () => {
+    const profile = { ...P1, profileOnly: true, serviceOnly: true };
+    const input = detailInput({ periods: [profile] });
+    expect(buildDetail(input)).toMatchObject({ state: "not_required", periods: [], mst: P1.mst });
+    expect(buildDetail({ ...input, declarations: [declarationRow()] })).toMatchObject({ state: "review", periods: [] });
+    const assigned = detailInput({ periods: [{ ...P1, serviceOnly: true }], declarations: [declarationRow()] });
+    expect(buildDetail(assigned)).toMatchObject({ state: "review", periods: [{ person_import: P1.person_import }] });
+  });
   it("đếm total, unassigned và mismatch của tờ khai import trong P1", () => {
     const result = buildDetail(
       detailInput({

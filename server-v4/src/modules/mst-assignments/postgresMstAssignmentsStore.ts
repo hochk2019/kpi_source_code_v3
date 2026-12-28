@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { Pool } from 'pg';
+import { SERVICE_PROFILES_SQL } from './postgresMstPeriodsReader.js';
 
 import { withPgTransaction, type PgTransactionClient } from '../../persistence/postgresTransaction.js';
 import {
@@ -88,6 +89,7 @@ const INSERT_DISCOVERED_ROWS_SQL =
   "SELECT u.id, u.tax_code, u.company, '', '', '', daterange(NULL, NULL), 'Chưa gán nhân viên', 'import', $4, $4 " +
   'FROM unnest($1::text[], $2::text[], $3::text[]) AS u(id, tax_code, company) ' +
   'WHERE NOT EXISTS (SELECT 1 FROM mst_assignments m WHERE m.tax_code = u.tax_code) ' +
+  `AND u.tax_code NOT IN (${SERVICE_PROFILES_SQL}) ` +
   'RETURNING id, tax_code';
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');

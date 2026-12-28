@@ -47,6 +47,7 @@ export type MstPeriodsOverviewReader = {
 
 /** Bộ đọc đầy đủ của GET /detail (design 4.5); bản cũ chỉ có overview thì detail vẫn trả 501. */
 export type MstPeriodsDetailReader = MstPeriodsOverviewReader & {
+  readProfileRowsForTaxCode?(mst: string): Promise<DetailPeriodRow[]>;
   readPeriodsForTaxCode(mst: string): Promise<DetailPeriodRow[]>;
   readDeclarationsForTaxCode(mst: string): Promise<DetailDeclarationRow[]>;
 };
@@ -281,8 +282,7 @@ export class MstAssignmentsService {
   }
 
   /**
-   * Chi tiết một MST theo giai đoạn (design 4.5): cùng quyền đọc với overview; MST không có
-   * giai đoạn nào là 404 vì màn hình chi tiết không có gì để hiển thị.
+   * Cùng quyền đọc với overview. Có thể có hồ sơ dịch vụ chưa từng phân công.
    */
   async getDetail(actor: MstAssignmentsActor, req: Request, query: { mst: string }): Promise<MstDetail> {
     if (!actor && !isPublicViewerRequest(req)) {
@@ -294,7 +294,7 @@ export class MstAssignmentsService {
     }
 
     const taxCode = query.mst.replace(/\D/g, '');
-    const periods = await periodsReader.readPeriodsForTaxCode(taxCode);
+    const periods = await (periodsReader.readProfileRowsForTaxCode?.(taxCode) ?? periodsReader.readPeriodsForTaxCode(taxCode));
     if (periods.length === 0) {
       throw new MstAssignmentsHttpError(404, 'mst_not_found', `Không tìm thấy MST ${taxCode}.`);
     }

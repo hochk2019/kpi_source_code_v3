@@ -1,12 +1,10 @@
 import { normalizePersonName } from './mstAssignmentChanges.js';
-import type { OverviewAgency, OverviewPeriodRow } from './mstOverview.js';
+import { summarizeAssignmentDisplay, type AssignmentDisplayState, type OverviewAgency, type OverviewPeriodRow } from './mstOverview.js';
 import {
   containsDate,
   dayAfter,
   dayBefore,
   resolveAssignee,
-  summarizeTaxCode,
-  type MstState,
   type RosterMember,
 } from './mstPeriodRules.js';
 
@@ -42,7 +40,7 @@ export type DetailGap = { from: string; to: string; declarations: number };
 export type MstDetail = {
   mst: string;
   company: string;
-  state: MstState;
+  state: AssignmentDisplayState;
   missing: 'import' | 'export' | null;
   periods: DetailPeriodSummary[];
   gaps: DetailGap[];
@@ -63,13 +61,13 @@ const lowerBound = (period: DetailPeriodRow): string => period.effective_from ||
 const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 export function buildDetail(input: MstDetailInputs): MstDetail {
-  const orderedPeriods = [...input.periods].sort((a, b) => compareText(lowerBound(b), lowerBound(a)));
-  const summary = summarizeTaxCode(input.periods, input.today);
+  const summary = summarizeAssignmentDisplay(input.periods, input.today, input.declarations.length);
+  const orderedPeriods = [...summary.periods].sort((a, b) => compareText(lowerBound(b), lowerBound(a)));
   const agency = input.periods.find((period) => period.agency)?.agency ?? null;
 
   return {
     mst: input.periods[0]?.mst ?? '',
-    company: (summary.latest as DetailPeriodRow | null)?.company ?? '',
+    company: summary.company ?? '',
     state: summary.state,
     missing: summary.missing,
     periods: orderedPeriods.map((period) => ({
@@ -82,9 +80,9 @@ export function buildDetail(input: MstDetailInputs): MstDetail {
       effective_to: period.effective_to,
       status: period.status,
       origin: period.origin,
-      declarations: countDeclarationsInPeriod(period, input.periods, input.declarations, input.roster),
+      declarations: countDeclarationsInPeriod(period, summary.periods, input.declarations, input.roster),
     })),
-    gaps: buildGaps(input.periods, input.declarations),
+    gaps: buildGaps(summary.periods, input.declarations),
     agency: agency ? { agents: [...agency.agents], company: agency.company } : null,
     suggested: {
       agency: mostFrequentText(input.declarations.map((declaration) => declaration.agency)),

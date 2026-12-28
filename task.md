@@ -1,5 +1,12 @@
 ## Handoff
 
+Goal — cng-tcxa. Phân biệt MST chỉ làm dịch vụ và cảnh báo khi có tờ khai.
+Done — Danh sách, bộ lọc, hồ sơ, chuông và xuất Excel/CSV hiển thị Không cần gán hoặc Cần kiểm tra cho MST chỉ dịch vụ. Đã dọn dữ liệu mẫu.
+Verify — 796 tệp, 8.785 ca đạt trong test:safe:all, 2 ca PostgreSQL đạt riêng. Kiểm tra kiểu máy chủ và giao diện đạt. Lint 0 lỗi, 8 cảnh báo cũ. API kho thử xác nhận KPI 11–12/2026, 488 giai đoạn, 1.006 sự kiện phân công khớp trước sau.
+Risk — Thử luồng đăng ký MST dùng mẫu cho hai nguồn nhập, chưa kết nối ECUS thật. Giao diện kiểm bằng kiểm thử thành phần. Xem .kiro/specs/mst-commercial-roles/progress.md.
+Decision — Chỉ áp dụng khi phạm vi Chỉ dịch vụ đã lưu và có hiệu lực. Tính mọi tờ chưa xóa của MST, không ghi lại phân công.
+Next — Lan kiểm tra trên 4180. Chưa commit, push hay cập nhật Docker.
+
 Goal — Nghiệm thu trợ lý AI, commit cục bộ, push nhánh và cập nhật bản chính thức `kpi-prod` theo yêu cầu của Lan.
 Done — Quản trị kho thử dùng được Groq và Cloudflare. Tra đúng báo cáo Tổng quan, nhân viên và hải quan. Đã thử quyền khách, bản tin vận hành, Kinh nghiệm và lịch sử cuộc trò chuyện.
 Verify — Toàn dự án đạt 8.768 ca, 2 ca yêu cầu PostgreSQL riêng không chạy. Docker trước cập nhật dùng cấu trúc 33. Đã ghi số liệu KPI tháng 11 và kỳ 01–27/12 để đối chiếu sau.
@@ -1645,6 +1652,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-tcxa đã đóng sau nghiệm thu kho thử. Xem Handoff.
 
 -- cng-sgaz, cng-ge4k và cng-2k05 đã đóng sau nghiệm thu. Xem Handoff.
 

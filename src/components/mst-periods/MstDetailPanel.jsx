@@ -16,7 +16,7 @@ import PeriodTimeline from "./PeriodTimeline.jsx";
 import MstHistoryList from "./MstHistoryList.jsx";
 import EditPeriodDialog from "./dialogs/EditPeriodDialog.jsx";
 import EndPeriodDialog from "./dialogs/EndPeriodDialog.jsx";
-import { rangeText, reapplyScopeOfPeriod, stateLabel, stateTone } from "./model/periodDisplay.js";
+import { isServiceOnlyMst, rangeText, reapplyScopeOfPeriod, stateLabel, stateTone } from "./model/periodDisplay.js";
 import { buildDeleteChange } from "./model/periodChanges.js";
 import { MST_PERIODS_WRITE_SOURCE } from "./model/writeSource.js";
 import { isPeriodServerRefusal } from "./dialogs/assignSave.js";
@@ -111,7 +111,8 @@ export default function MstDetailPanel({
     if (!mst) return;
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
-    setResult({ status: "loading", data: null, error: null });
+    // Giữ hồ sơ đang mở khi tải lại cùng MST để không mất thông báo lưu vai trò.
+    setResult((prev) => prev.data?.mst === mst ? prev : { status: "loading", data: null, error: null });
     try {
       if (typeof apiRef.current.getDetail !== "function") {
         throw new Error("Thiếu hàm đọc chi tiết MST");
@@ -136,11 +137,12 @@ export default function MstDetailPanel({
   }, [open, load, reloadToken]);
 
   const reloadAfterWrite = useCallback(async () => {
-    await load();
-    await onDataChanged?.();
+    await Promise.all([load(), onDataChanged?.()]);
   }, [load, onDataChanged]);
 
   const detail = result.data?.mst === mst ? result.data : null;
+  const hasPeriods = Boolean(detail?.periods?.length);
+  const serviceOnly = isServiceOnlyMst(detail);
 
   const closePeriodDialog = useCallback(() => setPeriodDialog(null), []);
 
@@ -244,10 +246,23 @@ export default function MstDetailPanel({
               <MstRoleProfileContent key={relatedRole.taxCode} profile={relatedRole} onBack={() => setRelatedRole(null)} />
             ) : detail ? (
               <>
+                {detail.state === "review" ? (
+                  <div role="alert" className="mb-4 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
+                    <p>{copy.panel.serviceReview}</p>
+                    <a
+                      className="mt-1 inline-flex min-h-11 items-center font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring sm:min-h-8"
+                      href={`?section=operations&tab=import&importTab=list&range=all&q=${encodeURIComponent(mst)}`}
+                    >
+                      {copy.panel.viewDeclarations}
+                    </a>
+                  </div>
+                ) : detail.state === "not_required" ? (
+                  <p className="mb-3 text-sm text-ds-text-secondary">{copy.panel.serviceOnly}</p>
+                ) : null}
                 <AskAbout kind="mst" id={mst} />
                 {showCommercialRole ? (
-                  <MstRoleSection key={mst} mst={mst} company={detail.company} opensDeclarations showHqAgencies={false}
-                    onOpenProfile={setRelatedRole} onRoleSaved={onDataChanged}
+                  <MstRoleSection key={mst} mst={mst} company={detail.company} opensDeclarations={!serviceOnly} showHqAgencies={false}
+                    onOpenProfile={setRelatedRole} onRoleSaved={reloadAfterWrite}
                     legacyAssignment={<AgencySection detail={detail} canEdit={canEdit}
                       onAssignAgency={() => onRequestAssign?.(mst, "agency")} />} />
                 ) : <AgencySection
@@ -256,14 +271,15 @@ export default function MstDetailPanel({
                   onAssignAgency={() => onRequestAssign?.(mst, "agency")}
                 />}
                 {/* ecus-operator-attribution design 6.4: người truyền 90 ngày và chế độ chia. */}
-                <MstOperatorSection mst={mst} canEdit={canEdit} />
+                {hasPeriods ? <MstOperatorSection mst={mst} canEdit={canEdit && !serviceOnly} /> : null}
 
+                {hasPeriods || detail.state === "pending" ? (
                 <section aria-labelledby="mst-periods-heading">
                   <div className="flex items-center gap-3">
                     <h3 id="mst-periods-heading" className="text-sm font-semibold text-ds-text-primary">
                       {copy.panel.sections.periods}
                     </h3>
-                    {canEdit ? (
+                    {canEdit && !serviceOnly ? (
                       <div className="ml-auto flex items-center gap-2">
                         {detail.state === "pending" ? (
                           <Button
@@ -276,7 +292,7 @@ export default function MstDetailPanel({
                             {copy.rowActions.assign}
                           </Button>
                         ) : null}
-                        <Button
+                        {hasPeriods ? <Button
                           type="button"
                           variant="outline"
                           size="sm"
@@ -284,19 +300,19 @@ export default function MstDetailPanel({
                           onClick={() => onRequestAssign?.(mst, "handover")}
                         >
                           {copy.panel.actions.handover}
-                        </Button>
+                        </Button> : null}
                       </div>
                     ) : null}
                   </div>
                   <PeriodTimeline
                     periods={detail.periods}
                     gaps={detail.gaps}
-                    canEdit={canEdit}
+                    canEdit={canEdit && !serviceOnly}
                     onEditPeriod={(period) => setPeriodDialog({ type: "edit", period })}
                     onEndPeriod={(period) => setPeriodDialog({ type: "end", period })}
                     onDeletePeriod={handleDeletePeriod}
                   />
-                  {canEdit ? (
+                  {canEdit && hasPeriods && !serviceOnly ? (
                     <div className="mt-3">
                       <Button
                         type="button"
@@ -310,6 +326,7 @@ export default function MstDetailPanel({
                     </div>
                   ) : null}
                 </section>
+                ) : null}
 
                 <section aria-labelledby="mst-history-heading" className="mt-5">
                   <h3 id="mst-history-heading" className="text-sm font-semibold text-ds-text-primary">

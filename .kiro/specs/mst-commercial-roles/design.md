@@ -1,5 +1,13 @@
 # Thiết kế
 
+## cng-tcxa — Trạng thái của MST chỉ làm dịch vụ
+
+Danh sách và hồ sơ đọc vai trò mới nhất đã đến ngày hiệu lực tại Việt Nam. Nếu chỉ làm dịch vụ thì số tờ chưa xóa quyết định nhãn. Tính cả tờ đã có trước ngày hiệu lực để quản trị viên có thể kiểm tra. Không tự đổi trạng thái lưu trong từng giai đoạn. Khi phạm vi có mở tờ khai, trạng thái phân công cũ được tính lại từ các giai đoạn.
+
+Hồ sơ có vai trò đã lưu trong danh mục khách dịch vụ hoặc đại lý có thể chưa có giai đoạn. Khi đó chỉ đưa hồ sơ vào kết quả đọc. Không cho gán nhanh, gán hàng loạt, sửa giai đoạn hay áp dụng lại trong lúc chỉ làm dịch vụ. Xuất danh sách có một dòng cho hồ sơ chưa từng phân công, để trống ngày, nhân viên và người gán. Với hồ sơ đã có giai đoạn, giữ các dòng lịch sử và hiển thị trạng thái theo phạm vi hiện tại.
+
+Chuông tải lại khi mở và gộp các MST chỉ làm dịch vụ có tờ khai vào một mục. Người có quyền sửa MST hoặc quản lý tài khoản mở danh sách theo trạng thái review. Hồ sơ có liên kết tìm tờ khai theo MST trên mọi kỳ. Khi không còn tờ nào chưa xóa, cảnh báo tự mất ở lần đọc tiếp theo.
+
 ## Bổ sung nhiều bên thuê
 
 Migration 039 bổ sung danh sách đại lý khác và quyền làm trực tiếp theo từng phiên bản vai trò. Vai trò hiệu lực gần nhất tại ngày khai quyết định các lựa chọn, cùng ngày ưu tiên lần lưu sau. Gợi ý phiếu dịch vụ tra theo ngày làm. Danh sách Gán MST hiện bên thuê riêng với liên kết HQ cũ.

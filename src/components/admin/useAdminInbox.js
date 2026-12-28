@@ -5,8 +5,8 @@ import { requestV4Json } from '@/lib/v4WriteRequest.js';
 import { resolveAdminViews } from './adminAccess.js';
 
 // admin-area-upgrade E2 (design 5.5 + 11.1): hop thu quan tri cua chuong.
-// Chi goi GET /api/v4/admin/inbox khi nguoi dang nhap mo duoc it nhat mot muc
-// Quan tri (resolveAdminViews); dung 1 request luc mount, moi lan mo chuong
+// Mở được Quản trị hoặc được sửa MST (chỉ nhận cảnh báo dịch vụ).
+// Dùng 1 request lúc mount, mỗi lần mở chuông
 // component goi refetch. Khong nhip dinh ky. Loi bi nuot: items rong —
 // chuong khong bao gio chet vi inbox quan tri.
 
@@ -18,7 +18,8 @@ const toInbox = (data) => ({
 });
 
 export function useAdminInbox() {
-  const enabled = resolveAdminViews(getAuth()?.permissions).length > 0;
+  const permissions = getAuth()?.permissions;
+  const enabled = permissions?.mstEdit === true || resolveAdminViews(permissions).length > 0;
   const [inbox, setInbox] = useState(EMPTY_INBOX);
 
   const refetch = useCallback(() => {

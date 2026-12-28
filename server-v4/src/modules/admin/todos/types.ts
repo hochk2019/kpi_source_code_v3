@@ -51,6 +51,7 @@ export type TodoRuleDeps = {
   readBackupStatus?: () => Promise<BackupStatusInput | null>;
   countDeclarationsWithoutStaff?: () => Promise<number>;
   countUnassignedMst?: () => Promise<number>;
+  countServiceDeclarations?: () => Promise<number>;
   countPendingSlips?: () => Promise<number>;
   countDuplicateDeclarationGroups?: () => Promise<number>;
   readUnknownTypeCodes?: () => Promise<string[]>;

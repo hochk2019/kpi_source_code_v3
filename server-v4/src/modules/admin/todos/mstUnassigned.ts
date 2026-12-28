@@ -3,6 +3,21 @@
 import { formatCount } from './todoFormat.js';
 import type { Todo, TodoRuleDeps } from './types.js';
 
+export async function mstServiceReview(deps: TodoRuleDeps): Promise<Todo | null> {
+  const count = await deps.countServiceDeclarations?.();
+  if (!count) return null;
+  return {
+    id: 'mst-service-review',
+    level: 'todo',
+    text: `${formatCount(count)} MST chỉ làm dịch vụ có tờ khai`,
+    action: {
+      label: 'Kiểm tra vai trò',
+      href: '?section=operations&tab=mst-hq&mstTab=mst&state=review',
+      requires: ['mstEdit'],
+    },
+  };
+}
+
 export async function mstUnassigned(deps: TodoRuleDeps): Promise<Todo | null> {
   if (!deps.countUnassignedMst) {
     return null;

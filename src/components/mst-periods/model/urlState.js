@@ -3,7 +3,7 @@
 // không bao giờ bị ghi đè: ghi một chiều không đụng tới các chiều khác.
 
 const MST_TAB_VALUES = new Set(["mst", "hq", "machines", "customers", "signals"]);
-const STATE_VALUES = new Set(["pending", "partial", "expired", "conflict", "assigned"]);
+const STATE_VALUES = new Set(["pending", "partial", "expired", "conflict", "assigned", "not_required", "review"]);
 const ORIGIN_VALUES = new Set(["import", "manual"]);
 const CHANGED_VALUES = new Set(["7", "30"]);
 

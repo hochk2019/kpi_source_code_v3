@@ -711,6 +711,32 @@ describe("Nhập danh sách — file mẫu", () => {
 });
 
 describe("D6 Tools — xuất Excel/CSV", () => {
+  it.each([
+    ["Xuất Excel (đang lọc)", "Không cần gán", "not_required"],
+    ["Xuất CSV (tất cả)", "Cần kiểm tra", "review"],
+  ])("%s giữ trạng thái chỉ dịch vụ và hồ sơ chưa có giai đoạn", async (action, label, state) => {
+    const user = userEvent.setup();
+    const profile = makeItem({ mst: "0999000020", company: "Khách dịch vụ", state, current: null, latest: null, periodCount: 0 });
+    const existing = { ...pendingItem("0999000021", "Đại lý"), state };
+    mocks.getOverview.mockResolvedValue(buildOverview([profile, existing, makeItem()]));
+    mocks.getMSTMap.mockReturnValue([cacheRow({ mst: existing.mst, person_import: "", person_export: "" }), cacheRow()]);
+    mocks.getMSTHistoryEntries.mockReturnValue([
+      { mst: profile.mst, rowKey: profile.mst + "____", field: "person_import", actor: "Người gán cũ" },
+    ]);
+    renderTab();
+    await waitForRows();
+    await user.click(screen.getByRole("button", { name: new RegExp("Lọc: " + label) }));
+    await openToolsMenu(user);
+    await user.click(await screen.findByRole("menuitem", { name: action }));
+    await waitFor(() => expect(mocks.xlsx.writeFile).toHaveBeenCalledTimes(1));
+    const dataset = mocks.xlsx.utils.json_to_sheet.mock.calls[0][0];
+    expect(dataset).toHaveLength(state === "review" ? 3 : 2);
+    expect(dataset.find(row => row.MST === profile.mst)).toMatchObject({
+      "Công ty": profile.company, "Trạng thái": label, "Người phụ trách Nhập": "", "Người gán gần nhất": "",
+    });
+    expect(dataset.find(row => row.MST === existing.mst)["Trạng thái"]).toBe(label);
+  });
+
   const pendingItem = (mst, company) =>
     makeItem({
       mst,

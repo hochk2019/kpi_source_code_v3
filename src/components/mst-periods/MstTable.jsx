@@ -2,7 +2,7 @@ import React from "react";
 
 import { cn } from "@/lib/utils";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
-import { stateLabel, stateTone } from "./model/periodDisplay.js";
+import { isServiceOnlyMst, stateLabel, stateTone } from "./model/periodDisplay.js";
 import { ECUS_MACHINES_COPY } from "@/components/ecus-machines/ecusMachinesCopy.js";
 
 const copy = MST_PERIODS_COPY;
@@ -59,6 +59,7 @@ function MstTableRow({
   const declarations = item.declarations ?? { total: 0, unassigned: 0 };
   const agencyNames = (item.payerNames ?? item.agency?.agents ?? []).join(", ");
   const hasPerson = Boolean(period?.person_import || period?.person_export);
+  const serviceOnly = isServiceOnlyMst(item);
 
   const open = () => onOpenMst?.(item.mst);
   const handleKeyDown = (event) => {
@@ -86,7 +87,8 @@ function MstTableRow({
           <input
             type="checkbox"
             aria-label={fillCopyTemplate(copy.selection.row, { mst: item.mst })}
-            checked={selected}
+            checked={!serviceOnly && selected}
+            disabled={serviceOnly}
             onClick={(event) => event.stopPropagation()}
             onChange={(event) => onToggleRow?.(item.mst, event.target.checked)}
             className="size-4 accent-ds-accent"
@@ -115,7 +117,7 @@ function MstTableRow({
         ) : null}
       </td>
       <td className="h-10 border-b border-ds-border-subtle px-2.5 whitespace-nowrap tabular-nums">
-        {period?.effective_from ? (
+        {!period ? EMPTY_MARK : period.effective_from ? (
           displayDate(period.effective_from)
         ) : (
           <span className="text-ds-text-muted">{copy.panel.range.fromStart}</span>
@@ -146,11 +148,12 @@ function MstTableRow({
             className="text-sm font-medium text-ds-text-secondary hover:text-ds-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
             onClick={(event) => {
               event.stopPropagation();
-              if (hasPerson) onHandoverMst?.(item);
+              if (serviceOnly) open();
+              else if (hasPerson) onHandoverMst?.(item);
               else onAssignMst?.(item);
             }}
           >
-            {hasPerson ? copy.rowActions.handover : copy.rowActions.assign}
+            {serviceOnly ? copy.rowActions.profile : hasPerson ? copy.rowActions.handover : copy.rowActions.assign}
           </button>
         </td>
       ) : null}
@@ -173,7 +176,8 @@ export default function MstTable({
   const columns = copy.columns;
   const splitSet = new Set(splitMsts);
   const selectedSet = new Set(selectedMsts);
-  const allSelected = rows.length > 0 && rows.every((item) => selectedSet.has(item.mst));
+  const selectable = rows.filter((item) => !isServiceOnlyMst(item));
+  const allSelected = selectable.length > 0 && selectable.every((item) => selectedSet.has(item.mst));
   return (
     <div className="overflow-x-auto rounded-md border border-ds-border-subtle bg-ds-surface-card">
       <table className="w-full border-collapse text-sm">
@@ -185,7 +189,8 @@ export default function MstTable({
                   type="checkbox"
                   aria-label={copy.selection.all}
                   checked={allSelected}
-                  onChange={(event) => onToggleAll?.(rows.map((item) => item.mst), event.target.checked)}
+                  disabled={!selectable.length}
+                  onChange={(event) => onToggleAll?.(selectable.map((item) => item.mst), event.target.checked)}
                   className="size-4 accent-ds-accent"
                 />
               </th>

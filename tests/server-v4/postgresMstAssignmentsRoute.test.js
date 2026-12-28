@@ -425,7 +425,7 @@ describe("server-v4 MST assignment GET /overview (mst-assignment-periods A5)", (
         declarations: { total: 12, unassigned: 0, firstDate: "2026-01-05", lastDate: "2026-11-20" },
       },
     ]);
-    expect(response.body.data.counts).toEqual({ total: 1, assigned: 1, partial: 0, pending: 0, expired: 0, conflict: 0 });
+    expect(response.body.data.counts).toEqual({ total: 1, assigned: 1, partial: 0, pending: 0, expired: 0, conflict: 0, not_required: 0, review: 0 });
     expect(response.body.data.unassignedDeclarations).toBe(24);
     expect(response.body.data.unknownTaxCodes).toBe(7);
     expect(response.body.data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);

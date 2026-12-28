@@ -31,6 +31,22 @@ const emptyOverview = (overrides = {}) => ({
 });
 
 describe("buildOverview (mst-assignment-periods A5)", () => {
+  it("chỉ dịch vụ tách khỏi chờ gán, có tờ thì cảnh báo, giữ nguyên giai đoạn", () => {
+    const periods = [
+      periodRow({ serviceOnly: true, person_import: "", person_export: "" }),
+      periodRow({ mst: "0100000002", serviceOnly: true }),
+      periodRow({ mst: "0100000003", person_import: "", person_export: "" }),
+      periodRow({ mst: "0100000004", serviceOnly: true, profileOnly: true }),
+    ];
+    const input = emptyOverview({ periods, declarationStats: [{ mst: "0100000002", total: 1, unassigned: 0 }] });
+    const before = structuredClone(input);
+    const result = buildOverview(input);
+    expect(result.items.map(item => item.state)).toEqual(["not_required", "review", "pending", "not_required"]);
+    expect(result.counts).toMatchObject({ total: 4, pending: 1, not_required: 2, review: 1 });
+    expect(result.items[1].current.person_import).toBe(periods[1].person_import);
+    expect(result.items[3]).toMatchObject({ periodCount: 0, latest: null, current: null });
+    expect(input).toEqual(before);
+  });
   it("ba MST assigned/pending/expired: đúng state từng MST và counts khớp", () => {
     const result = buildOverview(
       emptyOverview({
@@ -59,7 +75,7 @@ describe("buildOverview (mst-assignment-periods A5)", () => {
 
     expect(result.items.map((item) => item.mst)).toEqual(["0100000001", "0100000002", "0100000003"]);
     expect(result.items.map((item) => item.state)).toEqual(["assigned", "pending", "expired"]);
-    expect(result.counts).toEqual({ total: 3, assigned: 1, partial: 0, pending: 1, expired: 1, conflict: 0 });
+    expect(result.counts).toEqual({ total: 3, assigned: 1, partial: 0, pending: 1, expired: 1, conflict: 0, not_required: 0, review: 0 });
     expect(result.unassignedDeclarations).toBe(0);
     expect(result.unknownTaxCodes).toBe(0);
     expect(result.today).toBe(TODAY);
@@ -182,7 +198,7 @@ describe("buildOverview (mst-assignment-periods A5)", () => {
     const partial = result.items.find((item) => item.mst === "0100000004");
     expect(partial.state).toBe("partial");
     expect(partial.missing).toBe("export");
-    expect(result.counts).toEqual({ total: 2, assigned: 0, partial: 1, pending: 0, expired: 1, conflict: 0 });
+    expect(result.counts).toEqual({ total: 2, assigned: 0, partial: 1, pending: 0, expired: 1, conflict: 0, not_required: 0, review: 0 });
   });
 
   it("agency null khi MST không có binding; company của binding không ghi đè company giai đoạn", () => {

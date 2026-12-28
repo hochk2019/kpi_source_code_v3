@@ -34,9 +34,11 @@ import ImportListDialog from "./dialogs/ImportListDialog.jsx";
 import {
   defaultReapplyPeriod,
   filterItems,
+  isServiceOnlyMst,
   periodKey,
   reapplyScopeOfPeriod,
   sortPeriodsNewestFirst,
+  stateLabel,
 } from "./model/periodDisplay.js";
 import { affectedReapplyScopeFromChanges } from "./model/periodChanges.js";
 import { readMstPeriodsUrlState, writeMstPeriodsUrlState } from "./model/urlState.js";
@@ -70,7 +72,9 @@ const createExportTimestamp = (now) =>
 
 export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   // Bản thân object error không cần hiện: câu lỗi cố định của copy đã nói đủ việc và cách xử lý.
-  const { status, data, reload } = useMstOverview();
+  const { status, data: overview, reload } = useMstOverview();
+  // Sau khi lưu vai trò, không cho thao tác trên danh sách cũ nếu tải lại thất bại.
+  const data = status === "ready" ? overview : null;
   // ecus-operator-attribution R4A.5: badge "Chia theo người truyền"; lỗi đọc thì không có badge.
   const [splitMsts, setSplitMsts] = useState([]);
   useEffect(() => {
@@ -127,7 +131,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [assignDialogState, setAssignDialogState] = useState(null);
   const [reapplyState, setReapplyState] = useState(null);
-  const [selectedMsts, setSelectedMsts] = useState([]);
+  const [selection, setSelectedMsts] = useState([]);
   const [panelReloadToken, setPanelReloadToken] = useState(0);
   const [roster, setRoster] = useState(() => getTeamRoster());
   const rowRefs = useRef(new Map());
@@ -155,6 +159,11 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   }, []);
 
   const items = useMemo(() => (Array.isArray(data?.items) ? data.items : []), [data]);
+  // Một MST đã chọn có thể vừa được đổi sang chỉ dịch vụ trong hồ sơ.
+  const selectedMsts = useMemo(() => {
+    const excluded = new Set(items.filter(isServiceOnlyMst).map((item) => item.mst));
+    return selection.filter((mst) => !excluded.has(mst));
+  }, [items, selection]);
   const today = data?.today ?? "";
 
   const filters = useMemo(
@@ -198,12 +207,18 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
           company: detail?.company || "",
           declarations: { total: 0, unassigned: 0, firstDate: null },
         };
+        if (mode !== "agency" && (isServiceOnlyMst(detail) || isServiceOnlyMst(overviewItem))) {
+          // Link chuyển giao có thể được tạo trước khi đổi phạm vi sang chỉ dịch vụ.
+          applyPatch({ mst });
+          if (detail?.state !== overviewItem.state) void reload();
+          return;
+        }
         setAssignDialogState({ mode, mst, overviewItem, detail, ...prefill });
       } catch (error) {
         toast.error(errorText(error), { prefix: false });
       }
     },
-    [items],
+    [items, applyPatch, reload],
   );
 
   const handleRowAssign = useCallback((item) => openAssignForMst(item.mst, "assign"), [openAssignForMst]);
@@ -319,8 +334,9 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   }, [reload, urlState.mst, assignDialogState?.mst]);
 
   const handlePanelDataChanged = useCallback(async () => {
+    setSelectedMsts((current) => current.filter((mst) => mst !== urlState.mst));
     await reload();
-  }, [reload]);
+  }, [reload, urlState.mst]);
 
   // ===== D6: menu Công cụ (R10) — nhập Excel, xuất Excel/CSV, quét MST từ tờ khai =====
   const appDialog = useAppDialog();
@@ -349,14 +365,17 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
     }
   }, [appDialog, reload]);
 
-  // Xuất (R10.2): một dòng mỗi giai đoạn, cột của file xuất hiện nay. Nguồn là cache giai đoạn
-  // (getMSTMap); "đang lọc" giữ các giai đoạn của những MST đang hiện trên màn hình sau lọc.
+  // Một dòng mỗi giai đoạn. Hồ sơ chưa có giai đoạn vẫn có một dòng với các ô phân công để trống.
   const runExport = useCallback(
     async (scope, format) => {
       try {
-        const visibleMsts = new Set(filteredItems.map((item) => item.mst));
-        const allRows = getMSTMap();
-        const rows = scope === "all" ? allRows : allRows.filter((row) => visibleMsts.has(row.mst));
+        const targets = scope === "all" ? items : filteredItems;
+        const byMst = new Map(targets.map((item) => [item.mst, item]));
+        const rows = getMSTMap().filter((row) =>
+          (scope === "all" || byMst.has(row.mst)) && byMst.get(row.mst)?.periodCount !== 0,
+        );
+        const profiles = targets.filter((item) => item.periodCount === 0);
+        for (const { mst, company } of profiles) rows.push({ mst, company });
         if (!rows.length) {
           toast.info(copy.tools.exportEmpty, { prefix: false });
           return;
@@ -365,8 +384,11 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
         const bindingsByMst = new Map(getHQAgencies().map((row) => [row.mst, row]));
         const data = buildMSTAssignmentExportRows({
           rows: rows.map((row) => ({ ...row, agency: { agents: bindingsByMst.get(row.mst)?.agents || [] } })),
-          computeStatusDisplay,
-          historyEntries: getMSTHistoryEntries(),
+          computeStatusDisplay: (row) => {
+            const item = byMst.get(row.mst);
+            return isServiceOnlyMst(item) ? stateLabel(item) : computeStatusDisplay(row);
+          },
+          historyEntries: getMSTHistoryEntries().filter((entry) => byMst.get(entry.mst)?.periodCount !== 0),
         });
         const worksheet = xlsx.utils.json_to_sheet(data);
         const workbook = xlsx.utils.book_new();
@@ -382,7 +404,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
         toast.error(copy.tools.exportError, { prefix: false });
       }
     },
-    [filteredItems],
+    [filteredItems, items],
   );
 
   const handleToolAction = useCallback(
@@ -471,9 +493,9 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
   // Khung lọc (strip/toolbar) render ngay từ render đầu để tham số URL áp dụng tức thì (R7.5);
   // vùng nội dung đổi theo trạng thái tải: đang tải / lỗi / rỗng / bảng.
   let content = null;
-  if (status === "loading" && !data) {
+  if (status === "loading") {
     content = <div className="py-10 text-sm text-ds-text-secondary">{copy.loading}</div>;
-  } else if (status === "error" && !data) {
+  } else if (status === "error") {
     content = (
       <div className="py-10">
         <p className="text-sm text-ds-text-primary">{copy.error.text}</p>
@@ -592,7 +614,7 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
         teamOptions={teamOptions}
         pageSize={pageSize}
         onPageSizeChange={handlePageSizeChange}
-        canEdit={canEdit}
+        canEdit={canEdit && status === "ready"}
         onAddMst={handleOpenAddMst}
         onToolAction={handleToolAction}
       />

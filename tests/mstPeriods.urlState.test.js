@@ -63,7 +63,7 @@ describe('readMstPeriodsUrlState', () => {
     expect(readMstPeriodsUrlState('?state=bogus').state).toBe('');
   });
 
-  it.each(['pending', 'partial', 'expired', 'conflict', 'assigned'])('state hợp lệ %s được giữ', (state) => {
+  it.each(['pending', 'partial', 'expired', 'conflict', 'assigned', 'not_required', 'review'])('state hợp lệ %s được giữ', (state) => {
     expect(readMstPeriodsUrlState(`?state=${state}`).state).toBe(state);
   });
 

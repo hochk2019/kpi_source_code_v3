@@ -203,6 +203,15 @@ describe('checkFindings (design 5.2 row 12+ / 5.4)', () => {
 });
 
 describe('runTodoRules (design 5.2 order + degraded)', () => {
+  it('nhắc kiểm tra MST chỉ dịch vụ có tờ khai, không yêu cầu gán người', async () => {
+    const deps = { now: () => NOW, countUnassignedMst: async () => 0 };
+    const run = async (n) => (await runTodoRules({ ...deps, countServiceDeclarations: async () => n })).todos;
+    expect(await run(2)).toContainEqual(expect.objectContaining({
+      id: 'mst-service-review', text: '2 MST chỉ làm dịch vụ có tờ khai',
+      action: expect.objectContaining({ href: '?section=operations&tab=mst-hq&mstTab=mst&state=review', requires: ['mstEdit'] }),
+    }));
+    expect((await run(0)).some(todo => todo.id.startsWith('mst-'))).toBe(false);
+  });
   it('a rule that throws is skipped and its id lands in degraded', async () => {
     const result = await runTodoRules({
       now: () => NOW,

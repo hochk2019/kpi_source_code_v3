@@ -1,5 +1,9 @@
 # Vai trò MST theo ngày hiệu lực
 
+## cng-tcxa — Chỉ dịch vụ
+
+Với vai trò đã xác nhận đang hiệu lực theo ngày Việt Nam, chọn phiên bản mới nhất nếu cùng ngày. Bất kể quan hệ, nếu chỉ làm dịch vụ, hiển thị “Không cần gán” khi không có tờ khai còn tồn tại, “Cần kiểm tra” khi có ít nhất một tờ chưa xóa. Kiểm tra cả hồ sơ dịch vụ chưa có giai đoạn. Bảng, bộ đếm, liên kết lọc và hồ sơ dùng cùng kết quả. Chuông của người có quyền sửa MST gợi ý kiểm tra thay vì nhắc gán nhân viên. Không tự đổi vai trò, lịch sử, bên thuê hay KPI. Hồ sơ chưa phân loại và phạm vi có mở tờ khai giữ quy tắc cũ.
+
 ## Bổ sung 1A và 2B, cng-324k
 
 - Lan chọn cho phép một MST làm trực tiếp và qua nhiều đại lý đồng thời. Mỗi giai đoạn có một đại lý mặc định để gợi ý, các đại lý khác và lựa chọn làm trực tiếp.

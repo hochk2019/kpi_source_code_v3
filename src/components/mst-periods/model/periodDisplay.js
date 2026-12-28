@@ -73,10 +73,14 @@ export function stateLabel({ state, missing } = {}) {
 const STATE_TONES = Object.freeze({
   assigned: "success",
   pending: "warning",
+  review: "warning",
+  not_required: "neutral",
   partial: "warning",
   conflict: "destructive",
   expired: "neutral",
 });
+
+export const isServiceOnlyMst = (item) => item?.state === "not_required" || item?.state === "review";
 
 /** Tông huy hiệu trạng thái theo token ds-* (design 6.5). */
 export function stateTone(state) {

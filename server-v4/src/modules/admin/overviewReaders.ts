@@ -4,6 +4,7 @@
 // thoi diem inject duoc (vietnamToday/now) de test pin duoc tham so.
 
 import type { Queryable } from './logSources/index.js';
+import { CURRENT_MST_ROLES_SQL } from '../mst-assignments/postgresMstPeriodsReader.js';
 import { computeNextRunAt } from './backup/backupSchedule.js';
 import { BACKUP_SETTINGS_KEY } from './backup/backupStore.js';
 
@@ -196,11 +197,24 @@ export async function countDuplicateDeclarationGroups(pool: Queryable): Promise<
 
 export async function countUnassignedMst(pool: Queryable): Promise<number> {
   const result = await pool.query(
-    'SELECT count(*) AS n FROM mst_assignments ' +
-      "WHERE (import_member_id IS NULL OR import_member_id = '') " +
-      "AND (export_member_id IS NULL OR export_member_id = '')",
+    `SELECT count(*) AS n FROM mst_assignments ma
+      LEFT JOIN (${CURRENT_MST_ROLES_SQL}) r ON r.tax_code = ma.tax_code
+      WHERE (import_member_id IS NULL OR import_member_id = '')
+        AND (export_member_id IS NULL OR export_member_id = '')
+        AND r.service_only IS NOT TRUE`,
   );
   return asCount(result.rows?.[0]?.n);
+}
+
+export async function countServiceDeclarations(pool: Queryable): Promise<number> {
+  const result = await pool.query(`
+    SELECT count(*) AS service_review_count FROM (${CURRENT_MST_ROLES_SQL}) r
+    WHERE r.service_only
+      AND EXISTS (SELECT 1 FROM declarations d WHERE d.tax_code = r.tax_code AND d.deleted_at IS NULL)
+      AND (EXISTS (SELECT 1 FROM mst_assignments m WHERE m.tax_code = r.tax_code)
+        OR EXISTS (SELECT 1 FROM service_customers s WHERE s.tax_code = r.tax_code)
+        OR EXISTS (SELECT 1 FROM customs_agencies a WHERE a.tax_code = r.tax_code))`);
+  return asCount(result.rows?.[0]?.service_review_count);
 }
 
 // ---------------------------------------------------------------------------

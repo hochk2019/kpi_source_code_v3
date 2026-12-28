@@ -1,5 +1,14 @@
 # Kiểm tra và triển khai
 
+## cng-tcxa — Chỉ dịch vụ
+
+- [x] Kiểm tra phạm vi đang hiệu lực, ngày hẹn trước và nhiều lần lưu trong một ngày.
+- [x] Đối chiếu danh sách, bộ đếm, hồ sơ, quyền nhận chuông và xuất Excel/CSV.
+- [x] Thử phát sinh tờ, xóa mềm, khôi phục và chuyển lại phạm vi có mở tờ khai.
+- [x] Kiểm tra quét MST và bước đăng ký MST từ nhập tệp và ECUS, so lịch sử, điểm và dọn dữ liệu mẫu.
+
+## Vai trò MST theo ngày hiệu lực
+
 - [x] Kiểm tra quyền, ngày hiệu lực, ghi đồng thời, tra bên thuê và bảo toàn dữ liệu.
 - [x] Thêm chỉnh sửa và lịch sử từ hồ sơ MST, khách dịch vụ. Kiểm tra chế độ chỉ xem.
 - [x] Nghiệm thu kho thử. So điểm, phân công và liên kết HQ trước/sau. Dọn dữ liệu thử.

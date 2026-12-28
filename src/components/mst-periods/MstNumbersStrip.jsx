@@ -11,6 +11,8 @@ const copy = MST_PERIODS_COPY;
 const ENTRIES = [
   { key: "", label: copy.strip.all },
   { key: "pending", label: copy.strip.pending },
+  { key: "review", label: copy.strip.review },
+  { key: "not_required", label: copy.strip.not_required },
   { key: "partial", label: copy.strip.partial },
   { key: "expired", label: copy.strip.expired },
   { key: "conflict", label: copy.strip.conflict },
@@ -46,7 +48,7 @@ export default function MstNumbersStrip({ counts, unassignedDeclarations = 0, ac
             <span
               className={cn(
                 "block text-xl font-semibold leading-tight tabular-nums",
-                active ? "text-ds-accent" : "text-ds-text-primary",
+                active ? "text-ds-accent" : entry.key === "review" && count > 0 ? "text-ds-warning-text" : "text-ds-text-primary",
               )}
             >
               {count.toLocaleString("vi-VN")}

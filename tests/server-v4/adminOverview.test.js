@@ -278,6 +278,8 @@ describe('overviewReaders — counts', () => {
     const [sql] = pool.calls[0];
     expect(sql).toMatch(/import_member_id/);
     expect(sql).toMatch(/export_member_id/);
+    expect(sql).toContain('service_only');
+    expect(sql).toContain('effective_from DESC, revision DESC');
   });
 
   it('createCountsReader returns the fixed six counters', async () => {
@@ -443,11 +445,11 @@ const PLAIN_STAFF = {
 };
 
 function accountsList4() {
-  return [STATUS_ACCOUNT, MANAGE_ACCOUNT4, PLAIN_STAFF];
+  return [STATUS_ACCOUNT, MANAGE_ACCOUNT4, PLAIN_STAFF, { ...PLAIN_STAFF, username: 'mst.only', permissions: { mstEdit: true } }];
 }
 
 function sessionsList4() {
-  return [sessionFor4('chi.status'), sessionFor4('anh.manage'), sessionFor4('nv.thuong')];
+  return [sessionFor4('chi.status'), sessionFor4('anh.manage'), sessionFor4('nv.thuong'), sessionFor4('mst.only')];
 }
 
 // Pool tra du lieu toi thieu de moi sub-read thanh cong (khong degraded).
@@ -676,6 +678,19 @@ describe('GET /admin/overview (design 5.1)', () => {
 });
 
 describe('GET /admin/inbox (design 5.5)', () => {
+  it('chuông quản trị gộp cảnh báo dịch vụ và không hiện cho người chỉ xem tình trạng', async () => {
+    const { pool, ports } = inboxPool();
+    const orig = pool.query;
+    pool.query = (sql, params) => sql.includes('service_review_count')
+      ? Promise.resolve({ rows: [{ service_review_count: '2' }] }) : orig(sql, params);
+    const app = buildOverviewApp({ pool, ports });
+    for (const [user, count] of [['anh.manage', 1], ['chi.status', 0], ['mst.only', 1]]) {
+      const res = await request(app).get('/api/v4/admin/inbox').set('Cookie', 'kpi_session=tok-' + user);
+      expect(res.status).toBe(200);
+      expect(res.body.items.filter(item => item.id === 'mst-service-review')).toHaveLength(count);
+      if (user === 'mst.only') expect(res.body.items).toHaveLength(1);
+    }
+  });
   function inboxPool({ machineLogin = false, syncFailing = false } = {}) {
     const base = createOverviewPool();
     const query = async (sql, params) => {

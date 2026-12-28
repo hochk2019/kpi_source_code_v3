@@ -17,8 +17,15 @@ type PoolLike = Pick<Pool, 'query'>;
 
 // Phép chiếu của MST_ROW_PROJECTION_SQL cộng thêm origin/created_at (migration 016) và LEFT JOIN
 // binding đại lý HQ — viết riêng ở đây, không sửa projection gốc của đường đọc/ghi hiện có.
+export const CURRENT_MST_ROLES_SQL = `
+  SELECT DISTINCT ON (tax_code) tax_code, role, agency_name, additional_agencies, allow_direct,
+    (handles_services AND NOT opens_declarations) AS service_only
+  FROM mst_commercial_roles WHERE effective_from <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+  ORDER BY tax_code, effective_from DESC, revision DESC`;
+
 const READ_OVERVIEW_PERIODS_SQL =
-  'SELECT ma.id AS id, ma.tax_code AS mst, ma.company_name AS company, ' +
+  'SELECT ma.id AS id, COALESCE(ma.tax_code, r.tax_code) AS mst, r.service_only, ' +
+  'COALESCE(ma.company_name, sc.name, ca.label) AS company, ' +
   "COALESCE(NULLIF(im.full_name, ''), ma.person_import_name, '') AS person_import, " +
   "COALESCE(NULLIF(em.full_name, ''), ma.person_export_name, '') AS person_export, " +
   "COALESCE(NULLIF(t.name, ''), ma.team_name, '') AS team, " +
@@ -34,21 +41,23 @@ const READ_OVERVIEW_PERIODS_SQL =
   'LEFT JOIN team_members em ON em.id = ma.export_member_id ' +
   'LEFT JOIN teams t ON t.id = ma.team_id ' +
   'LEFT JOIN tax_code_agency_bindings b ON b.tax_code = ma.tax_code ' +
-  `LEFT JOIN (
-     SELECT DISTINCT ON (tax_code) tax_code,
+  `FULL JOIN (
+     SELECT tax_code, service_only,
        CASE WHEN role = 'via_agency' THEN ARRAY[agency_name] ||
          ARRAY(SELECT p->>'name' FROM jsonb_array_elements(additional_agencies) p) ||
          CASE WHEN allow_direct THEN ARRAY['Trực tiếp'] ELSE ARRAY[]::text[] END
        WHEN role = 'direct' THEN ARRAY['Trực tiếp']
        ELSE ARRAY['Đại lý thuê Golden'] END AS payer_names
-     FROM mst_commercial_roles WHERE effective_from <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
-     ORDER BY tax_code, effective_from DESC, revision DESC
-   ) r ON r.tax_code = ma.tax_code`;
+     FROM (${CURRENT_MST_ROLES_SQL}) current_roles
+   ) r ON r.tax_code = ma.tax_code
+   LEFT JOIN service_customers sc ON ma.id IS NULL AND sc.tax_code = r.tax_code
+   LEFT JOIN customs_agencies ca ON ma.id IS NULL AND ca.tax_code = r.tax_code
+   WHERE (ma.id IS NOT NULL OR sc.tax_code IS NOT NULL OR ca.id IS NOT NULL)`;
 
 // Chi tiết một MST dùng đúng projection mở rộng của overview để agency đi cùng từng giai đoạn.
 const READ_PERIODS_FOR_TAX_CODE_SQL =
   `${READ_OVERVIEW_PERIODS_SQL} ` +
-  'WHERE ma.tax_code = $1 ' +
+  'AND COALESCE(ma.tax_code, r.tax_code) = $1 ' +
   'ORDER BY lower(ma.valid_during) ASC NULLS FIRST, upper(ma.valid_during) ASC NULLS LAST';
 
 // Tờ khai của một MST đọc một lần rồi đếm trong JavaScript (design 4.5). Tên cột thật:
@@ -86,20 +95,34 @@ const COUNT_UNASSIGNED_DECLARATIONS_SQL =
   'SELECT count(*)::int AS count FROM declarations d ' +
   "WHERE d.deleted_at IS NULL AND COALESCE(d.staff_name_snapshot, '') = ''";
 
+// Hồ sơ chỉ dịch vụ đã có trong danh sách. Không tự tạo giai đoạn trống khi quét hoặc nhập tờ.
+export const SERVICE_PROFILES_SQL = `
+  SELECT r.tax_code FROM (${CURRENT_MST_ROLES_SQL}) r
+  WHERE r.service_only AND (
+    EXISTS (SELECT 1 FROM service_customers s WHERE s.tax_code = r.tax_code)
+    OR EXISTS (SELECT 1 FROM customs_agencies a WHERE a.tax_code = r.tax_code)
+  )`;
+
+const UNREGISTERED_MST_SQL =
+  'AND NOT EXISTS (SELECT 1 FROM mst_assignments ma WHERE ma.tax_code = d.tax_code) ' +
+  `AND d.tax_code NOT IN (${SERVICE_PROFILES_SQL}) `;
+
 const COUNT_UNKNOWN_TAX_CODES_SQL =
   'SELECT count(DISTINCT d.tax_code)::int AS count FROM declarations d ' +
   "WHERE d.deleted_at IS NULL AND d.tax_code <> '' " +
-  'AND NOT EXISTS (SELECT 1 FROM mst_assignments ma WHERE ma.tax_code = d.tax_code)';
+  UNREGISTERED_MST_SQL;
 
 // DISTINCT ON picks the company of the newest declaration for each tax code that has no assignment period.
 const READ_DISCOVERED_TAX_CODES_SQL =
   "SELECT DISTINCT ON (d.tax_code) d.tax_code AS mst, COALESCE(d.company_name, '') AS company " +
   'FROM declarations d ' +
   "WHERE d.deleted_at IS NULL AND d.tax_code <> '' " +
-  'AND NOT EXISTS (SELECT 1 FROM mst_assignments ma WHERE ma.tax_code = d.tax_code) ' +
+  UNREGISTERED_MST_SQL +
   'ORDER BY d.tax_code, d.declared_at DESC NULLS LAST, d.id DESC';
 
 type PeriodRow = {
+  id?: unknown;
+  service_only?: boolean;
   mst?: unknown;
   company?: unknown;
   person_import?: unknown;
@@ -178,6 +201,10 @@ export class PostgresMstPeriodsReader {
   }
 
   async readPeriodsForTaxCode(mst: string): Promise<DetailPeriodRow[]> {
+    return (await this.readProfileRowsForTaxCode(mst)).filter(row => !row.profileOnly);
+  }
+
+  async readProfileRowsForTaxCode(mst: string): Promise<DetailPeriodRow[]> {
     try {
       const periodsResult = await this.pool.query<PeriodRow>(READ_PERIODS_FOR_TAX_CODE_SQL, [mst]);
       return await this.mapPeriodsWithAgencies(periodsResult.rows ?? []);
@@ -235,6 +262,8 @@ function groupAgentsByBinding(rows: readonly AgentRow[]): Map<string, string[]> 
 function mapPeriodRow(row: PeriodRow, agentsByBinding: Map<string, string[]>): OverviewPeriodRow {
   const bindingId = normalizeText(row.agency_binding_id);
   return {
+    ...(row.service_only === true ? { serviceOnly: true } : {}),
+    ...(row.id === null ? { profileOnly: true } : {}),
     mst: normalizeText(row.mst),
     company: normalizeText(row.company),
     person_import: normalizeText(row.person_import),

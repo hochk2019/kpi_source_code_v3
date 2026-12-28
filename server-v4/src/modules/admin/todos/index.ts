@@ -5,7 +5,7 @@
 import { syncFailing } from './syncFailing.js';
 import { backupStale } from './backupStale.js';
 import { declNoStaff } from './declNoStaff.js';
-import { mstUnassigned } from './mstUnassigned.js';
+import { mstServiceReview, mstUnassigned } from './mstUnassigned.js';
 import { slipsPending } from './slipsPending.js';
 import { declDuplicate } from './declDuplicate.js';
 import { unknownTypeCodes } from './unknownTypeCodes.js';
@@ -29,6 +29,7 @@ const RULES: readonly RuleEntry[] = [
   { id: 'backup-stale', run: backupStale },
   { id: 'decl-no-staff', run: declNoStaff },
   { id: 'mst-unassigned', run: mstUnassigned },
+  { id: 'mst-service-review', run: mstServiceReview },
   { id: 'slips-pending', run: slipsPending },
   { id: 'decl-duplicate', run: declDuplicate },
   { id: 'unknown-type-codes', run: unknownTypeCodes },

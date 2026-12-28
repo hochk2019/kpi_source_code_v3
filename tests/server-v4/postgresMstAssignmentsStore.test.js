@@ -177,6 +177,8 @@ describe('PostgresMstAssignmentsStore.registerDiscoveredTaxCodes', () => {
 
     const insert = find(pool, /^INSERT INTO mst_assignments/);
     expect(insert.sql).toContain('WHERE NOT EXISTS');
+    expect(insert.sql).toContain('service_only');
+    expect(insert.sql).toContain('mst_commercial_roles');
     expect(insert.sql).toContain("'import'");
     expect(insert.params[0]).toHaveLength(1);
     expect(insert.params[1]).toEqual(['0999000012']);

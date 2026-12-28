@@ -10,6 +10,8 @@
 
 ## Khách dịch vụ và thực hiện tờ khai
 
+Đã nghiệm thu cng-tcxa trên kho thử. MST chỉ dịch vụ có bộ lọc Không cần gán và Cần kiểm tra khi có tờ khai. [Kết quả nghiệm thu](../.kiro/specs/mst-commercial-roles/progress.md).
+
 Đã nghiệm thu cng-324k trên kho thử. Một MST có thể làm trực tiếp và qua nhiều đại lý. Tờ thiếu căn cứ cần người dùng xác nhận bên thuê. [Kết quả](../.kiro/specs/mst-commercial-roles/progress.md).
 
 Sửa vai trò MST đã có trên kho thử. [Thiết kế và nghiệm thu](../.kiro/specs/mst-commercial-roles/progress.md).

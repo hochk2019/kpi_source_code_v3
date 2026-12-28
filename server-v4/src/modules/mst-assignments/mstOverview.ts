@@ -8,6 +8,9 @@ export type OverviewAgency = { agents: string[]; company: string };
 
 /** Một giai đoạn của bảng tổng quan: các trường của Period cộng thêm cột đọc thêm từ SQL. */
 export type OverviewPeriodRow = Period & {
+  serviceOnly?: boolean;
+  /** Hồ sơ có vai trò nhưng chưa từng có giai đoạn. Không dùng để tính phân công. */
+  profileOnly?: boolean;
   company: string;
   status: string;
   origin: string;
@@ -43,10 +46,25 @@ export type MstOverviewInputs = {
 
 export type OverviewPeriodSummary = Pick<Period, 'effective_from' | 'effective_to' | 'person_import' | 'person_export' | 'team'>;
 
+export type AssignmentDisplayState = MstState | 'not_required' | 'review';
+
+export function summarizeAssignmentDisplay(rows: readonly OverviewPeriodRow[], today: string, total: number) {
+  const periods = rows.filter(row => !row.profileOnly);
+  const summary = summarizeTaxCode(periods, today);
+  const serviceOnly = rows[0]?.serviceOnly === true;
+  const state: AssignmentDisplayState = serviceOnly
+    ? (total > 0 ? 'review' : 'not_required')
+    : summary.state;
+  return {
+    ...summary, periods, state, missing: serviceOnly ? null : summary.missing,
+    company: (summary.latest as OverviewPeriodRow | null)?.company ?? rows[0]?.company ?? null,
+  };
+}
+
 export type MstOverviewItem = {
   mst: string;
   company: string | null;
-  state: MstState;
+  state: AssignmentDisplayState;
   missing: 'import' | 'export' | null;
   current: OverviewPeriodSummary | null;
   latest: OverviewPeriodSummary | null;
@@ -61,7 +79,7 @@ export type MstOverviewItem = {
 
 export type MstOverview = {
   items: MstOverviewItem[];
-  counts: { total: number; assigned: number; partial: number; pending: number; expired: number; conflict: number };
+  counts: Record<AssignmentDisplayState | 'total', number>;
   unassignedDeclarations: number;
   unknownTaxCodes: number;
   today: string;
@@ -95,19 +113,18 @@ export function buildOverview(input: MstOverviewInputs & { today: string }): Mst
 
   const items: MstOverviewItem[] = [...periodsByMst.keys()].sort().map((mst) => {
     const periods = periodsByMst.get(mst) ?? [];
-    const summary = summarizeTaxCode(periods, input.today);
     const event = eventsByMst.get(mst);
     const stats = statsByMst.get(mst);
+    const summary = summarizeAssignmentDisplay(periods, input.today, stats?.total ?? 0);
     const agency = periods[0]?.agency ?? null;
     return {
       mst,
-      // items chỉ gồm MST có ít nhất một giai đoạn nên latest luôn tồn tại; company lấy của giai đoạn đó.
-      company: (summary.latest as OverviewPeriodRow | null)?.company ?? null,
+      company: summary.company,
       state: summary.state,
       missing: summary.missing,
       current: summarizePeriod(summary.current),
       latest: summarizePeriod(summary.latest),
-      periodCount: periods.length,
+      periodCount: summary.periods.length,
       origin: earliestCreatedOf(periods).origin,
       lastChangedAt: event?.occurred_at ?? null,
       lastChangedBy: event?.actor_username ?? null,
@@ -119,7 +136,7 @@ export function buildOverview(input: MstOverviewInputs & { today: string }): Mst
     };
   });
 
-  const counts = { total: items.length, assigned: 0, partial: 0, pending: 0, expired: 0, conflict: 0 };
+  const counts = { total: items.length, assigned: 0, partial: 0, pending: 0, expired: 0, conflict: 0, not_required: 0, review: 0 };
   for (const item of items) {
     counts[item.state] += 1;
   }

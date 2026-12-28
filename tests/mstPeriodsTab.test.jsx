@@ -127,6 +127,40 @@ const dataRows = () => {
 };
 
 describe("MstPeriodsTab — danh sách read-only (D2)", () => {
+  it("lọc riêng MST chỉ dịch vụ, giữ URL và loại khỏi gán hàng loạt", async () => {
+    const user = userEvent.setup();
+    getOverviewMock.mockResolvedValue(buildOverview({
+      items: [
+        PENDING_ITEM,
+        { ...PENDING_ITEM, mst: "0999000013", state: "not_required", declarations: { total: 0, unassigned: 0 } },
+        { ...PENDING_ITEM, mst: "0999000014", state: "review" },
+      ],
+      counts: { total: 3, pending: 1, not_required: 1, review: 1 },
+    }));
+    renderTab();
+    const all = await screen.findByRole("checkbox", { name: "Chọn tất cả" });
+    await user.click(all);
+    expect(screen.getByText("Đã chọn 1 MST")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Chọn 0999000012" }).checked).toBe(true);
+    for (const [label, state, mst] of [
+      ["Không cần gán", "not_required", "0999000013"],
+      ["Cần kiểm tra", "review", "0999000014"],
+    ]) {
+      const button = screen.getByRole("button", { name: `Lọc: ${label}, 1 MST` });
+      await user.click(button);
+      expect(searchParams().get("state")).toBe(state);
+      expect(button.getAttribute("aria-pressed")).toBe("true");
+      expect(dataRows()).toHaveLength(1);
+      const row = within(dataRows()[0]);
+      expect(row.getByText(mst)).toBeTruthy();
+      expect(row.getByText(label)).toBeTruthy();
+      expect(row.getByRole("checkbox").disabled).toBe(true);
+      expect(row.queryByRole("button", { name: "Gán cho MST" })).toBeNull();
+      expect(row.getByRole("button", { name: "Xem hồ sơ" })).toBeTruthy();
+      expect(all.disabled).toBe(true);
+    }
+  });
+
   it("overview 3 mục → 3 hàng; cột đúng thứ tự R7.1 và đúng nội dung", async () => {
     renderTab();
     await waitForRows();

@@ -61,6 +61,17 @@ function createFullPool(overrides = {}) {
 }
 
 describe("PostgresMstPeriodsReader.readOverviewInputs (mst-assignment-periods A5)", () => {
+  it("dùng phạm vi của bản đang hiệu lực cho cả bảng và hồ sơ", async () => {
+    const pool = createFullPool({ periods: [{ ...PERIOD_ROW, service_only: true, id: null }] });
+    const reader = new PostgresMstPeriodsReader(pool);
+    expect((await reader.readOverviewInputs()).periods[0]).toMatchObject({ serviceOnly: true, profileOnly: true });
+    expect((await reader.readProfileRowsForTaxCode(PERIOD_ROW.mst))[0]).toMatchObject({ serviceOnly: true, profileOnly: true });
+    expect(await reader.readPeriodsForTaxCode(PERIOD_ROW.mst)).toEqual([]);
+    const sql = pool.query.mock.calls[0][0];
+    expect(sql).toContain("effective_from DESC, revision DESC");
+    expect(sql).toContain("Asia/Ho_Chi_Minh");
+    expect(sql).toContain("opens_declarations");
+  });
   it("hiện các quan hệ cùng hiệu lực và giữ riêng liên kết cũ", async () => {
     const pool = createFullPool({ periods: [{ ...PERIOD_ROW, payer_names: ["FCL", "JNB", "Trực tiếp"] }] });
     const result = await new PostgresMstPeriodsReader(pool).readOverviewInputs();
@@ -101,7 +112,7 @@ describe("PostgresMstPeriodsReader.readOverviewInputs (mst-assignment-periods A5
     await new PostgresMstPeriodsReader(pool).readOverviewInputs();
 
     const sql = pool.query.mock.calls[0][0];
-    expect(sql).toContain("ma.tax_code AS mst");
+    expect(sql).toContain("COALESCE(ma.tax_code, r.tax_code) AS mst");
     expect(sql).toContain("ma.person_import_name");
     expect(sql).toContain("upper(ma.valid_during) - 1");
     expect(sql).toContain("ma.origin AS origin");
@@ -197,6 +208,7 @@ describe("PostgresMstPeriodsReader.readOverviewInputs (mst-assignment-periods A5
     const unknownSql = pool.query.mock.calls.map((call) => call[0]).find((sql) => sql.includes("count(DISTINCT d.tax_code)"));
     expect(unknownSql).toContain("NOT EXISTS");
     expect(unknownSql).toContain("mst_assignments");
+    expect(unknownSql).toContain("service_only");
   });
 
   it("tổng số câu query cố định (6), không phụ thuộc số MST", async () => {
@@ -253,7 +265,7 @@ describe("PostgresMstPeriodsReader detail reads (mst-assignment-periods A6)", ()
       },
     ]);
     const periodCall = pool.query.mock.calls.find((call) => call[0].includes("FROM mst_assignments ma"));
-    expect(periodCall[0]).toContain("WHERE ma.tax_code = $1");
+    expect(periodCall[0]).toContain("AND COALESCE(ma.tax_code, r.tax_code) = $1");
     expect(periodCall[0]).toContain("LEFT JOIN tax_code_agency_bindings");
     expect(periodCall[1]).toEqual(["0101234567"]);
   });
@@ -314,5 +326,6 @@ describe("PostgresMstPeriodsReader.readDiscoveredTaxCodes", () => {
     expect(sql).toContain("NOT EXISTS");
     expect(sql).toContain("mst_assignments");
     expect(sql).toContain("ORDER BY d.tax_code, d.declared_at DESC");
+    expect(sql).toContain("service_only");
   });
 });

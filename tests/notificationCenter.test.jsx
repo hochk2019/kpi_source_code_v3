@@ -200,6 +200,17 @@ describe('NotificationCenter — không còn live events (design 11.1)', () => {
 });
 
 describe('NotificationCenter — admin inbox (design 5.5)', () => {
+  it('quyền sửa MST thấy liên kết kiểm tra MST dịch vụ khi mở chuông', async () => {
+    authState.value = { username: 'staff', permissions: { mstEdit: true } };
+    const href = '?section=operations&tab=mst-hq&mstTab=mst&state=review';
+    adminInboxState.value = { ok: true, count: 1, items: [
+      { id: 'mst-service-review', text: '1 MST chỉ làm dịch vụ có tờ khai', action: { href, label: 'Kiểm tra vai trò' } },
+    ] };
+    render(<NotificationCenter />);
+    await userEvent.setup().click(bellButton());
+    expect(await screen.findByRole('link', { name: 'Kiểm tra vai trò' })).toHaveAttribute('href', href);
+  });
+
   it('user không có admin views nào không bao giờ gọi /api/v4/admin/inbox', async () => {
     authState.value = { username: 'nqba', permissions: { rulesEdit: true } };
     const user = userEvent.setup();

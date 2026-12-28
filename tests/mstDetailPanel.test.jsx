@@ -2,6 +2,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import * as requests from "@/lib/v4WriteRequest.js";
 
 // Mock đúng boundary API của tab: overview tải bảng, detail tải panel. Không mock component con.
 const getOverviewMock = vi.hoisted(() => vi.fn());
@@ -134,6 +135,69 @@ const renderTab = (props = {}) => render(<MstPeriodsTab currentUser={{ username:
 const findRow = () => screen.findByRole("row", { name: new RegExp(MST) });
 
 describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
+  it.each([false, true])("lưu Chỉ dịch vụ cập nhật bảng và hồ sơ rỗng giai đoạn, tải lại bị lỗi = %s", async (retry) => {
+    const user = userEvent.setup();
+    const before = { role: "direct", revision: "1", effectiveFrom: "2026-11-28", opensDeclarations: true, handlesServices: true };
+    const after = { ...before, revision: "2", opensDeclarations: false };
+    const request = vi.spyOn(requests, "requestV4Json").mockImplementation(async (method, url) => {
+      if (url !== "/api/v4/mst-roles/" + MST) throw new Error("Ngoài hồ sơ vai trò");
+      const current = method === "PUT" ? after : before;
+      return { taxCode: MST, today: before.effectiveFrom, current, canManage: true, history: [current], agencies: [] };
+    });
+    const empty = { ...DETAIL, state: "pending", missing: null, periods: [], gaps: [] };
+    getDetailMock.mockResolvedValueOnce(empty).mockResolvedValue({ ...empty, state: "not_required" });
+    getOverviewMock.mockResolvedValueOnce(buildOverview());
+    if (retry) getOverviewMock.mockRejectedValueOnce(new Error("Mất kết nối"));
+    getOverviewMock.mockResolvedValue({
+      ...buildOverview(),
+      items: [{ ...OVERVIEW_ITEM, current: null, latest: null, periodCount: 0, state: "not_required", declarations: { total: 0 } }],
+      counts: { total: 1, not_required: 1 },
+    });
+    try {
+      renderTab();
+      await user.click(await screen.findByRole("checkbox", { name: "Chọn " + MST }));
+      await user.click(await findRow());
+      const dialog = within(await screen.findByRole("dialog", { name: new RegExp(MST) }));
+      await user.click(await dialog.findByRole("button", { name: "Sửa vai trò" }));
+      await user.click(dialog.getByLabelText("Mở tờ khai"));
+      await user.click(dialog.getByRole("button", { name: "Lưu vai trò" }));
+      expect(await dialog.findByText("Không cần gán")).toBeTruthy();
+      expect(dialog.getByText(/Đã lưu vai trò từ ngày/)).toBeTruthy();
+      expect(dialog.queryByRole("button", { name: "Chuyển giao" })).toBeNull();
+      expect(dialog.queryByRole("button", { name: "Áp dụng lại cho tờ khai" })).toBeNull();
+      await user.click(dialog.getByRole("button", { name: "Đóng" }));
+      if (retry) {
+        const reload = await screen.findByRole("button", { name: "Tải lại" });
+        expect(screen.queryByRole("row", { name: new RegExp(MST) })).toBeNull();
+        await user.click(reload);
+      }
+      expect(await screen.findByRole("button", { name: "Lọc: Không cần gán, 1 MST" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Gán nhân viên" })).toBeNull();
+      expect(within(await findRow()).queryByText("Từ đầu")).toBeNull();
+    } finally {
+      request.mockRestore();
+    }
+  });
+
+  it.each([false, true])("MST chỉ dịch vụ có tờ khai hiện cảnh báo và giữ lịch sử chỉ đọc, quyền sửa %s", async (canEdit) => {
+    setUrl(`/?tab=mst-hq&mst=${MST}`);
+    getDetailMock.mockResolvedValue({ ...DETAIL, state: "review", missing: null });
+    renderTab({ canEdit, currentUser: null });
+    const dialog = within(await screen.findByRole("dialog", { name: new RegExp(MST) }));
+    expect(await dialog.findByText("Cần kiểm tra")).toBeTruthy();
+    expect(dialog.getByText(/chỉ làm dịch vụ nhưng đã có tờ khai/i)).toBeTruthy();
+    const link = dialog.getByRole("link", { name: "Tìm tờ khai theo MST" });
+    const params = new URL(link.href).searchParams;
+    expect(params.get("tab")).toBe("import");
+    expect(params.get("q")).toBe(MST);
+    expect(params.get("range")).toBe("all");
+    expect(dialog.getAllByTestId("mst-period-block")).toHaveLength(2);
+    expect(dialog.queryByRole("button", { name: "Gán cho MST" })).toBeNull();
+    expect(dialog.queryAllByRole("button", { name: "Sửa giai đoạn" })).toHaveLength(0);
+    expect(dialog.queryByRole("button", { name: "Kết thúc giai đoạn" })).toBeNull();
+    expect(dialog.queryByRole("button", { name: "Xóa giai đoạn" })).toBeNull();
+  });
+
   it("bấm vào hàng → panel hiện MST, công ty, trạng thái; URL có mst=", async () => {
     const user = userEvent.setup();
     renderTab();

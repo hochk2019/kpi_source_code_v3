@@ -252,6 +252,21 @@ const waitForRows = async () => {
 const HANDOVER_URL = `/?tab=mst-hq&mstTab=mst&mst=${MST}&handoverTo=${encodeURIComponent("Trần Văn Minh")}&handoverFrom=2026-07-23`;
 
 describe("MstPeriodsTab — link chuyển giao từ Xử lý lệch", () => {
+  it.each(["not_required", "review"])("MST %s chỉ mở hồ sơ dù link có sẵn người chuyển giao", async (state) => {
+    setUrl(HANDOVER_URL);
+    // Bảng đang có vai trò cũ, truy vấn hồ sơ mới nhất đã nhận phạm vi chỉ dịch vụ.
+    mocks.getDetail.mockResolvedValue({ ...ASSIGNED_DETAIL, state });
+    renderTab();
+    const profile = await screen.findByRole("dialog", { name: MST });
+    await waitFor(() => expect(window.location.search).not.toContain("handoverTo"));
+    expect(window.location.search).not.toContain("handoverFrom");
+    expect(window.location.search).toContain(`mst=${MST}`);
+    expect(screen.queryByRole("dialog", { name: `Chuyển giao MST ${MST}` })).toBeNull();
+    expect(within(profile).getByText("Quan hệ với Golden")).toBeTruthy();
+    expect(within(profile).getByText(state === "review" ? "Cần kiểm tra" : "Không cần gán")).toBeTruthy();
+    expect(mocks.applyMstChanges).not.toHaveBeenCalled();
+  });
+
   it("mở dialog chuyển giao điền sẵn Trần Văn Minh từ 23/07/2026 rồi xoá handoverTo/handoverFrom", async () => {
     setUrl(HANDOVER_URL);
     renderTab();
