@@ -8,7 +8,7 @@ import {
   normalizeStr,
 } from '../../legacy/legacy-normalizers.js';
 import type { KpiRuleSet } from '../kpi-rules/kpiRuleDefaults.js';
-import { resolvePayer, type PayerRole } from '../mst-roles/declarationPayers.js';
+import { payerKey, resolvePayer, type PayerRole } from '../mst-roles/payerResolution.js';
 import { resolveRuleEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 import type { RuleTimelineEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 import { isRegistrableTaxCode, type Assignee } from '../mst-assignments/mstPeriodRules.js';
@@ -383,7 +383,8 @@ export async function buildDeclarationImportPlan(
         ? roles.get(mappedMst)?.find(r => r.day <= day) : undefined;
       const decision = resolvePayer(role, String(mapped.agency_text ?? ''));
       if (decision) {
-        const agency = decision.candidates.find(a => a.taxCode === decision.payerTaxCode)?.name ?? '';
+        const key = decision.payerTaxCode ?? decision.payerLegacyKey;
+        const agency = decision.candidates.find(a => payerKey(a) === key)?.name ?? '';
         mapped.agency_text = mapped.agency = mapped.dai_ly = agency;
         mapped.payerDecision = decision;
         mapped.payerState = decision.state;

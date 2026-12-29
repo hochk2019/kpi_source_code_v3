@@ -35,6 +35,28 @@ const goodRow = (soTk: string, extra: Record<string, unknown> = {}) => ({
 });
 
 describe('buildDeclarationImportPlan counters and issues', () => {
+  it('ưu tiên vai trò theo ngày, dùng đúng tên HQ cũ chưa có MST khi chưa có vai trò', async () => {
+    const deps = makeDeps();
+    const base = { mst: '0100000001', direct: false, opens: true };
+    const old = { name: 'ABC', taxCode: '', legacyKey: 'hq:link-82' };
+    deps.store.readPayerRoles = async () => [
+      { ...base, revision: '3', day: '2027-01-01', candidates: [], direct: true },
+      { ...base, revision: '2', day: '2026-12-30', candidates: [], opens: false },
+      { ...base, revision: '1', day: '2026-12-29', candidates: [{ name: 'FCL', taxCode: '0110161401' }] },
+      { ...base, revision: 'legacy', day: '2026-12-01', candidates: [old], source: 'legacy' },
+    ];
+    const result = await buildDeclarationImportPlan(deps, { rawRows: [
+      goodRow('10512345671', { date: '2026-12-26' }),
+      goodRow('10512345672', { date: '2026-12-28', agency: 'JNB' }),
+      goodRow('10512345673', { date: '2026-12-29' }),
+      goodRow('10512345674', { date: '2026-12-30' }),
+      goodRow('10512345675', { date: '2027-01-01' }),
+    ] });
+    expect(result.previewRows.map(row => [row.payerState, row.agency])).toEqual([
+      ['agency', 'ABC'], ['pending', ''], ['agency', 'FCL'], [undefined, ''], ['direct', ''],
+    ]);
+    expect(result.commitEntries[1].nextRecord.payerDecision).toMatchObject({ source: 'legacy', rawAgency: 'JNB' });
+  });
   it('uses only dated payer evidence for new declarations and never concatenates all available agencies', async () => {
     const deps = makeDeps();
     const fcl = { name: 'FCL', taxCode: '0110161401' };

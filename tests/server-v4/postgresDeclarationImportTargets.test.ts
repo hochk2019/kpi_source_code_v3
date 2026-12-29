@@ -5,6 +5,12 @@ describe('đối chiếu bản cũ trong giao dịch nhập', () => {
   const entry = { kind: 'update' as const, key: '10512345671_', nextRecord: {}, current: { declaration_id: 'a' }, changedFields: [] };
   const client = { query: vi.fn(async () => ({ rows: ['a', 'b'].map((id) => ({ id, key: entry.key, deleted: false })) })) };
 
+  it('phát hiện thay đại lý dù vẫn có cùng trạng thái', async () => {
+    const db = { query: async () => ({ rows: [{ id: 'a', key: entry.key, deleted: false, payer_state: 'agency', agency_text: 'FCL' }] }) };
+    const resolve = await lockImportTargets(db as never, [entry], new Set());
+    expect(() => resolve({ ...entry, current: { ...entry.current, payerState: 'agency', agency: 'JNB' } })).toThrow('bên thuê');
+  });
+
   it('hủy kế hoạch cũ nếu đã chốt bên thuê trong lúc nhập để không ghi sai số giấy phép', async () => {
     const db = { query: async () => ({ rows: [{ id: 'a', key: entry.key, deleted: false, payer_state: 'agency' }] }) };
     const resolve = await lockImportTargets(db as never, [entry], new Set());

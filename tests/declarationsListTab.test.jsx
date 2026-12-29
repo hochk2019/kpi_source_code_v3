@@ -121,11 +121,12 @@ describe("DeclarationsListTab — tải trang", () => {
     await waitFor(()=>expect(window.location.search).not.toContain("payerNo"));
   });
   it("liên kết bên thuê mở đúng hộp thoại rồi bỏ dấu mở khi đóng, giữ bộ lọc", async () => {
-    window.history.replaceState(null, "", "/?tab=import&importTab=list&payers=1&type=A11");
+    window.history.replaceState(null, "", "/?tab=import&importTab=list&payers=1&payerMst=0999000021&type=A11");
     renderTab();
     const dialog = await screen.findByRole("dialog", {name:"Xác nhận bên thuê"});
     fireEvent.keyDown(dialog, {key:"Escape",code:"Escape"});
     await waitFor(()=>expect(window.location.search).not.toContain("payers="));
+    expect(window.location.search).not.toContain("payerMst");
     expect(window.location.search).toContain("type=A11");
   });
   it("khách không mở được bên thuê bằng đường dẫn trực tiếp", async () => {

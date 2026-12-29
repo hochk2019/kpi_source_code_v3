@@ -3,7 +3,7 @@ import type { DeclarationImportCommitEntry } from './declarationsStore.js';
 import { mergeDeclarationRows } from './declarationsImportService.js';
 import { buildCanonicalDeclaration, type CanonicalDeclarationRow } from './postgresDeclarationAsyncReader.js';
 
-type LockedRow = { key: string; id: string; deleted: boolean; reviewed_row?: CanonicalDeclarationRow; payer_state?: string };
+type LockedRow = { key: string; id: string; deleted: boolean; reviewed_row?: CanonicalDeclarationRow; payer_state?: string; agency_text?: string };
 
 /** Kiểm tra lại định danh và trạng thái rà soát ngay trong giao dịch ghi. */
 export async function lockImportTargets(
@@ -18,7 +18,7 @@ export async function lockImportTargets(
   if (targets.size) {
     const result = await client.query<LockedRow>(
       "SELECT declaration_no || '_' || branch_code AS key, id, deleted_at IS NOT NULL AS deleted, " +
-      "payer_decision->>'state' AS payer_state, CASE WHEN reviewed THEN to_jsonb(d) END AS reviewed_row " +
+      "payer_decision->>'state' AS payer_state, agency_text, CASE WHEN reviewed THEN to_jsonb(d) END AS reviewed_row " +
       "FROM declarations d WHERE declaration_no = ANY($1::text[]) AND declaration_no || '_' || branch_code = ANY($2::text[]) " +
       'ORDER BY id FOR UPDATE',
       [[...targets].map((key) => key.split('_')[0]), [...targets]],
@@ -41,7 +41,8 @@ export async function lockImportTargets(
       throw new Error('Không xác định được duy nhất tờ khai cần ghi. Vui lòng kiểm tra lại trước khi nhập.');
     }
     const target = candidates[0];
-    if (target?.payer_state && !restoring && target.payer_state !== entry.current?.payerState) {
+    if (target?.payer_state && !restoring && (target.payer_state !== entry.current?.payerState ||
+        (target.agency_text ?? '') !== (entry.current?.agency_text ?? entry.current?.agency ?? ''))) {
       throw new Error('Đã thay đổi bên thuê trong lúc nhập. Hãy tải lại dữ liệu trước khi nhập lại.');
     }
     if (!inserted.has(entry.key) && !target) {

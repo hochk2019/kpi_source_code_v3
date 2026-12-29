@@ -7,9 +7,9 @@ import { MstRoleError } from './mstCommercialRoles.js';
 
 // Không quy tất cả tờ của khách cho một đại lý. Ưu tiên quyết định trên tờ, chỉ nhận nhãn HQ khớp trọn vẹn khi chưa có quyết định.
 const attributed = `SELECT d.*, CASE WHEN d.payer_decision IS NULL THEN a.tax_code
-  WHEN d.payer_decision->>'state'='agency' THEN d.payer_decision->>'payerTaxCode' END AS payer
+  WHEN d.payer_decision->>'state'='agency' THEN coalesce(d.payer_decision->>'payerTaxCode',a.tax_code) END AS payer
   FROM declarations d LEFT JOIN customs_agencies a ON lower(trim(d.agency_text))=lower(trim(a.label))
-    AND d.payer_decision IS NULL AND a.tax_code<>''
+    AND (d.payer_decision IS NULL OR d.payer_decision->>'payerLegacyKey' IS NOT NULL) AND a.tax_code<>''
   WHERE d.deleted_at IS NULL AND d.declared_at <= $1::date`;
 
 export async function readAgencyVolumes(pool: PgTransactionPool) {

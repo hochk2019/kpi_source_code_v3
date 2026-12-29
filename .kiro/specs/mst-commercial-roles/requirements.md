@@ -1,5 +1,10 @@
 # Vai trò MST theo ngày hiệu lực
 
+## cng-1idv
+
+- Hồ sơ đối tác tính cả liên kết HQ cũ nhưng đường nhập mới chỉ đọc vai trò theo ngày. Từ 01/12/2026, khi chưa có vai trò tại ngày khai, dùng liên kết HQ cũ. Một bên duy nhất phù hợp thì tự nhận, nhiều liên kết cũ hoặc tên nguồn mâu thuẫn phải chờ duyệt.
+- Vai trò mới luôn ưu tiên theo ngày khai. Rà lại các tờ thiếu đại lý và tờ hệ thống đã tự gán khác khi đổi vai trò. Giữ tờ đã duyệt, sửa tay, bị xóa và lịch sử trước mốc. Cho xem chênh lệch điểm theo quy tắc ngày khai trước khi ghi.
+
 ## cng-0yvx — Hồ sơ chung
 
 - Người có quyền Sửa MST hoặc quản trị tài khoản được sửa tên đầy đủ và viết tắt theo MST. Cho phép bỏ viết tắt. Lưu lịch sử và chặn ghi đè khi hai người cùng sửa.

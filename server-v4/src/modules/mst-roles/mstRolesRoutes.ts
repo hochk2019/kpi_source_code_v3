@@ -8,7 +8,7 @@ import { createPostgresMstRoleStore } from './postgresMstRoleStore.js';
 import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import { readPartnerLinks, reviewPartnerLinks, savePartnerNames } from './partnerLinks.js';
 import { readAgencyVolumes, readPartnerInsights } from './partnerInsights.js';
-import { confirmPayers, listPendingPayers } from './declarationPayers.js';
+import { confirmPayers, listPendingPayers, previewPayers } from './declarationPayers.js';
 import type { LicenseReconcileRules } from '../declarations/licenseReconcileService.js';
 
 export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, authStore: AuthStore, rules?: LicenseReconcileRules) {
@@ -52,6 +52,7 @@ export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, 
   }
   if (pool && rules) {
     router.get('/pending-payers', handle((_service, actor, req) => listPendingPayers(pool, actor, req.query)));
+    router.post('/preview-payers', handle((_service, actor, req) => previewPayers(pool, actor, req.body, rules)));
     router.post('/confirm-payers', handle((_service, actor, req) => confirmPayers(pool, actor, req.body, rules)));
   }
   router.post('/partners', handle((service, actor, req) => service.createPartner(actor, req.body)));
@@ -66,7 +67,12 @@ export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, 
   }));
   router.get('/:mst/agencies', handle((service, _actor, req) =>
     service.agenciesOn(typeof req.query.date === 'string' ? req.query.date : '')));
-  router.get('/:mst', handle((service, actor, req) => service.read(String(req.params.mst), actor)));
-  router.put('/:mst', handle((service, actor, req) => service.save(String(req.params.mst), actor, req.body)));
+  const canReview = (actor: AuthAccountRecord) => !!rules && !!(actor.permissions.importEdit || actor.permissions.accountManage);
+  router.get('/:mst', handle(async (service, actor, req) => ({
+    ...await service.read(String(req.params.mst), actor), canReviewPayers: canReview(actor),
+  })));
+  router.put('/:mst', handle(async (service, actor, req) => ({
+    ...await service.save(String(req.params.mst), actor, req.body), canReviewPayers: canReview(actor),
+  })));
   return router;
 }

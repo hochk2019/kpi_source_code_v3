@@ -78,13 +78,14 @@ describe("Vai trò MST", () => {
     requestV4Json.mockResolvedValueOnce({ agencies: [agency] });
     fireEvent.change(within(editPanel).getByLabelText("Hiệu lực từ ngày"), { target: { value: "28/12/2026" } });
     await within(editPanel).findByRole("option", { name: "FCL (" + agency.taxCode + ")" });
-    requestV4Json.mockResolvedValueOnce({ ...data, history: [next, previous] });
+    requestV4Json.mockResolvedValueOnce({ ...data, history: [next, previous], canReviewPayers: true });
     fireEvent.click(within(editPanel).getByRole("button", { name: "Lưu vai trò" }));
     await waitFor(() => expect(requestV4Json).toHaveBeenLastCalledWith("PUT", url, {
       role: "via_agency", agencyTaxCode: agency.taxCode, opensDeclarations: true, handlesServices: true,
       effectiveFrom: "2026-12-28", expectedRevision: "4",
     }));
     expect(await screen.findByText(/đã lưu vai trò từ ngày 28\/12\/2026/i)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Rà soát đại lý" }).getAttribute("href")).toContain("payers=1&payerMst=" + mst);
     expect(screen.getByText("Chờ hiệu lực")).toBeTruthy();
     expect(screen.getAllByText("Khách trực tiếp")).toHaveLength(2);
   });

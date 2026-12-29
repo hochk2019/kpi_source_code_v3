@@ -1,5 +1,11 @@
 # Kiểm tra và triển khai
 
+## cng-1idv
+
+- [x] Kiểm thử và bổ sung tra cứu đại lý cho tờ mới, cả vai trò thay đổi theo ngày.
+- [x] Rà soát tờ đã nhập, chọn bên thuê, kiểm tra điểm và ghi nhận có lịch sử.
+- [x] Kiểm tra PostgreSQL thử, giao diện, KPI và dữ liệu sau khi dọn mẫu.
+
 ## cng-0yvx — Tên và hồ sơ chung
 
 - [x] Kiểm kê hai nguồn theo MST, tách tên HQ thiếu MST.

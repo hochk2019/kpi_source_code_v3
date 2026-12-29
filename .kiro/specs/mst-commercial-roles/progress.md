@@ -1,5 +1,13 @@
 # Tiến độ
 
+## cng-1idv · Đại lý khi nhập và thay vai trò
+
+- Bộ kiểm thử đầy đủ 800 tệp, 8.854 ca đạt, 2 ca bỏ qua theo cấu hình sẵn. Chạy lại riêng 86 ca máy chủ và 62 ca giao diện sau chỉnh cuối. Xác nhận hồ sơ không lẫn MST chi nhánh, xem trước 50 tờ Jaeyoung trên trình duyệt, lưu FCL cho tờ mẫu và dọn dữ liệu. Số tờ trước và sau là 46.128.
+
+- Kho kpi_cutover có 113 tờ tháng 12 của Jaeyoung thiếu đại lý. Sau lượt đồng bộ ECUS của kho thử, cả 8 tờ ngày 29/12/2026 tự nhận FCL từ liên kết HQ. Xem trước 3 trang của 113 tờ trước đó cho tổng 208,8 điểm ở cả hai phía. Chưa xác nhận thay đổi cho các tờ này.
+- Dữ liệu mẫu kiểm tra vai trò trực tiếp, qua đại lý, đổi đại lý theo ngày, nhiều liên kết, tên mâu thuẫn và chặn xác nhận sau khi vai trò đổi. Đổi FCL sang JNB trên tờ E15 có CZ02 cho 6,1 xuống 1,1 điểm, khớp sau khi ghi. Không đưa tờ tháng 11, tờ đã rà soát, tờ đã xóa, tờ đã gỡ đại lý thủ công hoặc đã xác nhận vào lượt cập nhật.
+- Danh sách rà soát tra lại vai trò tại ngày khai. Khi hồ sơ chỉ dịch vụ hoặc đã hết bên thuê hợp lệ, cần kiểm tra lại hồ sơ MST trước khi xác nhận. Hệ thống không đoán ngày hiệu lực của liên kết HQ cũ.
+
 ## cng-q90s · Mở hồ sơ từ danh sách đối tác
 
 Bấm tên doanh nghiệp, MST hoặc tên viết tắt để mở hồ sơ mẫu A. Danh sách còn bảy cột. Với tên HQ chưa có MST, bấm tên mở đúng mục xem hoặc bổ sung tên khai báo theo quyền.

@@ -86,6 +86,7 @@ export default function DeclarationsListTab({
     if (!target.searchParams.has("payers")) return;
     target.searchParams.delete("payers");
     target.searchParams.delete("payerNo");
+    target.searchParams.delete("payerMst");
     window.history.replaceState(window.history.state, "", target);
   };
   const handleExport = async () => {

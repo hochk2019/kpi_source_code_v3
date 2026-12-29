@@ -393,7 +393,14 @@ export default function MstRoleSection({
     const result = await requestV4Json("PUT", url, intent);
     setData(validateRoleData(result, mst));
     edit(null);
-    setNotice("Đã lưu vai trò từ ngày " + isoToDisplayDate(intent.effectiveFrom) + ".");
+    setNotice(<>
+      Đã lưu vai trò từ ngày {isoToDisplayDate(intent.effectiveFrom)}.
+      {intent.opensDeclarations && <span className="block text-ds-text-secondary">
+        Tờ đã nhập vẫn giữ bên thuê cũ. {result.canReviewPayers
+          ? <a className="text-ds-accent-strong underline" href={"?section=operations&tab=import&importTab=list&payers=1&payerMst=" + encodeURIComponent(mst)}>Rà soát đại lý</a>
+          : "Người có quyền sửa tờ khai có thể rà soát đại lý trong Xác nhận bên thuê."}
+      </span>}
+    </>);
     onRoleSaved?.();
   }
 

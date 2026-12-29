@@ -10,6 +10,8 @@
 
 ## Khách dịch vụ và thực hiện tờ khai
 
+cng-1idv · [Đối chiếu bên thuê theo ngày và xem trước điểm trên kho thử](../.kiro/specs/mst-commercial-roles/progress.md). Dữ liệu thật giữ nguyên đến khi có yêu cầu phát hành và xác nhận riêng trên từng nhóm tờ.
+
 Đã nghiệm thu mở hồ sơ trực tiếp từ danh sách cng-q90s. [Phạm vi và kết quả thử](../.kiro/specs/mst-commercial-roles/progress.md).
 
 Hồ sơ đối tác mẫu A kèm nút chuyển nhanh cng-gqhw đã nghiệm thu trên môi trường thử. [Phạm vi kiểm tra](../.kiro/specs/mst-commercial-roles/progress.md).

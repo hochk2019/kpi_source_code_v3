@@ -1,5 +1,14 @@
 ## Handoff
 
+Goal — cng-1idv. Gán đại lý theo vai trò đúng ngày khai, dự phòng liên kết HQ cũ, rà soát có xem trước KPI.
+Done when — Tờ mới nhận đúng bên thuê, nhiều bên hoặc mâu thuẫn cần duyệt. Đổi vai trò phát hiện tờ đã nhập cần rà lại.
+Open decisions — Đã chốt từ 01/12/2026. Chỉ nghiệm thu kho thử, không sửa dữ liệu thật.
+Done — Ưu tiên vai trò theo ngày khai rồi tới HQ cũ. Cho xem trước và xác nhận lại tối đa 50 tờ, giữ quyết định thủ công.
+Verify — 800 tệp qua bộ kiểm thử toàn dự án. Kiểm tra lại 148 ca sau chỉnh cuối. API 5001, trình duyệt 4180, kpi_cutover có 46.128 tờ trước và sau khi dọn mẫu.
+Risk — Liên kết HQ cũ không có ngày hiệu lực. Tờ đã nhập cần duyệt riêng. Khi xác nhận, tạm giữ quyền ghi quan hệ trong giao dịch.
+Decision — Không đổi quy tắc KPI. Khi vai trò đổi, mở rà soát đúng MST từ hồ sơ, không tự sửa điểm cũ.
+Next — Lan thử trên 4180. Chưa commit, push, phát hành hoặc cập nhật tờ thật.
+
 Goal — cng-q90s. Mở nhanh hồ sơ bằng tên hoặc MST, bỏ cột Thao tác. Commit hồ sơ mẫu A và cập nhật web KPI.
 Done when — Bấm tên hoặc MST mở đúng hồ sơ, giữ lối vào tên HQ cũ. Kiểm tra cổng 5000 sau khi thay web.
 Open decisions — Chưa push. Chỉ cập nhật giao diện, giữ nguyên API và dữ liệu.
@@ -1728,6 +1737,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-1idv đã nghiệm thu đại lý khi nhập, thay đổi vai trò và rà soát KPI trên kpi_cutover.
 
 -- cng-q90s mở hồ sơ trực tiếp từ danh sách đối tác.
 

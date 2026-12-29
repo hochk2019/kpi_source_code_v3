@@ -1,5 +1,9 @@
 # Thiết kế
 
+## cng-1idv
+
+Tách phần tra cứu dùng chung cho nhập, xem trước và ghi. Nhận diện bằng MST hoặc khóa liên kết riêng nếu thiếu MST. Tờ có quyết định đã xác nhận được giữ nguyên. Trong Công cụ, Xác nhận bên thuê giữ danh sách chờ và bổ sung Rà soát đại lý, tìm theo MST, chọn tối đa 50 dòng, xem điểm trước và sau. Kiểm tra lại người dùng, phiên bản dữ liệu, vai trò, mã giấy phép và điểm trong giao dịch trước khi ghi cả lô. Không thay công thức hay sửa giai đoạn phân công.
+
 ## cng-0yvx — Nhận diện theo MST
 
 Cấu trúc 040 thêm lịch sử tên và xác nhận theo MST. Bản tên mới nhất áp dụng cho hồ sơ, phiếu mới và danh sách. Giữ khóa và nhãn HQ gốc, không viết lại dữ liệu lịch sử. Mỗi xác nhận gắn với phiên bản vai trò và bộ nhãn HQ kèm MST, thay đổi nguồn sẽ yêu cầu xem lại khi vẫn lệch. Tính số khách riêng theo từng đại lý, phân biệt số tờ đứng tên khách với số tờ đã xác định đại lý. Thống kê chi tiết chỉ tải khi mở. Công cụ HQ cũ dành cho tên khai báo và bổ sung MST.

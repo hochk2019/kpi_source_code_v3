@@ -16,6 +16,7 @@ describe('Một hồ sơ theo MST', () => {
     }) } as never;
     expect(await readAgencyVolumes(db)).toEqual({ '9876543210': 5 });
     expect(statements[0]).toContain("payer_decision->>'state'='agency'");
+    expect(statements[0]).toContain('payerLegacyKey');
     expect(statements[0]).toContain('deleted_at IS NULL');
     expect(await readPartnerInsights(db, {}, '9876543210')).toMatchObject({ slips: null, d90: 5, agency: true });
     expect(statements.some(s => s.includes('kpi_adjustments'))).toBe(false);
