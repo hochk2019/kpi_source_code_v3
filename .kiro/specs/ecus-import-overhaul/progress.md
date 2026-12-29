@@ -1,5 +1,9 @@
 # ecus-import-overhaul — Sổ tiến độ
 
+## cng-7g64 · Xác định bên thuê khi nhập Excel
+
+Tệp gửi đúng cột Đại lý, gồm ô trống. Máy chủ ưu tiên vai trò tại ngày khai rồi đến liên kết HQ cũ. Bảng Kiểm tra hiển thị bên thuê do máy chủ xác định hoặc trạng thái chờ. Giữ chuẩn hóa tên công ty và luồng cập nhật tờ cũ. Kiểm thử tệp XLSX bao gồm vai trò mới, liên kết cũ, tên khai rõ và tên mâu thuẫn. 167 ca đạt, kho thử kiểm tra được FCL và trạng thái chờ qua API.
+
 Bead: `cng-em59` (in_progress). Chưa commit gì của spec này. KHÔNG PUSH.
 
 ## Lô A — XONG, đã nghiệm thu 2026-12-17

@@ -1,5 +1,14 @@
 ## Handoff
 
+Goal — cng-7g64. Giữ đúng dữ liệu cột Đại lý từ file Excel và hiện kết quả bên thuê ở bước Kiểm tra.
+Done when — Ô trống gửi giá trị trống, tên có trong file được giữ, máy chủ quyết định theo ngày khai. Bản xem trước phân biệt tên đại lý, trực tiếp và chờ xác nhận.
+Open decisions — Bản sửa Excel ở môi trường thử. Lan đã yêu cầu xác nhận các đại lý còn lại trên Docker.
+Done — Docker đã xác nhận 626 tờ của 15 đại lý, gồm 121 tờ Jaeyoung. Excel giữ nguyên ô Đại lý trống và hiển thị bên thuê ở bước Kiểm tra.
+Verify — Xác minh 626 tờ sau khi ghi, chênh lệch KPI 0 và tổng kỳ 2.507. Hai kiểm thử hồi quy thất bại trước khi sửa, 167 ca đạt sau khi sửa. API kho thử kiểm tra đúng FCL, chờ xác nhận khi tên nguồn khác và để trống trước 01/12.
+Risk — 18 tờ cần rà soát và 2 tờ đang chờ có nhiều khả năng về bên thuê. Giữ nguyên cho đến khi có xác nhận.
+Decision — Giữ cách chuẩn hóa tên công ty đã có. Chỉ bỏ tự điền đại lý tại bước đọc Excel.
+Next — Bản sửa Excel được giữ ở nhánh cục bộ. Lan có thể thử trên 4180.
+
 Goal — cng-1idv. Gán đại lý theo vai trò đúng ngày khai, dự phòng liên kết HQ cũ, rà soát có xem trước KPI.
 Done when — Tờ mới nhận đúng bên thuê, nhiều bên hoặc mâu thuẫn cần duyệt. Đổi vai trò phát hiện tờ đã nhập cần rà lại.
 Open decisions — Đã chốt từ 01/12/2026. Chỉ nghiệm thu kho thử, không sửa dữ liệu thật.

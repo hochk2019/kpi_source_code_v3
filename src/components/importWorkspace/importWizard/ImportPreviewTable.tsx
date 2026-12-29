@@ -67,6 +67,7 @@ export function ImportPreviewTable({ rows, filter, pageSize = 50 }: ImportPrevie
               <TableHead scope="col">{review.columns.date}</TableHead>
               <TableHead scope="col">{review.columns.mst}</TableHead>
               <TableHead scope="col">{review.columns.company}</TableHead>
+              <TableHead scope="col">{review.columns.payer}</TableHead>
               <TableHead scope="col" className="hidden xl:table-cell">{review.columns.type}</TableHead>
               <TableHead scope="col">{review.columns.changed}</TableHead>
             </TableRow>
@@ -84,6 +85,11 @@ export function ImportPreviewTable({ rows, filter, pageSize = 50 }: ImportPrevie
                   <TableCell>{row.date ? formatDisplayDate(row.date) : '—'}</TableCell>
                   <TableCell className="font-mono">{row.mst || '—'}</TableCell>
                   <TableCell>{row.cong_ty || '—'}</TableCell>
+                  <TableCell>
+                    {row.payerState === 'pending' ? (
+                      <span className="text-ds-warning-text">{review.payerPending}</span>
+                    ) : row.payerState === 'direct' ? review.payerDirect : row.agency || '—'}
+                  </TableCell>
                   <TableCell className="hidden xl:table-cell">{row.loai_hinh || '—'}</TableCell>
                   <TableCell>{describeChangedFields(row.changedFields, row.action)}</TableCell>
                 </TableRow>

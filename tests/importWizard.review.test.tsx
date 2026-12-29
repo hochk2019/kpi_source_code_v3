@@ -97,6 +97,18 @@ describe('ImportReviewStep', () => {
     expect(screen.getByText('Nhân viên, Tổ đội, Đại lý HQ, +1')).toBeTruthy();
   });
 
+  it('hiển thị bên thuê sẽ lưu, phân biệt tờ chờ xác nhận với tờ trực tiếp', () => {
+    render(<ImportPreviewTable filter="all" rows={[
+      { ...makeRow(1, 'insert'), agency: 'FCL', payerState: 'agency' },
+      { ...makeRow(2, 'insert'), agency: '', payerState: 'pending' },
+      { ...makeRow(3, 'insert'), agency: '', payerState: 'direct' },
+    ]} />);
+    expect(screen.getByRole('columnheader', { name: 'Bên thuê' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'FCL' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Chờ xác nhận' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Trực tiếp' })).toBeTruthy();
+  });
+
   it('cảnh báo rowsTruncated và limited', () => {
     render(<Harness preview={makePreview({ rowsTruncated: true, limited: true })} />);
     expect(

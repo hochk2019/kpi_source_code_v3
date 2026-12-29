@@ -472,7 +472,7 @@ export function mapRow(row, opts = {}) {
 
     if (info) {
 
-      if (!agency) {
+      if (!agency && opts.fillAgencyFromMst !== false) {
 
         agency = info.agent || "";
 

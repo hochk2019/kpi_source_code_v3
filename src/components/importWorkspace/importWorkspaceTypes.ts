@@ -51,6 +51,8 @@ export interface ImportPreviewRow {
   date: string;
   mst: string;
   cong_ty?: string;
+  agency?: string;
+  payerState?: 'pending' | 'agency' | 'direct';
   loai_hinh?: string;
   num_items?: number;
   source_row_number?: number;

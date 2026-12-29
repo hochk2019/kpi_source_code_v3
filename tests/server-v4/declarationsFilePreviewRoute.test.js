@@ -8,6 +8,7 @@ import { toFileImportRow } from "../../src/components/dataImporter/dataImporterF
 import { parseDataImporterWorkbookSync } from "../../src/components/dataImporter/dataImporterWorkbookParser.js";
 import { mapSheetRows } from "../../src/components/importWorkspace/importWizard/excelImportParsing.ts";
 import { toFileImportPayloadRow } from "../../src/components/importWorkspace/importWorkspaceApi.ts";
+import { getItem, updateCachedItem } from "../../src/lib/storageClient.js";
 import { buildV4App } from "../../server-v4/src/index.ts";
 import { computeRawRowsHash } from "../../server-v4/src/modules/declarations/declarationsImportPreviewPayload.ts";
 import { mapImportedDeclaration } from "../../server-v4/src/modules/declarations/declarationsImportService.ts";
@@ -43,6 +44,52 @@ function mappedRow(overrides = {}) {
 }
 
 describe("server-v4 declarations file-preview route", () => {
+  it("đọc ô Đại lý trong Excel rồi để máy chủ xác định bên thuê theo vai trò có hiệu lực", async () => {
+    const mst = "0999000016";
+    const key = "hq_agencies_v1";
+    const previous = getItem(key);
+    updateCachedItem(key, [{ mst, agent: "FCL", company: "Công ty theo hồ sơ" }]);
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ["Số tờ khai", "Ngày đăng ký", "MST", "Công ty", "Đại lý HQ"],
+      ["105123456710", "20/12/2026", mst, "Công ty trong file", ""],
+      ["105123456720", "29/12/2026", mst, "Công ty trong file", ""],
+      ["105123456730", "29/12/2026", mst, "Công ty trong file", "JNB"],
+      ["105123456740", "29/12/2026", mst, "Công ty trong file", "FCL"],
+      ["105123456750", "29/12/2026", mst, "Công ty trong file", "G&B"],
+    ]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "ToKhai");
+    const buffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+    try {
+      const parsed = parseDataImporterWorkbookSync(new Uint8Array(buffer), { xlsx: XLSX });
+      const rows = mapSheetRows(parsed.rows, { autoAssignStaff: false }).map(toFileImportPayloadRow);
+      expect(rows.map(r => r.agency)).toEqual(["", "", "JNB", "FCL", "G&B"]);
+      expect(rows[0].cong_ty).toBe("Công ty theo hồ sơ");
+      const runtime = createRuntimeStub([]);
+      const jnb = { taxCode: "0107332632", name: "JNB" };
+      const fcl = { taxCode: "0110161401", name: "FCL" };
+      runtime.store.readPayerRoles = vi.fn(async () => [
+        { mst, day: "2026-12-28", source: "role", revision: "1", opens: true, direct: true, candidates: [jnb, fcl] },
+        { mst, day: "2026-12-01", source: "legacy", revision: "legacy", opens: true, direct: false, candidates: [fcl] },
+      ]);
+      const app = createApp(runtime);
+      const preview = await request(app).post(PREVIEW_ROUTE).set(sessionHeaders("session-uploader")).send({ rows });
+      expect(preview.status).toBe(200);
+      const expected = [["agency", "FCL"], ["pending", ""], ["agency", "JNB"], ["agency", "FCL"], ["pending", ""]];
+      const byNumber = (a, b) => a.so_tk.localeCompare(b.so_tk);
+      expect(preview.body.preview.rows.sort(byNumber).map(r => [r.payerState, r.agency])).toEqual(expected);
+      const commit = await request(app).post(COMMIT_ROUTE).set(sessionHeaders("session-uploader"))
+        .send({ rows, previewHash: preview.body.preview.previewHash });
+      expect(commit.status).toBe(200);
+      const recorded = runtime.store.commitImportedDeclarations.mock.calls[0][0].entries.map(e => e.nextRecord).sort(byNumber);
+      expect(recorded.map(r => [r.payerState, r.agency_text])).toEqual(expected);
+      expect(recorded[1].payerDecision.rawAgency).toBe("");
+      expect(recorded[4].payerDecision.rawAgency).toBe("G&B");
+    } finally {
+      updateCachedItem(key, previous);
+    }
+  });
+
   it("returns an E4 preview with source 'file' and never writes to the store", async () => {
     const runtime = createRuntimeStub([]);
     const app = createApp(runtime);

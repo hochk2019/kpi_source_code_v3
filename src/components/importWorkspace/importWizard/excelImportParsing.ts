@@ -131,6 +131,8 @@ export function mapSheetRows(
         licenseExcludes: excludeCodes,
         preferMonthFirst,
         agencyMap,
+        // Giữ tên công ty từ danh mục, nhưng để máy chủ xác định bên thuê theo ngày khai.
+        fillAgencyFromMst: false,
       }) ?? {
         so_tk_full: pickRawDeclarationNumber(raw),
         date: '',

@@ -43,9 +43,12 @@ export const REVIEW_COPY = {
       date: 'Ngày ĐK',
       mst: 'MST',
       company: 'Công ty',
+      payer: 'Bên thuê',
       type: 'Loại hình',
       changed: 'Trường thay đổi',
     },
+    payerPending: 'Chờ xác nhận',
+    payerDirect: 'Trực tiếp',
     pagination: {
       ariaLabel: 'Phân trang danh sách tờ khai',
       prev: 'Trang trước',
