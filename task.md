@@ -1,5 +1,23 @@
 ## Handoff
 
+Goal — cng-q90s. Mở nhanh hồ sơ bằng tên hoặc MST, bỏ cột Thao tác. Commit hồ sơ mẫu A và cập nhật web KPI.
+Done when — Bấm tên hoặc MST mở đúng hồ sơ, giữ lối vào tên HQ cũ. Kiểm tra cổng 5000 sau khi thay web.
+Open decisions — Chưa push. Chỉ cập nhật giao diện, giữ nguyên API và dữ liệu.
+Done — Bấm MST, tên hoặc tên viết tắt để mở hồ sơ mẫu A. Bỏ cột Thao tác, tên HQ cũ mở công cụ theo quyền.
+Verify — Trình duyệt 4180 xác nhận ba điểm mở hồ sơ, phím Enter, chuyển nhanh, tên HQ cũ và bộ lọc được giữ khi quay lại.
+Risk — Thay một container web có thể làm gián đoạn cổng 5000 trong lúc khởi động.
+Decision — Phát hành giao diện với cng-gqhw. Giữ bản image web trước khi thay.
+Next — Đối chiếu trang LAN, API và container sau khi phát hành.
+
+Goal — cng-gqhw. Hồ sơ Đối tác dịch vụ theo mẫu A, chuyển nhanh trước và sau như mẫu B.
+Done when — Chuyển theo nhóm và từ khóa, giữ quyền, quay lại từ hồ sơ khách, kiểm tra trên kho thử.
+Open decisions — Lan đã chọn bố cục và vị trí nút. Chưa commit hoặc phát hành.
+Done — Hồ sơ giữa màn hình, ba tab, chuyển nhanh theo bộ lọc, giữ kết quả khi quay lại từ khách.
+Verify — 58 ca trên 4 tệp. Kiểm tra trình duyệt 4180 với 10 đại lý, 5 kích thước, không ghi dữ liệu đối tác.
+Risk — Trình duyệt kiểm tra sửa rồi hủy. Thử lưu bằng dữ liệu mô phỏng. Xem .kiro/specs/mst-commercial-roles/progress.md.
+Decision — Chỉ đếm hồ sơ mở được. Ẩn điều hướng khi sửa hoặc trong hồ sơ con. Không sửa cách tính KPI.
+Next — Lan kiểm tra trên 4180. Chưa commit, push hay cập nhật Docker.
+
 Goal — cng-8ru9. Chuyển Xử lý lệch ECUS vào Công cụ, commit cùng cng-9vu9 và cập nhật Docker KPI.
 Done when — Mở lại được từ menu, không mất tờ đã chọn, giữ phân quyền. Bản LAN chạy được trên cổng 5000, đối chiếu dữ liệu và báo cáo sau cập nhật.
 Open decisions — Lan yêu cầu cập nhật Docker. Không push. Không thay đổi nghiệp vụ cng-xrx3.
@@ -1710,6 +1728,10 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-q90s mở hồ sơ trực tiếp từ danh sách đối tác.
+
+-- cng-gqhw đã nghiệm thu hồ sơ đối tác mẫu A và chuyển nhanh trên kpi_cutover.
 
 -- cng-8ru9 nghiệm thu Công cụ và phát hành phần xử lý lệch ECUS.
 

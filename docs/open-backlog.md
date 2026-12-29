@@ -10,6 +10,10 @@
 
 ## Khách dịch vụ và thực hiện tờ khai
 
+Đã nghiệm thu mở hồ sơ trực tiếp từ danh sách cng-q90s. [Phạm vi và kết quả thử](../.kiro/specs/mst-commercial-roles/progress.md).
+
+Hồ sơ đối tác mẫu A kèm nút chuyển nhanh cng-gqhw đã nghiệm thu trên môi trường thử. [Phạm vi kiểm tra](../.kiro/specs/mst-commercial-roles/progress.md).
+
 Hồ sơ theo MST, tên viết tắt và đối chiếu quan hệ cng-0yvx được kiểm tra riêng trên kho thử. [Phạm vi, kết quả và giới hạn](../.kiro/specs/mst-commercial-roles/progress.md).
 
 Đã nghiệm thu cng-easi trên kho thử. Hợp nhất Đối tác dịch vụ theo MST, liên thông phiếu và Excel theo ngày, giữ riêng công cụ tên và liên kết HQ. [Đối chiếu dữ liệu](../.kiro/specs/mst-commercial-roles/progress.md).

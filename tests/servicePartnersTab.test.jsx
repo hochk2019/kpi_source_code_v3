@@ -154,11 +154,20 @@ describe("Đối tác dịch vụ", () => {
   it("mở hồ sơ trùng MST và cập nhật danh mục sau khi sửa vai trò", async () => {
     const data = { taxCode: direct.taxCode, today: "2026-12-30", history: [], agencies: [], current: null, canManage: true };
     const current = { ...retail, effectiveFrom: data.today, revision: "1" };
-    requestV4Json.mockResolvedValueOnce({ items: [direct], canManage: true })
-      .mockResolvedValueOnce({ counts: {}, volumes: {}, conflicts: [] })
-      .mockResolvedValueOnce(data)
-      .mockResolvedValueOnce({ ...data, current, history: [current] })
-      .mockResolvedValueOnce({ items: [{ ...direct, kind: "service", opensDeclarations: false }], canManage: true });
+    let saved = false;
+    requestV4Json.mockImplementation(async (method, path) => {
+      if (path.endsWith("/customers")) return {
+        items: [saved ? { ...direct, kind: "service", opensDeclarations: false } : direct],
+        canManage: true,
+      };
+      if (path.endsWith("/partner-links")) return { counts: {}, volumes: {}, conflicts: [] };
+      if (path.endsWith("/insights")) return { m0: 0, m1: 0, d90: 0 };
+      if (method === "PUT") {
+        saved = true;
+        return { ...data, current, history: [current] };
+      }
+      return data;
+    });
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Thêm đối tác" }));
     fireEvent.change(screen.getByLabelText("Mã số thuế"), { target: { value: direct.taxCode } });
@@ -167,7 +176,8 @@ describe("Đối tác dịch vụ", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Mở tờ khai" }));
     fireEvent.click(screen.getByRole("button", { name: "Lưu vai trò" }));
     expect(await screen.findByText(/Đã lưu vai trò/)).toBeTruthy();
-    expect(requestV4Json).toHaveBeenNthCalledWith(5, "GET", "/api/v4/kpi-adjustments/customers");
+    expect(requestV4Json.mock.calls.filter(([method, path]) =>
+      method === "GET" && path === "/api/v4/kpi-adjustments/customers")).toHaveLength(2);
     expect(within(await screen.findByRole("table", { name: "Danh sách đối tác", hidden: true })).getByText(direct.name)).toBeTruthy();
   });
 });

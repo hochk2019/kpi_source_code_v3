@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Download, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import HqAgencyCatalogTab from "@/components/hq-agency-catalog/HqAgencyCatalogTab.jsx";
-import MstRoleProfileDialog from "@/components/mst-roles/MstRoleProfileDialog.jsx";
+import { PartnerProfileDialog } from "@/components/mst-roles/MstRoleProfileDialog.jsx";
 import { loadXlsx } from "@/lib/loadXlsx.js";
 import { localIsoDate } from "@/shared/localIsoDate.js";
 import { toast } from "@/shared/toast";
@@ -14,6 +14,15 @@ import { customerButton, customerInput, customerRole, findCustomers, useCustomer
 const filters = { all: "Tất cả đối tác", agency: "Đại lý", service: "Khách dịch vụ lẻ", unlisted: "Chưa phân loại" };
 const number = new Intl.NumberFormat("vi-VN");
 const pageSize = 25;
+
+function PartnerLink({ children, onClick, title }) {
+  return children ? (
+    <button type="button" title={title} onClick={onClick}
+      className="block min-h-9 w-full cursor-pointer rounded-sm py-1.5 text-left text-ds-accent-strong underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+      {children}
+    </button>
+  ) : "—";
+}
 
 function readFilters() {
   const params = new URLSearchParams(window.location.search);
@@ -192,31 +201,27 @@ export default function ServiceCustomersTab({ canEdit = false, currentUser = nul
                     ))}
                     <th scope="col" className="px-3 py-2 text-right font-medium">Khách qua đại lý</th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">Tờ qua đại lý · 90 ngày</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.slice((page - 1) * pageSize, page * pageSize).map((row) => (
-                    <tr key={row.id} className="border-t border-ds-border-subtle hover:bg-ds-surface-muted">
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">{row.taxCode || "—"}</td>
-                      <td className="max-w-sm break-words px-3 py-2 font-medium">{row.fullName || row.name}</td>
-                      <td className="max-w-40 break-words px-3 py-2">{row.shortName || "—"}</td>
-                      <td className="px-3 py-2">{customerRole(row)}</td>
-                      <td className="px-3 py-2">{row.scope}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{row.clients === null ? "—" : number.format(row.clients)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{row.volume === null ? "—" : number.format(row.volume)}</td>
-                      <td className="px-3 text-right">
-                        {row.kind === "unlisted" ? (
-                          <Button type="button" variant="ghost" className={customerButton}
-                            onClick={() => update({ catalog: row.name })}>{canManageHq ? "Bổ sung tên khai báo" : "Xem tên khai báo"}</Button>
-                        ) : (
-                          <Button type="button" variant="ghost" className={customerButton}
-                            onClick={() => openProfile({ ...row, name: row.fullName || row.name })}>Xem hồ sơ</Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {!rows.length && <tr><td colSpan={8} className="p-5 text-center text-ds-text-secondary">
+                  {rows.slice((page - 1) * pageSize, page * pageSize).map(row => {
+                    const name = row.fullName || row.name;
+                    const legacy = row.kind === "unlisted";
+                    const title = legacy ? (canManageHq ? "Bổ sung tên khai báo" : "Xem tên khai báo") : "Mở hồ sơ đối tác";
+                    const open = () => legacy ? update({ catalog: row.name }) : openProfile({ ...row, name });
+                    return (
+                      <tr key={row.id} className="border-t border-ds-border-subtle hover:bg-ds-surface-muted">
+                        <td className="whitespace-nowrap px-3 tabular-nums"><PartnerLink title={title} onClick={open}>{row.taxCode}</PartnerLink></td>
+                        <td className="max-w-sm break-words px-3 font-medium"><PartnerLink title={title} onClick={open}>{name}</PartnerLink></td>
+                        <td className="max-w-40 break-words px-3"><PartnerLink title={title} onClick={open}>{row.shortName}</PartnerLink></td>
+                        <td className="px-3 py-2">{customerRole(row)}</td>
+                        <td className="px-3 py-2">{row.scope}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{row.clients === null ? "—" : number.format(row.clients)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{row.volume === null ? "—" : number.format(row.volume)}</td>
+                      </tr>
+                    );
+                  })}
+                  {!rows.length && <tr><td colSpan={7} className="p-5 text-center text-ds-text-secondary">
                     Không có đối tác phù hợp.
                     {(query || kind !== "all") && <Button type="button" variant="link" onClick={() => update({ query: "", kind: "all", page: 1 })}>Bỏ lọc</Button>}
                   </td></tr>}
@@ -239,7 +244,12 @@ export default function ServiceCustomersTab({ canEdit = false, currentUser = nul
           update({ query: taxCode, kind: "all", page: 1 });
           reload();
         }} />}
-      {profile && <MstRoleProfileDialog profile={profile} onClose={() => setProfile(null)} onRoleSaved={reload} />}
+      {profile && <PartnerProfileDialog profile={profile} rows={rows} onClose={() => setProfile(null)} onRoleSaved={reload}
+        onSelect={row => {
+          openProfile({ ...row, name: row.fullName || row.name });
+          const nextPage = Math.floor(rows.indexOf(row) / pageSize) + 1;
+          if (nextPage !== page) update({ page: nextPage });
+        }} />}
     </section>
   );
 }

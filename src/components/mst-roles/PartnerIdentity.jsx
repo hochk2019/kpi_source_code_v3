@@ -1,10 +1,22 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { isoToDisplayDate } from "@/components/ui/date-input.utils";
 import { requestV4Json } from "@/lib/v4WriteRequest.js";
 import { customerInput } from "@/components/service-customers/customers.js";
 
-export function PartnerIdentity({ data, editing, setEditing, onSaved, onReload }) {
+export function NameHistory({ history }) {
+  return history?.length ? (
+    <details>
+      <summary className="cursor-pointer">Lịch sử tên ({history.length})</summary>
+      {history.map(row => <p className="break-words py-1 text-xs" key={row.revision}>
+        {row.fullName}{row.shortName ? " · " + row.shortName : ""} · {row.changedBy}
+        {row.revision !== "0" && " · " + new Date(row.changedAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+      </p>)}
+    </details>
+  ) : null;
+}
+
+export function PartnerIdentity({ data, editing, setEditing, onSaved, onReload, formOnly = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState("");
@@ -58,36 +70,39 @@ export function PartnerIdentity({ data, editing, setEditing, onSaved, onReload }
         </div>
       )}
       {notice && <p role="status" className="text-xs text-ds-success-text">{notice}</p>}
-      {!!history.length && <details>
-        <summary className="cursor-pointer">Lịch sử tên ({history.length})</summary>
-        {history.map(row => <p className="break-words py-1 text-xs" key={row.revision}>
-          {row.fullName}{row.shortName ? " · " + row.shortName : ""} · {row.changedBy}
-          {row.revision !== "0" && " · " + new Date(row.changedAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
-        </p>)}
-      </details>}
+      {!formOnly && <NameHistory history={history} />}
     </div>
   );
 }
 
-export function PartnerInsights({ mst }) {
+export function PartnerInsights({ mst, profileLayout = false }) {
+  const [opened, setOpened] = useState(false);
+  if (profileLayout) return <InsightsBody mst={mst} />;
+  return (
+    <details className="my-3 rounded-md bg-ds-surface-muted p-3" onToggle={event => { if (event.currentTarget.open) setOpened(true); }}>
+      <summary className="cursor-pointer font-medium">Tờ khai và dịch vụ</summary>
+      {opened && <InsightsBody mst={mst} />}
+    </details>
+  );
+}
+
+function InsightsBody({ mst }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  async function read() {
-    if (busy || data) return;
-    setBusy(true);
-    setFailed(false);
-    try { setData(await requestV4Json("GET", "/api/v4/mst-roles/" + mst + "/insights")); }
-    catch { setFailed(true); }
-    finally { setBusy(false); }
-  }
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    requestV4Json("GET", "/api/v4/mst-roles/" + mst + "/insights")
+      .then(result => { if (active) setData(result); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [mst, retry]);
   return (
-    <details className="my-3 rounded-md bg-ds-surface-muted p-3" onToggle={event => { if (event.currentTarget.open) void read(); }}>
-      <summary className="cursor-pointer font-medium">Tờ khai và dịch vụ</summary>
-      {busy && <p role="status">Đang tải…</p>}
-      {failed && <p role="alert">Không tải được thống kê. <Button variant="link" onClick={read}>Thử lại</Button></p>}
+    <>
+      {!data && !failed && <p role="status">Đang tải…</p>}
+      {failed && <p role="alert">Không tải được thống kê. <Button variant="link" onClick={() => { setFailed(false); setRetry(n => n + 1); }}>Thử lại</Button></p>}
       {data && <div className="mt-3 grid gap-2">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 rounded-md bg-ds-surface-muted p-3">
           {[["Tháng này", data.m0], ["Tháng trước", data.m1], ["90 ngày", data.d90]].map(([label, n]) =>
             <div key={label}><p className="text-xs text-ds-text-secondary">{label}</p><strong>{n} tờ</strong></div>)}
         </div>
@@ -97,6 +112,6 @@ export function PartnerInsights({ mst }) {
         {data.slips && <p>Phiếu thuê dịch vụ đã duyệt trong 90 ngày · {data.slips.count} phiếu · {data.slips.points.toLocaleString("vi-VN")} điểm</p>}
         {data.exclusions && <p>Giấy phép loại trừ theo đại lý · {data.exclusions.join(", ") || "Không có"}</p>}
       </div>}
-    </details>
+    </>
   );
 }

@@ -153,11 +153,85 @@ describe("Vai trò MST", () => {
     render(<ServiceCustomersTab canEdit />);
     expect(await screen.findByRole("columnheader", { name: "Vai trò" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Khách dịch vụ lẻ/ })).toBeTruthy();
-    fireEvent.click(await screen.findByRole("button", { name: "Xem hồ sơ" }));
-    const dialog = await screen.findByRole("dialog", { name: "Vai trò MST" });
+    fireEvent.click(await screen.findByRole("button", { name: mst }));
+    const dialog = await screen.findByRole("dialog", { name: "Hồ sơ đối tác" });
+    expect(within(dialog).queryByRole("button", { name: "Đối tác tiếp theo" })).toBeNull();
     fireEvent.click(await within(dialog).findByRole("button", { name: "Sửa vai trò" }));
     expect(within(dialog).getByRole("checkbox", { name: "Mở tờ khai" }).checked).toBe(false);
     expect(within(dialog).getByRole("checkbox", { name: "Dịch vụ khác" }).checked).toBe(true);
+  });
+
+  it("chuyển theo kết quả tìm trên mọi trang, bỏ tên HQ chưa có hồ sơ và khóa chuyển khi sửa", async () => {
+    const rows = Array.from({ length: 26 }, (_, i) => ({
+      id: "mst:" + i, name: "Dịch vụ mẫu " + i, taxCode: String(1000000000 + i), kind: "service",
+    }));
+    requestV4Json.mockImplementation(async (method, path) => {
+      if (path.endsWith("/customers")) return { items: [
+        { id: "hq", name: "Mẫu HQ", kind: "unlisted" }, ...rows, { ...agency, kind: "agency" },
+      ] };
+      if (path.endsWith("/partner-links")) return { counts: {}, volumes: {}, conflicts: [] };
+      if (path.endsWith("/insights")) return { m0: 2, m1: 1, d90: 5 };
+      const item = rows.find(row => path.endsWith("/" + row.taxCode));
+      if (!item) throw new Error("Không được mở dòng ngoài kết quả tìm");
+      return { ...data, current: { ...previous, opensDeclarations: false }, taxCode: item.taxCode, fullName: item.name, shortName: "ABC", hqLabel: "ABC" };
+    });
+    const oldUrl = location.href;
+    try {
+      render(<ServiceCustomersTab canEdit />);
+      fireEvent.change(await screen.findByLabelText("Tìm đối tác"), { target: { value: "mẫu" } });
+      fireEvent.click(await screen.findByRole("button", { name: rows[0].name }));
+      const dialog = within(await screen.findByRole("dialog", { name: "Hồ sơ đối tác" }));
+      expect(await dialog.findByText(rows[0].name, { selector: "p" })).toBeTruthy();
+      expect(dialog.getByText("1 / 26")).toBeTruthy();
+      expect(dialog.getByText("Khách dịch vụ lẻ")).toBeTruthy();
+      fireEvent.click(dialog.getByRole("button", { name: "Đối tác trước" }));
+      expect(await dialog.findByText(rows[25].name, { selector: "p" })).toBeTruthy();
+      expect(dialog.getByText("26 / 26")).toBeTruthy();
+      fireEvent.click(dialog.getByRole("button", { name: "Đối tác tiếp theo" }));
+      fireEvent.click(await dialog.findByRole("button", { name: "Sửa tên" }));
+      expect(dialog.queryByRole("button", { name: "Đối tác tiếp theo" })).toBeNull();
+      fireEvent.click(dialog.getByRole("button", { name: "Hủy" }));
+      fireEvent.click(dialog.getByRole("button", { name: "Sửa vai trò" }));
+      expect(dialog.queryByRole("button", { name: "Đối tác trước" })).toBeNull();
+      fireEvent.click(dialog.getByRole("button", { name: "Hủy" }));
+      expect(dialog.getByText("1 / 26")).toBeTruthy();
+      expect(dialog.getByRole("tab", { name: "Tờ khai và dịch vụ", selected: true })).toBeTruthy();
+      expect(await dialog.findByText("5 tờ")).toBeTruthy();
+      fireEvent.mouseDown(dialog.getByRole("tab", { name: "Lịch sử" }), { button: 0 });
+      expect(await dialog.findByRole("table", { name: "Lịch sử vai trò" })).toBeTruthy();
+      expect(requestV4Json.mock.calls.every(([method]) => method === "GET")).toBe(true);
+    } finally { window.history.replaceState({}, "", oldUrl); }
+  });
+
+  it("giữ bộ lọc khi xem khách, cập nhật danh sách đại lý sau khi đổi tên khách trong hồ sơ con", async () => {
+    const root = { ...agency, kind: "agency", id: "hq" };
+    let name = "Công ty Hoa";
+    requestV4Json.mockImplementation(async (method, path, body) => {
+      if (path.endsWith("/customers")) return { items: [root, { id: "2", name: "DV", taxCode: "0999111222", kind: "service" }] };
+      if (path.endsWith("/partner-links")) return { counts: {}, volumes: {}, conflicts: [] };
+      if (path.includes("/clients?")) return { includesLegacy: true, items: [{ taxCode: mst, name }] };
+      if (path.endsWith(root.taxCode)) return { ...data, ...root, fullName: root.name, isAgency: true, current: null, canManage: false };
+      if (path.endsWith("/insights")) return { m0: 0, m1: 0, d90: 0 };
+      if (method === "PUT") name = body.fullName;
+      return { ...data, fullName: name };
+    });
+    render(<ServiceCustomersTab canEdit />);
+    fireEvent.click(await screen.findByRole("button", { name: root.taxCode }));
+    const dialog = within(screen.getByRole("dialog", { name: "Hồ sơ đối tác" }));
+    const searchLabel = "Tìm khách theo tên hoặc MST";
+    fireEvent.change(await dialog.findByLabelText(searchLabel), { target: { value: "Hoa" } });
+    expect(dialog.queryByRole("button", { name: "Sửa tên" })).toBeNull();
+    fireEvent.click(await dialog.findByRole("button", { name }));
+    expect(dialog.queryByRole("button", { name: "Đối tác trước" })).toBeNull();
+    fireEvent.click(await dialog.findByRole("button", { name: "Về hồ sơ trước" }));
+    expect(dialog.getByLabelText(searchLabel).value).toBe("Hoa");
+    fireEvent.click(dialog.getByRole("button", { name }));
+    fireEvent.click(await dialog.findByRole("button", { name: "Sửa tên" }));
+    fireEvent.change(dialog.getByLabelText("Tên doanh nghiệp"), { target: { value: "Công ty Hoa Mới" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Lưu tên" }));
+    fireEvent.click(await dialog.findByRole("button", { name: "Về hồ sơ trước" }));
+    expect(await dialog.findByRole("button", { name: "Công ty Hoa Mới" })).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "Công ty Hoa" })).toBeNull();
   });
 
   it("mở hồ sơ bên thuê và tra khách theo ngày trong cùng hộp thoại", async () => {

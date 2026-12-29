@@ -1,5 +1,17 @@
 # Tiến độ
 
+## cng-q90s · Mở hồ sơ từ danh sách đối tác
+
+Bấm tên doanh nghiệp, MST hoặc tên viết tắt để mở hồ sơ mẫu A. Danh sách còn bảy cột. Với tên HQ chưa có MST, bấm tên mở đúng mục xem hoặc bổ sung tên khai báo theo quyền.
+
+Đã kiểm tra trên kho thử bằng tên, MST và tên viết tắt COREANA, phím Enter, nút chuyển nhanh và tên HQ cũ. Xác nhận bộ lọc còn nguyên khi quay lại danh sách. Không phát sinh thao tác ghi dữ liệu đối tác. Đợt phát hành chỉ thay dịch vụ web.
+
+## cng-gqhw · Hồ sơ đối tác
+
+Lan chọn mẫu A với điều hướng trước và sau của mẫu B. Dùng danh sách đã tìm và lọc, bỏ qua dòng chỉ mở được công cụ tên HQ. Đến cuối thì trở lại đầu. Khi chỉ có một hồ sơ, đang sửa hoặc đang ở hồ sơ liên quan thì ẩn nút chuyển. Không thay đổi quy tắc KPI hay cách lưu vai trò.
+
+Trên kho thử, mở COREANA ở nhóm 10 đại lý, chuyển từ 1 đến 10 và ngược lại. Bấm nhanh 3 lần đến 4, vị trí nút không đổi. Mở khách rồi quay lại giữ từ khóa. Kiểm tra thẻ hoạt động, lịch sử, hủy sửa tên và vai trò, lọc còn 1 hồ sơ. Kiểm tra 5 chiều rộng 360–1440 px. Không có yêu cầu ghi dữ liệu đối tác hay lỗi trang. Kiểm tra sao chép bằng bộ nhớ tạm mô phỏng. Kiểm thử tự động kiểm tra lưu tên ở hồ sơ con, làm mới hồ sơ cha, phân quyền và qua trang 25 dòng.
+
 ## Đánh giá dữ liệu Đối tác dịch vụ trên bản sao ngày 28/12/2026
 
 Đã đọc qua API, PostgreSQL chỉ đọc và kiểm tra bộ lọc trên trình duyệt. Có 39 mục, gồm 10 đại lý có MST, 29 tên HQ cũ thiếu MST và 0 khách lẻ. Trong 10 đại lý, 5 hồ sơ có vai trò theo ngày và 5 hiện theo danh mục HQ. Có 188 MST khách được đối chiếu giữa hai nguồn, gồm 163 chỉ HQ, 7 khớp, 15 chỉ vai trò mới và 3 cần xác minh. Trong nhóm chỉ HQ, 104 khách chưa quy được về MST đại lý, 93 khách không có tờ trong 90 ngày và một liên kết G&B trỏ về chính MST G&B. Có 20 MST thiếu hồ sơ trong tập đối chiếu.

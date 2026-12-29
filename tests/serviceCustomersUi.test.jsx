@@ -41,6 +41,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Danh mục khách dịch vụ", () => {
+  const initialUrl = window.location.href;
+  afterEach(() => window.history.replaceState({}, "", initialUrl));
   it("đối chiếu tên khi trùng MST và dùng lại hồ sơ mà không thay đổi vai trò", async () => {
     const onSaved = vi.fn();
     render(<NewCustomerDialog items={customers} onSaved={onSaved} />);
@@ -59,10 +61,36 @@ describe("Danh mục khách dịch vụ", () => {
     render(<ServiceCustomersTab canEdit />);
     expect(await screen.findByText(missing.name)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Thêm đối tác" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Xem tên khai báo" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: missing.name }).title).toBe("Xem tên khai báo");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "dai ly thang" } });
     expect(screen.getByText(agency.name)).toBeTruthy();
     expect(screen.queryByText(missing.name)).toBeNull();
+  });
+
+  it("mở cùng hồ sơ bằng MST, tên đầy đủ hoặc tên viết tắt trong bảng 7 cột", async () => {
+    const row = { ...agency, fullName: "Công ty TNHH Đại lý Thắng", shortName: "DLT" };
+    requestV4Json.mockImplementation(async (_method, path) => {
+      if (path.endsWith("/customers")) return { items: [row, missing] };
+      if (path.endsWith("/partner-links")) return { counts: {}, volumes: {}, conflicts: [] };
+      if (path.includes("/clients?")) return { items: [] };
+      return { ...row, today: "2026-12-29", isAgency: true, canManage: false, history: [], agencies: [] };
+    });
+    render(<ServiceCustomersTab canManageHq />);
+    await screen.findByText(row.fullName);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(7);
+    expect(screen.queryByRole("columnheader", { name: "Thao tác" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xem hồ sơ" })).toBeNull();
+    for (const name of [row.taxCode, row.fullName, row.shortName]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(await screen.findByRole("dialog", { name: "Hồ sơ đối tác" })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: "Sao chép MST " + row.taxCode })).toBeTruthy();
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    }
+    const legacy = screen.getByRole("button", { name: missing.name });
+    expect(legacy.title).toBe("Bổ sung tên khai báo");
+    fireEvent.click(legacy);
+    expect(new URLSearchParams(location.search).get("hqNames")).toBe(missing.name);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("chọn đúng tên hồ sơ MST khi công ty và đại lý trùng mã nhưng tên khác", async () => {

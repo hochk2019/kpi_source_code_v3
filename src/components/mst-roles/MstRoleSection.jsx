@@ -1,10 +1,13 @@
 import React, { useEffect, useId, useState } from "react";
+import { Building2, Copy, FileText, History, Pencil, SlidersHorizontal, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "@/shared/toast";
 import { DateInput } from "@/components/ui/date-input";
 import { isoToDisplayDate } from "@/components/ui/date-input.utils";
 import { requestV4Json } from "@/lib/v4WriteRequest.js";
 import MstAgencyClients from "./MstAgencyClients.jsx";
-import { PartnerIdentity, PartnerInsights } from "./PartnerIdentity.jsx";
+import { NameHistory, PartnerIdentity, PartnerInsights } from "./PartnerIdentity.jsx";
 
 const roleLabels = {
   direct: "Khách trực tiếp",
@@ -73,7 +76,7 @@ function RoleHistory({ entries, today }) {
   );
 }
 
-function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile, isAgency, defaults }) {
+function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile, isAgency, defaults, profileLayout }) {
   const payer = entry?.role === "via_agency" ? entry.agencyName || entry.agencyTaxCode
     : entry?.role === "agency" ? "Theo từng hồ sơ dịch vụ" : company;
   const payerField = entry?.agencyTaxCode && onOpenProfile ? (
@@ -81,11 +84,11 @@ function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile
       onClick={() => onOpenProfile({ taxCode: entry.agencyTaxCode, name: payer })}>{payer}</Button>
   ) : payer;
   const fields = entry ? [
-    ["Vai trò đang áp dụng", roleLabels[entry.role]],
+    profileLayout ? ["Phạm vi công việc", roleScope(entry)] : ["Vai trò đang áp dụng", roleLabels[entry.role]],
     [entry.allowDirect || entry.additionalAgencies?.length ? "Đại lý mặc định" : "Bên thuê Golden", payerField],
     ...(entry.additionalAgencies?.length ? [["Đại lý khác", entry.additionalAgencies.map(a => a.name).join(", ")]] : []),
     ...(entry.allowDirect ? [["Làm trực tiếp", "Có"]] : []),
-    ["Phạm vi công việc", roleScope(entry)],
+    ...(profileLayout ? [] : [["Phạm vi công việc", roleScope(entry)]]),
     ["Hiệu lực từ", isoToDisplayDate(entry.effectiveFrom)],
   ] : [];
   if (showHqAgencies && (!entry || hqAgencies?.length)) fields.push([entry ? "Đại lý gán theo cách cũ" : "Đại lý HQ dùng cho KPI", hqAgencies?.join(", ") || "Chưa gán đại lý HQ"]);
@@ -97,9 +100,9 @@ function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile
           : "Chưa phân loại vai trò. Hồ sơ vẫn sử dụng phân công và đại lý HQ hiện có."}
       </p>}
       {fields.length > 0 && (
-        <dl className="mt-2 grid gap-1.5">
+        <dl className={profileLayout ? "mt-3 grid gap-3 rounded-lg border border-ds-border-subtle bg-ds-surface-muted px-4 py-3 sm:grid-cols-[1fr_1.4fr_1fr]" : "mt-2 grid gap-1.5"}>
           {fields.map(([label, value]) => (
-            <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+            <div key={label} className={profileLayout ? "grid min-w-0 grid-cols-[2fr_3fr] gap-1 sm:block sm:even:border-x sm:even:border-ds-border-strong sm:even:px-4" : "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2"}>
               <dt className="text-ds-text-secondary">{label}</dt>
               <dd className="min-w-0 break-words font-medium">{value || "—"}</dd>
             </div>
@@ -107,6 +110,87 @@ function RoleDetails({ entry, company, hqAgencies, showHqAgencies, onOpenProfile
         </dl>
       )}
     </>
+  );
+}
+
+async function copyTaxCode(button, mst) {
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(mst);
+    else {
+      // HTTP trên mạng LAN có thể không có Clipboard API.
+      const selection = window.getSelection();
+      selection.selectAllChildren(button.querySelector("span"));
+      if (!document.execCommand("copy")) throw new Error();
+      selection.removeAllRanges();
+    }
+    toast.success("Đã sao chép MST.", { prefix: false });
+  } catch {
+    toast.error("Chưa sao chép được. Hãy chọn MST và sao chép thủ công.", { prefix: false });
+  }
+}
+
+function ProfileHeading({ data, company, editing, editName, editRole }) {
+  const name = data.fullName || data.name || company;
+  const serviceOnly = data.current?.role === "direct" && !data.current.opensDeclarations && data.current.handlesServices;
+  const label = serviceOnly ? "Khách dịch vụ lẻ" : roleLabels[data.current?.role] || (data.isAgency ? "Đại lý theo danh mục HQ"
+    : data.defaults?.handlesServices && !data.defaults.opensDeclarations ? "Khách dịch vụ lẻ" : "Chưa phân loại");
+  return (
+    <div className="mb-4 flex flex-wrap items-start gap-3">
+      <div className="hidden size-12 items-center justify-center rounded-xl bg-ds-surface-muted text-ds-accent-strong sm:flex">
+        <Building2 aria-hidden="true" size={25} />
+      </div>
+      <div className="min-w-0 flex-1 basis-64 break-words" aria-live="polite">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="min-w-0 text-xl font-semibold">{data.shortName || name}</h3>
+          <span className="rounded-md bg-ds-surface-muted px-2 py-1 text-xs font-semibold text-ds-accent-strong">{label}</span>
+        </div>
+        {data.shortName && <p className="mt-1 text-ds-text-secondary">{name}</p>}
+        <div className="flex flex-wrap items-center gap-x-2 text-ds-text-secondary">
+          MST
+          <button type="button" aria-label={"Sao chép MST " + data.taxCode} title="Sao chép MST"
+            className="inline-flex cursor-pointer items-center gap-1 py-1 font-medium text-ds-accent-strong hover:underline"
+            onClick={event => copyTaxCode(event.currentTarget, data.taxCode)}>
+            <span className="select-text">{data.taxCode}</span><Copy size={14} />
+          </button>
+          {data.hqLabel && data.hqLabel !== data.shortName && <span>Tên HQ dùng cho KPI · {data.hqLabel}</span>}
+        </div>
+      </div>
+      {data.canManage && !editing && <div className="flex flex-wrap gap-2">
+        {data.fullName && <Button type="button" size="sm" variant="outline" onClick={editName}><Pencil />Sửa tên</Button>}
+        <Button type="button" size="sm" onClick={editRole}><SlidersHorizontal />Sửa vai trò</Button>
+      </div>}
+    </div>
+  );
+}
+
+function ProfileTabs({ data, onOpenProfile }) {
+  const [count, setCount] = useState(null);
+  const agency = data.isAgency || data.current?.role === "agency";
+  const trigger = "flex cursor-pointer items-center justify-center gap-1.5 border-b-2 border-transparent py-3 text-xs font-semibold text-ds-text-secondary hover:text-ds-accent-strong focus-visible:outline-2 focus-visible:outline-ds-accent-ring data-[state=active]:border-ds-accent-strong data-[state=active]:text-ds-accent-strong sm:text-sm";
+  const icon = "hidden size-4 sm:block";
+  return (
+    <Tabs defaultValue={agency ? "clients" : "activity"} className="mt-3 min-w-0 gap-4" activationMode="manual">
+      <TabsList unstyled aria-label="Thông tin đối tác" className="flex gap-3 border-b border-ds-border-subtle sm:gap-7">
+        {agency && <TabsTrigger unstyled value="clients" className={trigger}>
+          <Users className={icon} />Khách qua đại lý
+          {count != null && <span className="rounded-md bg-ds-surface-muted px-1.5 text-xs">{count}</span>}
+        </TabsTrigger>}
+        <TabsTrigger unstyled value="activity" className={trigger}><FileText className={icon} />Tờ khai và dịch vụ</TabsTrigger>
+        <TabsTrigger unstyled value="history" className={trigger}><History className={icon} />Lịch sử</TabsTrigger>
+      </TabsList>
+      {agency && <TabsContent value="clients" forceMount className="min-w-0 data-[state=inactive]:hidden">
+        <MstAgencyClients mst={data.taxCode} today={data.today} onOpenProfile={onOpenProfile} profileLayout onCountChange={setCount} />
+      </TabsContent>}
+      <TabsContent value="activity" className="min-w-0 break-words">
+        <PartnerInsights mst={data.taxCode} profileLayout />
+        {data.hqLabel && <p className="mt-2">Tên HQ dùng cho KPI · {data.hqLabel}</p>}
+      </TabsContent>
+      <TabsContent value="history" className="grid min-w-0 gap-3">
+        <RoleHistory entries={data.history} today={data.today} />
+        <NameHistory history={data.nameHistory} />
+        {!data.history.length && !data.nameHistory?.length && <p className="text-ds-text-secondary">Chưa có lịch sử thay đổi.</p>}
+      </TabsContent>
+    </Tabs>
   );
 }
 
@@ -270,14 +354,22 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
 
 export default function MstRoleSection({
   mst, company, opensDeclarations = false, handlesServices = true, onOpenProfile, showHqAgencies = true, legacyAssignment, onRoleSaved,
+  onProfileEdit,
 }) {
   const heading = useId();
   const url = "/api/v4/mst-roles/" + encodeURIComponent(mst);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loadCount, setLoadCount] = useState(0);
-  const [editing, setEditing] = useState(false);
-  const [editingName, setEditingName] = useState(false);
+  const [editor, setEditor] = useState(null);
+  const editing = editor === "role";
+  const editingName = editor === "name";
+  const profileLayout = Boolean(onProfileEdit);
+  function edit(next) {
+    setEditor(next);
+    onProfileEdit?.(Boolean(next));
+    if (next) setNotice("");
+  }
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -291,8 +383,7 @@ export default function MstRoleSection({
   }, [url, mst, loadCount]);
 
   function reload() {
-    setEditing(false);
-    setEditingName(false);
+    edit(null);
     setError(null);
     setData(null);
     setLoadCount((count) => count + 1);
@@ -301,23 +392,26 @@ export default function MstRoleSection({
   async function save(intent) {
     const result = await requestV4Json("PUT", url, intent);
     setData(validateRoleData(result, mst));
-    setEditing(false);
+    edit(null);
     setNotice("Đã lưu vai trò từ ngày " + isoToDisplayDate(intent.effectiveFrom) + ".");
     onRoleSaved?.();
   }
 
   return (
-    <section aria-labelledby={heading} className="mb-5 min-w-0 text-sm text-ds-text-primary">
-      {data?.fullName && !editing && <PartnerIdentity data={data} editing={editingName} setEditing={setEditingName}
+    <section aria-labelledby={heading} className={(profileLayout ? "" : "mb-5 ") + "min-w-0 text-sm text-ds-text-primary"}>
+      {profileLayout && data && <ProfileHeading data={data} company={company} editing={editor}
+        editName={() => edit("name")} editRole={() => edit("role")} />}
+      {data?.fullName && !editing && (!profileLayout || editingName) && <PartnerIdentity data={data} editing={editingName}
+        formOnly={profileLayout} setEditing={active => edit(active ? "name" : null)}
         onReload={reload} onSaved={result => {
         setData(validateRoleData(result, mst));
-        setNotice("");
+        setNotice(profileLayout ? "Đã lưu tên." : "");
         onRoleSaved?.(result);
       }} />}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className={profileLayout ? "sr-only" : "flex flex-wrap items-center justify-between gap-2"}>
         <h3 id={heading} className="font-semibold">Quan hệ với Golden</h3>
-        {data?.canManage && !editing && !editingName && (
-          <Button type="button" size="sm" variant="outline" onClick={() => { setNotice(""); setEditing(true); }}>Sửa vai trò</Button>
+        {!profileLayout && data?.canManage && !editor && (
+          <Button type="button" size="sm" variant="outline" onClick={() => edit("role")}>Sửa vai trò</Button>
         )}
       </div>
       {error?.status === 501 ? (
@@ -332,17 +426,19 @@ export default function MstRoleSection({
       ) : editing ? (
         <EditRoleForm data={data} opensDeclarations={data.defaults?.opensDeclarations ?? opensDeclarations}
           handlesServices={data.defaults?.handlesServices ?? handlesServices}
-          onSave={save} onCancel={() => setEditing(false)} onReload={reload} />
-      ) : (
+          onSave={save} onCancel={() => edit(null)} onReload={reload} />
+      ) : profileLayout && editingName ? null : (
         <>
           <RoleDetails entry={data.current} company={data.name || company} hqAgencies={data.hqAgencies}
             isAgency={data.isAgency} defaults={data.defaults}
-            showHqAgencies={showHqAgencies} onOpenProfile={onOpenProfile} />
-          {(data.isAgency || data.current?.role === "agency") && (
-            <MstAgencyClients mst={mst} today={data.today} onOpenProfile={onOpenProfile} />
-          )}
-          <PartnerInsights key={data.current?.revision} mst={mst} />
-          <RoleHistory entries={data.history} today={data.today} />
+            showHqAgencies={showHqAgencies} onOpenProfile={onOpenProfile} profileLayout={profileLayout} />
+          {profileLayout ? <ProfileTabs key={data.current?.revision} data={data} onOpenProfile={onOpenProfile} /> : <>
+            {(data.isAgency || data.current?.role === "agency") && (
+              <MstAgencyClients mst={mst} today={data.today} onOpenProfile={onOpenProfile} />
+            )}
+            <PartnerInsights key={data.current?.revision} mst={mst} />
+            <RoleHistory entries={data.history} today={data.today} />
+          </>}
           {notice && <p role="status" className="mt-2 text-ds-success-text">{notice}</p>}
         </>
       )}
