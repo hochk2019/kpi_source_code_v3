@@ -9,7 +9,26 @@ const kinds = {
   cover: "Làm hộ", transmit: "Truyền hộ", draft: "Nháp hộ", provisional: "Truyền nháp hộ",
   review: "Cần xác minh", xml: "XML cần xem",
 };
-const sources = { suggestion: "Đề xuất", auto: "Đã xử lý tự động", manual: "Đã xác minh", undo: "Đã hoàn tác" };
+const sources = {
+  pending: "Cần xử lý", suggestion: "Xử lý tại đây", list: "Xử lý ở danh sách", additional: "Gợi ý thêm",
+  settled: "Đã chốt thủ công", manual: "Đã xác minh", auto: "Đã xử lý tự động", undo: "Đã hoàn tác",
+  edited: "Đã sửa tay", reviewed: "Đã rà soát", split: "Đã tự chia", preview: "Chỉ xem",
+};
+const decisionTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric",
+});
+
+function reviewLabel(item) {
+  const label = sources[item.source];
+  if (item.source === "settled") {
+    if (item.afterStaff && item.afterStaff !== item.staff) return label + " · Đã đổi người sau khi chốt";
+    if (item.decision === "keep") return label + " · Giữ người được gán";
+    return item.afterStaff ? label + " · Tính cho " + item.afterStaff : label;
+  }
+  if (["reviewed", "edited", "split", "list"].includes(item.source) ||
+    (item.decision && ["review", "xml"].includes(item.kind))) return label;
+  return [label, kinds[item.kind]].filter(Boolean).join(" · ");
+}
 const stages = [["draft", "Nhập nháp"], ["provisional", "Truyền nháp"], ["official", "Truyền chính thức"]];
 const emptyQuery = { from: "", to: "", mst: "", kind: "", source: "", previewSplit: "", page: 1 };
 
@@ -88,24 +107,32 @@ function ReviewCase({ item, onSaved, api }) {
     }
   };
   return <div className="space-y-2 border-t border-ds-border-subtle p-3 text-sm text-ds-text-secondary">
-    <p>{item.reason}</p>
-    <p>Phụ trách {item.assignee} · Đang tính cho {item.staff || "chưa gán"}
-      {item.target && item.source === "suggestion" ? " · Đề xuất tính cho " + item.target : ""}</p>
+    {item.reason ? <p>{item.reason}</p> : null}
+    {item.source === "list" ? <p className="font-medium text-ds-warning-text">
+      Quay lại Danh sách tờ khai, chọn tờ này rồi bấm “Xử lý lệch” để kiểm tra và chốt.
+    </p> : null}
+    {item.source === "additional" ? <p>Người đang nhận điểm đã khớp với đề xuất. Có thể bỏ qua nếu chỉ cần xử lý tờ lệch.</p> : null}
+    <p>Phụ trách {item.assignee || "chưa rõ"} · Đang tính cho {item.staff || "chưa gán"}
+      {item.target && ["suggestion","preview"].includes(item.source) ? " · Đề xuất tính cho " + item.target : ""}</p>
     <dl className="grid gap-2 sm:grid-cols-3">
       {stages.map(([id,label])=>{
         const entry = item.evidence?.[id];
         return <div key={id}><dt className="font-medium text-ds-text-primary">{label}</dt>
-          <dd>{entry?.person || "Chưa rõ"}{entry?.pc ? " · " + entry.pc : ""}</dd>
+          <dd>{entry?.person || (!entry?.pc ? "Chưa rõ" : "Máy " + entry.pc)}
+            {entry?.person && entry.pc ? " · " + entry.pc : ""}</dd>
           {entry?.at ? <dd className="text-xs">{formatDisplayDate(entry.at.slice(0,10))} {entry.at.slice(11,19)}</dd> : null}
         </div>;
       })}
     </dl>
     {item.evidence?.localDraftEditor ? <p>Có nhật ký sửa tại Golden của {item.evidence.localDraftEditor}.</p> : null}
     {item.decidedBy ? <p>KPI trước khi chốt {item.beforeStaff || "chưa gán"} · {item.decidedBy}
-      {item.decidedAt ? " · " + formatDisplayDate(String(item.decidedAt).slice(0,10)) : ""}</p> : null}
+      {item.decidedAt && Number.isFinite(Date.parse(item.decidedAt)) ? " · " + decisionTime.format(new Date(item.decidedAt)) : ""}</p> : null}
+    {item.afterStaff && item.afterStaff !== item.staff ? <p className="text-ds-warning-text">
+      Khi chốt, tờ này được tính cho {item.afterStaff}. Người đang nhận điểm đã thay đổi.
+    </p> : null}
     {item.legacy ? <p>Trước 01/12/2026 · chỉ xem bằng chứng.</p> : null}
     {item.split ? <p>MST đang chia theo người truyền. Xem người nhận điểm dự kiến trước khi đổi cách xử lý trong Gán MST.</p> : null}
-    {item.protected ? <p>Đã có dữ liệu rà soát hoặc quyết định khác. Bản ghi được bảo vệ khỏi ghi đè.</p> : null}
+    {item.protected ? <p>Chỉ xem. Không thể ghi đè quyết định hoặc dữ liệu đã được bảo vệ tại đây.</p> : null}
     {item.evidenceChanged ? <p className="text-ds-warning-text">Bằng chứng đã đổi kể từ lần chốt. Hãy kiểm tra các công đoạn trước khi điều chỉnh.</p> : null}
     {error ? <p role="alert" className="text-ds-destructive-text">{error}</p> : null}
     {item.canDecide ? <div className="flex flex-wrap gap-2">
@@ -134,7 +161,8 @@ function ReviewCase({ item, onSaved, api }) {
 }
 
 export default function OperatorReviewDialog({ open, onClose, onChanged, focusKey = "", previewMst = "", api = operatorReviewApi }) {
-  const initial = { ...emptyQuery, key:focusKey, mst:previewMst, previewSplit:previewMst ? "1" : "" };
+  const initial = { ...emptyQuery, source:focusKey || previewMst ? "" : "pending",
+    key:focusKey, mst:previewMst, previewSplit:previewMst ? "1" : "" };
   const [query,setQuery] = useState(initial);
   const [filters,setFilters] = useState(initial);
   const [selected,setSelected] = useState(focusKey);
@@ -160,16 +188,21 @@ export default function OperatorReviewDialog({ open, onClose, onChanged, focusKe
 
   const reload = useCallback(() => { setVersion(n=>n+1); setResult(null); setError(""); }, []);
   const update = (patch) => { setQuery({ ...filters, ...patch }); setResult(null); setError(""); };
-  const updateFilter = (key,value) => setFilters(prev => ({...prev,[key]:value}));
+  const updateFilter = (key,value) => setFilters(prev => {
+    const next = { ...prev, [key]:value };
+    if (key === "mst" && !value) next.previewSplit = "";
+    if (next.previewSplit !== prev.previewSplit) next.source = next.previewSplit ? "" : "pending";
+    return next;
+  });
   const shown = result?.items ?? [];
   const last = Math.ceil((result?.total || 0)/(result?.size || 30));
   const page = result?.page || 1;
   return <Dialog open={open} onOpenChange={value=>{if(!value)onClose?.()}}>
-    <DialogContent className="ds-dialog max-h-[88vh] overflow-y-auto sm:max-w-4xl">
+    <DialogContent className="ds-dialog max-h-[88vh] overflow-y-auto overscroll-contain sm:max-w-4xl">
       <DialogHeader>
         <DialogTitle>{previewMst ? "Xem trước cách tính theo công đoạn" : "Xử lý lệch ECUS"}</DialogTitle>
         <DialogDescription>{previewMst ? "MST " + previewMst + ". Đối chiếu người đang nhận điểm và người dự kiến." :
-          focusKey ? "Kiểm tra căn cứ và người được tính điểm." : "Xem người làm ở ba công đoạn và quyết định tính điểm cho từng tờ."}</DialogDescription>
+          focusKey ? "Kiểm tra căn cứ và người được tính điểm." : "Chọn “Tất cả” để xem cả lịch sử. “Gợi ý thêm” là những tờ đã đúng người nhận điểm."}</DialogDescription>
       </DialogHeader>
       {!focusKey && settings?.canManage ? <ReviewSettings api={api} initial={settings.settings} onSaved={reload} /> : null}
       {!focusKey && settings && !settings.canManage ? <p className="text-sm text-ds-text-secondary">Chế độ do quản trị viên cài đặt.</p> : null}
@@ -179,7 +212,9 @@ export default function OperatorReviewDialog({ open, onClose, onChanged, focusKe
         <label className="grid gap-1">Đến ngày<input type="date" className={fieldClass} value={filters.to} onChange={ev=>updateFilter("to",ev.target.value)}/></label>
         {!previewMst ? <label className="grid gap-1">Mã số thuế<input className={fieldClass} value={filters.mst} onChange={ev=>updateFilter("mst",ev.target.value.trim())}/></label> : null}
         <label className="grid gap-1">Trạng thái<select className={fieldClass} value={filters.source} onChange={ev=>updateFilter("source",ev.target.value)}>
-          <option value="">Tất cả</option>{Object.entries(sources).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+          <option value="">Tất cả</option>{Object.entries(sources)
+            .filter(([value])=>!filters.previewSplit || !["pending","list","additional","suggestion"].includes(value))
+            .map(([value,label])=><option key={value} value={value}>{label}</option>)}
         </select></label>
         <label className="grid gap-1">Công việc<select className={fieldClass} value={filters.kind} onChange={ev=>updateFilter("kind",ev.target.value)}>
           <option value="">Tất cả</option>{Object.entries(kinds).map(([value,label])=><option key={value} value={value}>{label}</option>)}
@@ -190,21 +225,27 @@ export default function OperatorReviewDialog({ open, onClose, onChanged, focusKe
       </form> : null}
       {error ? <p className="text-sm text-ds-destructive-text" role="alert">{error}</p> : null}
       {!result && !error ? <p className="text-sm text-ds-text-secondary">Đang tải…</p> : null}
-      {result && !shown.length && !error ? <p className="text-sm text-ds-text-secondary">Chưa có trường hợp phù hợp.</p> : null}
+      {result && !error && !focusKey ? <p role="status" className="text-xs text-ds-text-secondary">
+        {sources[query.source] || "Tất cả"} · {result.total} tờ
+        {result.from && result.to ? " · " + formatDisplayDate(result.from) + " – " + formatDisplayDate(result.to) : ""}
+      </p> : null}
+      {result && !shown.length && !error ? <p className="text-sm text-ds-text-secondary">
+        {query.source === "pending" ? "Không còn tờ cần xử lý theo bộ lọc này." : "Chưa có trường hợp phù hợp."}
+      </p> : null}
       {shown.length ? <div className="divide-y divide-ds-border-subtle rounded-md border border-ds-border-subtle">{shown.map(item=>
         <article key={item.key}>
           <button type="button" aria-expanded={selected === item.key}
             onClick={()=>setSelected(selected === item.key ? "" : item.key)}
             className="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2.5 text-left hover:bg-ds-surface-muted">
-            <span className="font-medium text-ds-text-primary">{item.no} · {item.company || item.mst}</span>
-            <span className="text-sm text-ds-text-secondary">{formatDisplayDate(item.day)} · {sources[item.source]} · {kinds[item.kind]}</span>
+            <span className="min-w-0 break-words font-medium text-ds-text-primary">{item.no} · {item.company || item.mst}</span>
+            <span className="text-sm text-ds-text-secondary">{formatDisplayDate(item.day)} · {reviewLabel(item)}</span>
           </button>
           {selected === item.key ? <ReviewCase key={item.token} item={item} api={api}
             onSaved={async()=>{reload();await onChanged?.()}}/> : null}
         </article>)}</div> : null}
       {last > 1 ? <div className="flex items-center gap-2 text-sm text-ds-text-secondary">
         <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={()=>update({ ...query,page:page-1 })}>Trang trước</Button>
-        <span>{page}/{last} · {result.total} tờ</span>
+        <span>{page}/{last}</span>
         <Button type="button" variant="outline" size="sm" disabled={page >= last} onClick={()=>update({ ...query,page:page+1 })}>Trang sau</Button>
       </div> : null}
     </DialogContent>

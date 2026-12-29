@@ -52,26 +52,66 @@ function verifiedPeople(e: OperatorEvidence) {
   return [...new Set([e.assignee,draft.person,localDraftEditor,provisional.person,official.person].filter(Boolean))];
 }
 
-function viewOf(e: OperatorEvidence, proposal: ReviewProposal | null, settings: ReviewSettings, previewSplit: boolean) {
+// Chốt từ danh sách tờ khai lưu decision nhưng không có review_meta.
+function reviewSource(e: OperatorEvidence, meta: ReviewMeta | null, preview: boolean) {
+  if (meta) return e.staff !== e.afterStaff || e.team !== e.afterTeam ? 'edited' : meta.source;
+  if (e.decision === 'keep' || e.decision === 'actual') return 'settled';
+  if (e.decision === 'auto') return 'split';
+  if (e.manual) return 'edited';
+  if (e.reviewed) return 'reviewed';
+  return preview || e.day < FIRST_REVIEW_DAY ? 'preview' : 'suggestion';
+}
+
+// Chỉ đọc cờ lệch như trang Tờ khai. Người thuộc tổ chỉ đếm tờ không được thêm vào lựa chọn tính KPI.
+async function listMismatches(db: PgTransactionClient, rows: OperatorEvidence[], roster: MachinesRoster) {
+  const candidates = rows.filter(e => !e.decision && !e.meta && !e.manual && !e.reviewed && !e.split &&
+    e.day >= FIRST_REVIEW_DAY);
+  const reasons = new Map<string,string>();
+  if (!candidates.length) return reasons;
+  const {rows: conflicts} = await db.query<{declaration_id:string; actual_staff:string}>(
+    "SELECT declaration_id, actual_staff FROM declaration_operator_view WHERE state='mismatch' AND declaration_id=ANY($1::text[])",
+    [candidates.map(e=>e.id)]);
+  const byId = new Map(conflicts.map(row=>[row.declaration_id,row.actual_staff]));
+  for (const e of candidates) {
+    const person = byId.get(e.id);
+    if (!person) continue;
+    reasons.set(e.id, roster.countOnlyOn?.(person,e.day)
+      ? person + ' thuộc tổ chỉ đếm tờ khai, không tính điểm KPI.'
+      : 'Trang Tờ khai ghi nhận lệch người làm. Chưa đủ căn cứ để chọn người nhận điểm tại đây.');
+  }
+  return reasons;
+}
+
+function viewOf(e: OperatorEvidence, context: {
+  settings: ReviewSettings; previewSplit: boolean; focused: boolean; mismatch?: string;
+}) {
+  const { settings, previewSplit, focused, mismatch } = context;
+  const proposal = classifyOperatorReview(e);
   const meta = e.meta as ReviewMeta | null;
-  if ((e.split && !previewSplit && !meta) || (!meta && ((settings.mode === 'off' && !previewSplit) || !proposal))) return null;
-  const caseKind = meta?.kind ?? proposal?.kind;
-  const source = meta?.source ?? 'suggestion';
-  const protectedCase = Boolean(e.reviewed || e.manual || e.ambiguous || (e.decision && !meta) ||
-    (meta && (e.staff !== e.afterStaff || e.team !== e.afterTeam)));
+  const decided = Boolean(meta || e.decision);
+  // Lịch sử chốt tay vẫn còn giá trị nếu chủ máy hoặc phân công sau đó thay đổi.
+  if (!decided && ((!proposal && !mismatch) || (!previewSplit && (e.split || settings.mode === 'off')))) return null;
+  if (!meta && e.decision === 'auto' && e.split && !previewSplit && !focused) return null;
+  const listOnly = Boolean(mismatch && !proposal);
+  const caseKind = meta?.kind ?? proposal?.kind ?? (listOnly ? 'review' : undefined);
+  const origin = reviewSource(e,meta,previewSplit);
+  const sameCredit = proposal?.target && proposal.target === e.staff && !mismatch;
+  const source = listOnly ? 'list' : origin === 'suggestion' && sameCredit ? 'additional' : origin;
+  const protectedCase = Boolean(e.reviewed || e.manual || e.ambiguous || (e.decision && !meta) || source === 'edited');
   const details = evidenceDetails(e);
   // jsonb đổi thứ tự khóa, so theo giá trị thay vì thứ tự đọc.
   const evidenceChanged = Boolean(meta && JSON.stringify(sortFields(meta.evidence)) !== JSON.stringify(sortFields(details)));
-  const canDecide = !protectedCase && !previewSplit && !e.split && Boolean(e.assignee) && e.day >= FIRST_REVIEW_DAY;
+  const canDecide = !listOnly && !protectedCase && !previewSplit && !e.split && Boolean(e.assignee) && e.day >= FIRST_REVIEW_DAY;
   const choices = verifiedPeople(e);
   return {
     key: e.key, no: e.no, day: e.day, mst: e.mst, company: e.company, isExport: e.isExport,
-    assignee: e.assignee, staff: e.staff, team: e.team, target: proposal?.target ?? '', kind: caseKind, source,
+    assignee: e.assignee, staff: e.staff, team: e.team, target: decided ? '' : proposal?.target ?? '', kind: caseKind, source,
     legacy: e.day < FIRST_REVIEW_DAY, split: e.split, protected: protectedCase, token: reviewToken(e),
-    reason: meta?.reason ?? proposal?.reason, evidence: details, evidenceChanged, choices,
+    reason: meta?.reason ?? (decided ? '' : proposal?.reason ?? mismatch), evidence: details, evidenceChanged, choices,
     canDecide, canUndo: canDecide && Boolean(meta && source !== 'undo'),
-    beforeStaff: meta ? e.beforeStaff : '', beforeTeam: meta ? e.beforeTeam : '',
-    decidedAt: meta ? e.decidedAt : null, decidedBy: meta ? e.decidedBy : null,
+    decision: e.decision, afterStaff: decided ? e.afterStaff : '',
+    beforeStaff: decided ? e.beforeStaff : '', beforeTeam: decided ? e.beforeTeam : '',
+    decidedAt: decided ? e.decidedAt : null, decidedBy: decided ? e.decidedBy : null,
   };
 }
 
@@ -105,14 +145,20 @@ export async function readOperatorReviewCases(
   const source = typeof params.source === 'string' ? params.source : '';
   const filter = typeof params.kind === 'string' ? params.kind : '';
   const rows = await readEvidence(db,roster,key ? { keys:[key] } : { from,to,mst });
+  const checkList = !showSplit && settings.mode !== 'off' && ['', 'pending', 'suggestion', 'additional', 'list'].includes(source);
+  const mismatches = checkList ? await listMismatches(db,rows,roster) : new Map<string,string>();
   const matches = rows
-    .map(e => viewOf(e,classifyOperatorReview(e),settings,showSplit))
+    .map(e => viewOf(e,{settings,previewSplit:showSplit,focused:Boolean(key),mismatch:mismatches.get(e.id)}))
     .filter(item => item !== null)
-    .filter(item => (!source || item.source === source) && (!filter || item.kind === filter));
+    .filter(item => {
+      if (filter && item.kind !== filter) return false;
+      if (source === 'pending') return item.source === 'suggestion' || item.source === 'list';
+      return !source || item.source === source;
+    });
   matches.sort((a,b) => b.day.localeCompare(a.day) || b.key.localeCompare(a.key));
   const size = 30;
   const current = Math.min(page,Math.max(1,Math.ceil(matches.length/size)));
-  return { items: matches.slice((current-1)*size,current*size), total: matches.length, page: current, size };
+  return { items: matches.slice((current-1)*size,current*size), total: matches.length, page: current, size, from, to };
 }
 
 type Change = { e: OperatorEvidence; staff: string; team: string; meta: ReviewMeta };

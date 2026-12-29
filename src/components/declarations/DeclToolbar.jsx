@@ -115,6 +115,8 @@ export default function DeclToolbar({
       onApplyParams(deletedActive ? { deleted: "", page: "" } : { deleted: "1", page: "" });
     } else if (value === "payers") {
       onOpenPayers?.();
+    } else if (value === "operatorReview") {
+      onOpenOperatorReview?.();
     } else if (value === "reload") {
       onReload();
     }
@@ -266,8 +268,6 @@ export default function DeclToolbar({
 
       <span className="grow" />
 
-      {onOpenOperatorReview ? <button type="button" className={BUTTON_CLASS} onClick={onOpenOperatorReview}>Xử lý lệch ECUS</button> : null}
-
       <select
         aria-label={TOOLS.menu}
         className={SELECT_CLASS}
@@ -275,6 +275,7 @@ export default function DeclToolbar({
         onChange={(event) => handleToolsChange(event.target.value)}
       >
         <option value="">{TOOLS.menu}</option>
+        {onOpenOperatorReview && <option value="operatorReview">Xử lý lệch ECUS</option>}
         {onOpenPayers && <option value="payers">Xác nhận bên thuê</option>}
         <option value="deleted">{deletedActive ? TOOLS.hideDeleted : TOOLS.showDeleted}</option>
         <option value="reload">{TOOLS.reloadList}</option>

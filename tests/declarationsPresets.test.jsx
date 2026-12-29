@@ -170,6 +170,27 @@ describe("bộ lọc đã lưu", () => {
 });
 
 describe("menu Công cụ", () => {
+  it("mở lại được Xử lý lệch ECUS từ Công cụ mà không còn nút riêng", () => {
+    const onOpenOperatorReview = vi.fn();
+    const onOpenPayers = vi.fn();
+    renderToolbar({ props: { onOpenOperatorReview, onOpenPayers } });
+    const tools = screen.getByRole("combobox", { name: "Công cụ" });
+    const option = screen.getByRole("option", { name: "Xử lý lệch ECUS" });
+    expect(tools.contains(option)).toBe(true);
+    expect(screen.queryByRole("button", { name: "Xử lý lệch ECUS" })).toBeNull();
+    for (let n = 1; n <= 2; n++) {
+      fireEvent.change(tools, { target: { value: option.value } });
+      expect(onOpenOperatorReview).toHaveBeenCalledTimes(n);
+      expect(tools.value).toBe("");
+    }
+    expect(onOpenPayers).not.toHaveBeenCalled();
+  });
+
+  it("không hiện Xử lý lệch ECUS khi thiếu quyền sửa tờ", () => {
+    renderToolbar();
+    expect(screen.queryByText("Xử lý lệch ECUS")).toBeNull();
+  });
+
   it("Hiện tờ khai đã xoá bật deleted=1 qua onApplyParams", () => {
     const onApplyParams = vi.fn();
     renderToolbar({ onApplyParams });

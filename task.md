@@ -1,5 +1,23 @@
 ## Handoff
 
+Goal — cng-8ru9. Chuyển Xử lý lệch ECUS vào Công cụ, commit cùng cng-9vu9 và cập nhật Docker KPI.
+Done when — Mở lại được từ menu, không mất tờ đã chọn, giữ phân quyền. Bản LAN chạy được trên cổng 5000, đối chiếu dữ liệu và báo cáo sau cập nhật.
+Open decisions — Lan yêu cầu cập nhật Docker. Không push. Không thay đổi nghiệp vụ cng-xrx3.
+Done — Xử lý lệch ECUS nằm trong Công cụ, giữ nguyên xử lý hàng loạt và quyền sửa.
+Verify — Trình duyệt 4180 mở hai lần, giữ cả hai tờ đã chọn, khách không thấy thao tác. Bộ kiểm thử 798 tệp đạt, hai bài cần PostgreSQL đã chạy riêng trên kho thử.
+Risk — Khi thay hai dịch vụ web và API có thể ngắt kết nối ngắn. Giữ nguyên PostgreSQL, proxy và cấu trúc 40.
+Decision — Phát hành cùng cng-9vu9. Không push và không ghi lại quyết định cũ.
+Next — Lưu kết quả đối chiếu LAN và 12 tháng KPI tại .prod/release-backups/20261229-1609-ecus-review.
+
+Goal — cng-9vu9. Tách tờ cần xử lý lệch ECUS khỏi lịch sử đã chốt và tờ chỉ xem.
+Done when — Kiểm tra tờ giữ người, đổi người, sửa tay, tự động và xem trước. So sánh danh sách, dữ liệu người nhận và KPI trên kho thử.
+Open decisions — Giữ nguyên quy tắc tính điểm, không đổi quyết định cũ, không triển khai.
+Done — Tách Cần xử lý, Gợi ý thêm và lịch sử. Đọc quyết định cũ, cảnh báo khi người nhận đã đổi và chỉ dẫn riêng cho tổ chỉ đếm tờ.
+Verify — Đạt 467 ca trong 26 tệp. Chromium 4180 kiểm tra 7 trang lịch sử, cảnh báo, mở lại, 4 kích thước, 2 giao diện và khách. Đối chiếu 193 quyết định cũ và 4 tờ lệch, dữ liệu và KPI hai tháng khớp. Xem .kiro/specs/service-and-operator-review/progress.md.
+Risk — Việc áp dụng lại MST cho quyết định giữ người cũ cần xem riêng trong cng-xrx3. Kho thử là bản chụp ngày 28/12.
+Decision — Chỉ sửa phân loại khi tra cứu. Theo yêu cầu Lan, đã gỡ kết nối GitNexus trong Codex dùng chung và kiểm tra bằng CodeGraph.
+Next — Lan thử cửa sổ ECUS trên 4180. Chưa commit, push hoặc cập nhật Docker.
+
 Goal — Commit cục bộ bản hồ sơ đối tác đã nghiệm thu và cập nhật KPI Docker trên cổng 5000.
 Done when — Có commit cục bộ, bản sao lưu PostgreSQL, hình ảnh Docker cũ để phục hồi và kết quả đối chiếu KPI trước sau.
 Open decisions — Lan đã yêu cầu cập nhật riêng Docker, không push. Phát hành phần đã nghiệm thu, giữ ba quan hệ cần đối chiếu để Lan xử lý theo nghiệp vụ.
@@ -1692,6 +1710,10 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-8ru9 nghiệm thu Công cụ và phát hành phần xử lý lệch ECUS.
+
+-- cng-9vu9 đã nghiệm thu bộ lọc xử lý lệch ECUS trên kpi_cutover. Việc tiếp theo cng-xrx3 chờ chốt nghiệp vụ.
 
 -- cng-0yvx đã nghiệm thu trên kpi_cutover. Xem .kiro/specs/mst-commercial-roles/progress.md. Chờ yêu cầu phát hành.
 

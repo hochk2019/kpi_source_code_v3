@@ -24,6 +24,10 @@ Sửa vai trò MST đã có trên kho thử. [Thiết kế và nghiệm thu](../
 
 Đã nghiệm thu cng-ssp6, cng-4lyl và cng-c9u9 trên môi trường thử. [Kết quả và điều kiện áp dụng](../.kiro/specs/service-and-operator-review/progress.md).
 
+Xử lý lệch ECUS cng-9vu9 tách hàng chờ khỏi lịch sử. [Đối chiếu theo từng số tờ](../.kiro/specs/service-and-operator-review/progress.md).
+
+- cng-xrx3 (P2) — Kiểm tra việc giữ người đã chốt theo cách cũ khi áp dụng lại MST. Cần thống nhất có giữ cố định người đã chốt hay theo phân công mới. Kiểm tra thêm trường hợp đồng bộ và chốt cùng lúc. Chưa đổi quy tắc hoặc dữ liệu.
+
 ## Hiệu năng Báo cáo KPI 25/12/2026
 
 Ba bản sửa cho nút Tải lại, phần chi tiết lồng và kỳ rỗng đã qua nghiệm thu theo phiếu `cng-utkz`. Phương án tổng hợp theo tháng còn để sau. [Số đo trên kho thử](report-performance-2026-12-25.md).
