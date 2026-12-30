@@ -1,8 +1,9 @@
 import React from "react";
 
+import { isoToDisplayDate } from "@/components/ui/date-input.utils";
 import { cn } from "@/lib/utils";
 import { MST_PERIODS_COPY, fillCopyTemplate } from "./mstPeriodsCopy.js";
-import { rangeText } from "./model/periodDisplay.js";
+import { isPeriodRunningOn, rangeText } from "./model/periodDisplay.js";
 
 const copy = MST_PERIODS_COPY;
 const EMPTY_MARK = copy.panel.periodLines.empty;
@@ -14,14 +15,12 @@ function PeriodAction({ children, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="text-left text-sm font-medium text-ds-text-secondary hover:text-ds-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
+      className="min-h-8 text-left text-sm font-medium text-ds-text-secondary hover:text-ds-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring pointer-coarse:min-h-11"
     >
       {children}
     </button>
   );
 }
-
-const personLine = (template, value) => fillCopyTemplate(template, { name: value || EMPTY_MARK });
 
 const gapRangeText = (gap) => rangeText({ effective_from: gap?.from ?? "", effective_to: gap?.to ?? "" });
 
@@ -49,35 +48,44 @@ function buildTimelineItems(periods, gaps) {
   return items;
 }
 
-function PeriodBlock({ period, canEdit, onEditPeriod, onEndPeriod, onDeletePeriod }) {
+function PeriodBlock({ period, today, canEdit, onEditPeriod, onEndPeriod, onDeletePeriod }) {
   const declarations = period.declarations ?? { total: 0, unassigned: 0 };
   const isOpenEnded = !period.effective_to;
+  const active = isPeriodRunningOn(period, today) && Boolean(period.person_import || period.person_export);
+  const upcoming = Boolean(today && period.effective_from > today);
+  const range = upcoming && isOpenEnded ? `Từ ${isoToDisplayDate(period.effective_from)}` : rangeText(period);
 
   return (
-    <li data-testid="mst-period-block" className="relative">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "absolute top-[7px] -left-[22px] h-2.5 w-2.5 rounded-full",
-          isOpenEnded ? "bg-ds-success" : "bg-ds-border-strong",
-        )}
-      />
-      <div className="text-sm font-semibold text-ds-text-primary">{rangeText(period)}</div>
-      <div className="mt-1 space-y-0.5 text-sm leading-5 text-ds-text-secondary">
-        <div>{personLine(copy.panel.periodLines.importPerson, period.person_import)}</div>
-        <div>{personLine(copy.panel.periodLines.exportPerson, period.person_export)}</div>
-        <div>{fillCopyTemplate(copy.panel.periodLines.team, { team: period.team || EMPTY_MARK })}</div>
-        <div className="tabular-nums">
-          {fillCopyTemplate(copy.panel.periodLines.declarations, { n: Number(declarations.total) || 0 })}
+    <li data-testid="mst-period-block" className={cn(
+      "rounded-lg border px-3 py-2.5",
+      active ? "border-ds-accent-strong/30 bg-ds-surface-muted" : "border-ds-border-subtle bg-ds-surface-card",
+    )}>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span className="text-sm font-semibold tabular-nums text-ds-text-primary">{range}</span>
+        {active && <span className="text-xs font-medium text-ds-accent-strong">Đang áp dụng</span>}
+        {upcoming && <span className="text-xs font-medium text-ds-warning-text">Chờ hiệu lực</span>}
+      </div>
+      <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
+        <div className="min-w-0">
+          <dt className="text-xs text-ds-text-secondary">Phụ trách nhập</dt>
+          <dd className="break-words font-medium text-ds-text-primary">{period.person_import || EMPTY_MARK}</dd>
         </div>
+        <div className="min-w-0">
+          <dt className="text-xs text-ds-text-secondary">Phụ trách xuất</dt>
+          <dd className="break-words font-medium text-ds-text-primary">{period.person_export || EMPTY_MARK}</dd>
+        </div>
+      </dl>
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-ds-text-secondary">
+        <span>{period.team || "Chưa có tổ"}</span>
+        <span>{fillCopyTemplate(copy.panel.periodLines.declarations, { n: Number(declarations.total) || 0 })}</span>
         {declarations.unassigned > 0 ? (
-          <div className="tabular-nums text-ds-warning-text">
+          <span className="text-ds-warning-text">
             {fillCopyTemplate(copy.panel.periodLines.unassigned, { n: declarations.unassigned })}
-          </div>
+          </span>
         ) : null}
       </div>
       {canEdit ? (
-        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+        <div className="mt-2 flex flex-wrap gap-x-3 border-t border-ds-border-subtle pt-0.5">
           <PeriodAction onClick={() => onEditPeriod?.(period)}>{copy.panel.actions.edit}</PeriodAction>
           {isOpenEnded ? (
             <PeriodAction onClick={() => onEndPeriod?.(period)}>{copy.panel.actions.end}</PeriodAction>
@@ -91,11 +99,7 @@ function PeriodBlock({ period, canEdit, onEditPeriod, onEndPeriod, onDeletePerio
 
 function GapItem({ gap }) {
   return (
-    <li className="relative">
-      <span
-        aria-hidden="true"
-        className="absolute top-[7px] -left-[21px] h-2 w-2 rounded-full border-2 border-ds-warning bg-ds-surface-overlay"
-      />
+    <li className="rounded-lg border border-ds-warning/40 bg-ds-warning-soft px-3 py-2">
       <p className="text-sm leading-5 text-ds-warning-text">
         {fillCopyTemplate(copy.panel.gap, {
           range: gapRangeText(gap),
@@ -109,6 +113,7 @@ function GapItem({ gap }) {
 export default function PeriodTimeline({
   periods = [],
   gaps = [],
+  today,
   canEdit = true,
   onEditPeriod,
   onEndPeriod,
@@ -120,12 +125,13 @@ export default function PeriodTimeline({
   );
 
   return (
-    <ol className="mt-2 ml-1.5 flex flex-col gap-3 border-l-2 border-ds-border-strong pl-4">
+    <ol className="mt-3 grid gap-2">
       {items.map((item) =>
         item.type === "period" ? (
           <PeriodBlock
             key={`period-${item.period.effective_from}-${item.period.effective_to}-${item.index}`}
             period={item.period}
+            today={today}
             canEdit={canEdit}
             onEditPeriod={onEditPeriod}
             onEndPeriod={onEndPeriod}

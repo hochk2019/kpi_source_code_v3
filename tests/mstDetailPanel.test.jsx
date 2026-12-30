@@ -158,6 +158,7 @@ describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
       await user.click(await screen.findByRole("checkbox", { name: "Chọn " + MST }));
       await user.click(await findRow());
       const dialog = within(await screen.findByRole("dialog", { name: new RegExp(MST) }));
+      await user.click(await dialog.findByRole("tab", { name: "Vai trò và đại lý" }));
       await user.click(await dialog.findByRole("button", { name: "Sửa vai trò" }));
       await user.click(dialog.getByLabelText("Mở tờ khai"));
       await user.click(dialog.getByRole("button", { name: "Lưu vai trò" }));
@@ -233,6 +234,9 @@ describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
     expect(blocks).toHaveLength(2);
     expect(blocks[0].textContent).toContain("15/07/2026 → nay");
     expect(blocks[1].textContent).toContain("01/01/2026 → 30/06/2026");
+    expect(within(blocks[0]).getByText("Đang áp dụng")).toBeTruthy();
+    expect(within(blocks[0]).getByText("Lê Thị Mai")).toBeTruthy();
+    expect(within(blocks[1]).queryByText("Đang áp dụng")).toBeNull();
 
     // D4/D5 đã nối các action ghi; action re-apply của D5 dùng được ngay (luồng của nó ở tests/mstReapplyDialog.test.jsx).
     expect(within(dialog).getByRole("button", { name: "Chuyển giao" })).toBeEnabled();
@@ -252,6 +256,52 @@ describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
     ).toBeTruthy();
   });
 
+  it("giai đoạn chưa tới ngày áp dụng được đánh dấu riêng", async () => {
+    const future = { ...DETAIL.periods[0], effective_from: "2026-12-01" };
+    getDetailMock.mockResolvedValue({ ...DETAIL, periods: [future, ...DETAIL.periods] });
+    setUrl(`/?tab=mst-hq&mst=${MST}`);
+    renderTab();
+    const dialog = within(await screen.findByRole("dialog", { name: new RegExp(MST) }));
+    expect(await dialog.findByText("Chờ hiệu lực")).toBeTruthy();
+    const blocks = dialog.getAllByTestId("mst-period-block");
+    expect(within(blocks[0]).getByText("Từ 01/12/2026")).toBeTruthy();
+    expect(within(blocks[0]).queryByText("Đang áp dụng")).toBeNull();
+    expect(within(blocks[1]).getByText("Đang áp dụng")).toBeTruthy();
+  });
+
+  it("quay lại từ hồ sơ bên thuê về tab vai trò và đọc lại tên bên thuê", async () => {
+    const user = userEvent.setup();
+    const agency = { taxCode: "0103440965", name: "G&B" };
+    const relation = { role: "via_agency", revision: "1", effectiveFrom: "2026-11-28",
+      agencyTaxCode: agency.taxCode, agencyName: agency.name, opensDeclarations: true, handlesServices: true };
+    const request = vi.spyOn(requests, "requestV4Json").mockImplementation(async (method, url) => {
+      if (method === "GET" && url === "/api/v4/mst-roles/" + MST) {
+        return { taxCode: MST, today: relation.effectiveFrom, current: relation, history: [relation], agencies: [] };
+      }
+      if (method === "GET" && url === "/api/v4/mst-roles/" + agency.taxCode) {
+        return { taxCode: agency.taxCode, today: relation.effectiveFrom, current: null, history: [], agencies: [] };
+      }
+      throw new Error("Ngoài hồ sơ vai trò");
+    });
+    try {
+      setUrl(`/?tab=mst-hq&mst=${MST}&mstView=profile`);
+      renderTab();
+      const panel = within(await screen.findByRole("dialog", { name: new RegExp(MST) }));
+      const history = await panel.findByText("Lịch sử vai trò", { selector: "summary" });
+      expect(history.parentElement.open).toBe(false);
+      await user.click(await panel.findByRole("button", { name: "G&B" }));
+      expect(panel.queryByRole("tablist")).toBeNull();
+      relation.agencyName = "G&B Việt Nam";
+      await user.click(panel.getByRole("button", { name: "Về hồ sơ trước" }));
+      const profileTab = panel.getByRole("tab", { name: "Vai trò và đại lý", selected: true });
+      expect(document.activeElement).toBe(profileTab);
+      expect(await panel.findByRole("button", { name: "G&B Việt Nam" })).toBeTruthy();
+      expect(searchParams().get("mstView")).toBe("profile");
+    } finally {
+      request.mockRestore();
+    }
+  });
+
   it("giai đoạn có unassigned=1 → hiện '1 chưa gán'", async () => {
     setUrl(`/?tab=mst-hq&mst=${MST}`);
     renderTab();
@@ -261,10 +311,17 @@ describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
   });
 
   it("history entries mới nhất trước, nhãn field đúng copy và nguồn import Excel rõ chữ", async () => {
+    const user = userEvent.setup();
     setUrl(`/?tab=mst-hq&mst=${MST}`);
     renderTab();
 
     const dialog = await screen.findByRole("dialog", { name: new RegExp(MST) });
+    const panel = within(dialog);
+    expect(await panel.findByRole("tab", { name: "Phân công", selected: true })).toBeTruthy();
+    expect(panel.queryByRole("heading", { name: "Lịch sử thay đổi" })).toBeNull();
+    await user.click(panel.getByRole("tab", { name: "Lịch sử" }));
+    expect(searchParams().get("mstView")).toBe("history");
+    expect(panel.queryByRole("button", { name: "Chuyển giao" })).toBeNull();
     await within(dialog).findByText("Lịch sử thay đổi");
 
     const text = dialog.textContent;
@@ -276,6 +333,18 @@ describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
     expect(text.indexOf("Phụ trách nhập đổi từ trống thành Lê Thị Mai")).toBeLessThan(
       text.indexOf("Nguồn: Tự thêm từ import Excel"),
     );
+  });
+
+  it("giữ đúng tab khi mở liên kết và bỏ tham số tab khi đóng hồ sơ", async () => {
+    const user = userEvent.setup();
+    setUrl(`/?tab=mst-hq&mst=${MST}&mstView=history`);
+    renderTab();
+    const panel = within(await screen.findByRole("dialog", { name: new RegExp(MST) }));
+    expect(await panel.findByRole("tab", { name: "Lịch sử", selected: true })).toBeTruthy();
+    await user.click(panel.getByRole("button", { name: "Đóng" }));
+    expect(searchParams().has("mstView")).toBe(false);
+    await user.click(await findRow());
+    expect(await screen.findByRole("tab", { name: "Phân công", selected: true })).toBeTruthy();
   });
 
   it("Esc → panel đóng, param mst biến mất và focus trở về hàng tương ứng", async () => {
@@ -321,6 +390,7 @@ describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
   });
 
   it("canEdit=false → panel vẫn đọc được nhưng không có nút action nào", async () => {
+    const user = userEvent.setup();
     setUrl(`/?tab=mst-hq&mst=${MST}`);
     renderTab({ canEdit: false });
 
@@ -337,5 +407,8 @@ describe("MstDetailPanel — panel chi tiết MST (D3)", () => {
     ]) {
       expect(within(dialog).queryAllByRole("button", { name })).toHaveLength(0);
     }
+    await user.click(within(dialog).getByRole("tab", { name: "Vai trò và đại lý" }));
+    expect(within(dialog).getByRole("region", { name: "Đại lý HQ (KPI)" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Gán đại lý…" })).toBeNull();
   });
 });

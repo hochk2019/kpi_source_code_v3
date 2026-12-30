@@ -276,6 +276,7 @@ const chooseAgency = async (user, dialog, label) => {
 const openAgencyDialog = async (user, item) => {
   await user.click(screen.getByRole("row", { name: new RegExp(item.mst) }));
   const panel = await screen.findByRole("dialog", { name: new RegExp(item.mst) });
+  await user.click(await within(panel).findByRole("tab", { name: "Vai trò và đại lý" }));
   await user.click(within(panel).getByRole("button", { name: "Gán đại lý…" }));
   return screen.findByRole("dialog", { name: `Gán đại lý cho MST ${item.mst}` });
 };
@@ -619,6 +620,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     await waitForRows();
     await user.click(screen.getByRole("row", { name: new RegExp(item.mst) }));
     const panel = await screen.findByRole("dialog", { name: item.mst });
+    await user.click(await within(panel).findByRole("tab", { name: "Vai trò và đại lý" }));
     const agency = await within(panel).findByRole("region", { name: /^Đại lý HQ/ });
     expect(within(agency).getByText(summary)).toBeTruthy();
     expect(within(agency).getByRole("button", { name: "Gán đại lý…" })).toBeTruthy();
@@ -634,6 +636,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     await waitForRows();
     await user.click(screen.getByRole("row", { name: new RegExp(PENDING_ITEM.mst) }));
     const panel = await screen.findByRole("dialog", { name: PENDING_ITEM.mst });
+    await user.click(await within(panel).findByRole("tab", { name: "Vai trò và đại lý" }));
     const agency = await within(panel).findByRole("region", { name: /^Đại lý HQ/ });
     expect(within(agency).getByText(/Tên khác trên tờ khai/)).toBeTruthy();
   });
@@ -646,6 +649,7 @@ describe("MstPeriods actions — Thêm/Gán/Chuyển giao (D4)", () => {
     await user.click(screen.getByRole("row", { name: new RegExp(ASSIGNED_ITEM.mst) }));
     const panel = await screen.findByRole("dialog", { name: new RegExp(ASSIGNED_ITEM.mst) });
     await within(panel).findByText("01/01/2026 → nay");
+    await user.click(within(panel).getByRole("tab", { name: "Vai trò và đại lý" }));
     await user.click(within(panel).getByRole("button", { name: "Gán đại lý…" }));
 
     const dialog = await screen.findByRole("dialog", { name: `Gán đại lý cho MST ${ASSIGNED_ITEM.mst}` });

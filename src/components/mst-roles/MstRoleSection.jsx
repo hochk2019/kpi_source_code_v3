@@ -30,15 +30,15 @@ function roleScope(entry) {
   return entry.handlesServices ? "Chỉ dịch vụ" : "—";
 }
 
-function RoleHistory({ entries, today }) {
+function RoleHistory({ entries, today, initiallyOpen = true }) {
   if (!entries.length) return null;
   const latestByDate = new Map();
   for (const entry of entries) {
     if (!latestByDate.has(entry.effectiveFrom)) latestByDate.set(entry.effectiveFrom, entry.revision);
   }
   return (
-    <details className="mt-3 min-w-0" open>
-      <summary className="cursor-pointer font-medium">Lịch sử vai trò</summary>
+    <details className="mt-3 min-w-0" open={initiallyOpen}>
+      <summary className="cursor-pointer rounded-md py-2 font-medium focus-visible:outline-2 focus-visible:outline-ds-accent-ring">Lịch sử vai trò</summary>
       <div className="mt-2 w-full min-w-0 overflow-x-auto rounded-md border border-ds-border-subtle" tabIndex={0}>
         <table aria-label="Lịch sử vai trò" className="w-full min-w-[420px] text-left text-xs">
           <thead className="bg-ds-surface-muted text-ds-text-secondary">
@@ -354,7 +354,7 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
 
 export default function MstRoleSection({
   mst, company, opensDeclarations = false, handlesServices = true, onOpenProfile, showHqAgencies = true, legacyAssignment, onRoleSaved,
-  onProfileEdit,
+  onProfileEdit, collapseRoleHistory = false,
 }) {
   const heading = useId();
   const url = "/api/v4/mst-roles/" + encodeURIComponent(mst);
@@ -444,7 +444,7 @@ export default function MstRoleSection({
               <MstAgencyClients mst={mst} today={data.today} onOpenProfile={onOpenProfile} />
             )}
             <PartnerInsights key={data.current?.revision} mst={mst} />
-            <RoleHistory entries={data.history} today={data.today} />
+            <RoleHistory entries={data.history} today={data.today} initiallyOpen={!collapseRoleHistory} />
           </>}
           {notice && <p role="status" className="mt-2 text-ds-success-text">{notice}</p>}
         </>

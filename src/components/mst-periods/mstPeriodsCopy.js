@@ -120,7 +120,7 @@ export const MST_PERIODS_COPY = deepFreeze({
     serviceReview: "MST chỉ làm dịch vụ nhưng đã có tờ khai. Kiểm tra tờ khai và phạm vi công việc trước khi phân công.",
     viewDeclarations: "Tìm tờ khai theo MST",
     sections: {
-      periods: "Giai đoạn",
+      periods: "Giai đoạn phụ trách",
       history: "Lịch sử thay đổi",
     },
     range: {
@@ -130,9 +130,6 @@ export const MST_PERIODS_COPY = deepFreeze({
     },
     gap: "Không có người phụ trách: {range}, {n} tờ khai",
     periodLines: {
-      importPerson: "Nhập: {name}",
-      exportPerson: "Xuất: {name}",
-      team: "Tổ: {team}",
       declarations: "{n} tờ khai",
       unassigned: "{n} chưa gán",
       empty: "—",

@@ -1,3 +1,11 @@
+## 30/12/2026 — Khung hồ sơ MST (cng-0n3q)
+
+- Phần đầu giữ tên, mã số thuế và trạng thái khi cuộn. Ba tab gồm Phân công, Vai trò và đại lý, Lịch sử.
+- Phân công đặt hai người phụ trách cạnh nhau. Dùng ngày máy chủ để phân biệt giai đoạn đang áp dụng và giai đoạn chờ hiệu lực. Giữ thứ tự giai đoạn, khoảng trống, quyền và các thao tác hiện hành.
+- Tab Vai trò và đại lý giữ dữ liệu bên thuê, đại lý HQ, tên, dịch vụ và lịch sử vai trò. Nút quay lại đọc lại thông tin hồ sơ gốc sau khi mở hồ sơ liên quan.
+- Dùng `mstView=profile` hoặc `mstView=history` để mở thẳng tab hồ sơ. Đóng khung hoặc chọn MST khác sẽ trở về tab Phân công.
+- Kiểm tra dữ liệu SAMHWA trên kho thử 4180 và API 5001. Kiểm tra tự động các thao tác ghi. Chờ Lan xem bản thử.
+
 ## 01/12/2026 — E1 nghiem thu trinh duyet + O1 + file mau + reapply theo giai doan — XONG (bead cng-itgs.13)
 
 

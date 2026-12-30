@@ -1,5 +1,14 @@
 ## Handoff
 
+Goal — cng-0n3q. Làm gọn khung chi tiết ở Gán MST.
+Done when — Nhìn ngay người phụ trách nhập và xuất. Vai trò, đại lý và lịch sử có chỗ xem riêng.
+Open decisions — Lan xem bố cục trên kho thử trước khi phát hành.
+Done — Cố định phần đầu và ba tab. Đánh dấu giai đoạn đang áp dụng theo ngày máy chủ. Giữ trạng thái thao tác khi chuyển tab và đọc lại tên bên thuê khi quay từ hồ sơ liên quan.
+Verify — 621 ca kiểm thử liên quan đạt. Đã mở SAMHWA 2300575073 trên 4180 với hai giao diện và bốn cỡ màn hình. API 5001 trả hai giai đoạn, bảy dòng lịch sử và liên kết HQ G&B.
+Risk — Kiểm tra trực tiếp trên trình duyệt ở quyền khách. Các thao tác sửa được kiểm tra tự động, không ghi hồ sơ SAMHWA.
+Decision — Mở mặc định tab Phân công. Lịch sử vai trò thu gọn trong tab Vai trò và đại lý.
+Next — Lan xem trên 4180. Chưa commit hay cập nhật Docker.
+
 Goal — cng-kv8r. Thiết kế gọn khung chi tiết tờ khai trên kho thử.
 Done when — Cố định phần đầu và ba tab, gom thông tin khai báo và phân công, cho mở biểu mẫu theo nhu cầu.
 Open decisions — Lan đã duyệt bản thử và yêu cầu commit chung với phần chọn đại lý, cập nhật Docker, giữ commit cục bộ.

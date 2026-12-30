@@ -31,6 +31,7 @@ describe('readMstPeriodsUrlState', () => {
       changed: '',
       page: 3,
       mst: '0101234567',
+      mstView: 'assignment',
       agency: '',
       handoverTo: '',
       handoverFrom: '',
@@ -48,6 +49,7 @@ describe('readMstPeriodsUrlState', () => {
       changed: '',
       page: 1,
       mst: '',
+      mstView: 'assignment',
       agency: '',
       handoverTo: '',
       handoverFrom: '',
@@ -57,6 +59,15 @@ describe('readMstPeriodsUrlState', () => {
   it('agency=new được giữ, giá trị khác bị loại', () => {
     expect(readMstPeriodsUrlState('?agency=new').agency).toBe('new');
     expect(readMstPeriodsUrlState('?agency=bogus').agency).toBe('');
+  });
+
+  it('chỉ giữ tab hồ sơ cho MST đang mở', () => {
+    setUrl('/?mst=0101234567&mstView=profile');
+    expect(writeMstPeriodsUrlState({ q: 'Vina' }).mstView).toBe('profile');
+    expect(writeMstPeriodsUrlState({ mst: '0101234568' }).mstView).toBe('assignment');
+    expect(searchParams().has('mstView')).toBe(false);
+    expect(readMstPeriodsUrlState('?mstView=history').mstView).toBe('assignment');
+    expect(readMstPeriodsUrlState('?mst=0101234567&mstView=other').mstView).toBe('assignment');
   });
 
   it('state lạ bị loại (tính như không có)', () => {

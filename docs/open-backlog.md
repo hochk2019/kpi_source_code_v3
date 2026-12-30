@@ -10,6 +10,8 @@
 
 ## Khách dịch vụ và thực hiện tờ khai
 
+Đã làm gọn khung chi tiết MST cng-0n3q trên kho thử. [Bố cục và cách mở từng tab](../.kiro/specs/mst-assignment-periods/progress.md).
+
 Đã đưa khung chi tiết tờ khai mới lên kho thử cng-kv8r. [Bố cục và kết quả kiểm tra](../.kiro/specs/declarations-page-upgrade/progress.md).
 
 Đã nghiệm thu danh mục chọn đại lý chung và xem trước KPI cng-3nrc trên kho thử. [Luồng sửa từng tờ, gán hàng loạt và kết quả](../.kiro/specs/declarations-page-upgrade/progress.md).

@@ -625,6 +625,9 @@ export default function MstPeriodsTab({ currentUser, canEdit = true }) {
         <MstDetailPanel
           mst={urlState.mst}
           open
+          today={today}
+          activeView={urlState.mstView}
+          onViewChange={(mstView) => applyPatch({ mstView })}
           canEdit={canEdit}
           showCommercialRole={Boolean(currentUser)}
           roster={roster}

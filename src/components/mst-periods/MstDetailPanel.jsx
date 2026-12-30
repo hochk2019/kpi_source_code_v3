@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AskAbout } from "../ai-assistant/AskAbout.jsx";
-import { XIcon } from "lucide-react";
+import { ArrowLeftRight, Building2, History, Users, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MstRoleSection from "@/components/mst-roles/MstRoleSection.jsx";
 import { MstRoleProfileContent } from "@/components/mst-roles/MstRoleProfileDialog.jsx";
 import { useAppDialog } from "@/hooks/useAppDialog";
@@ -24,6 +25,12 @@ import MstOperatorSection from "./MstOperatorSection.jsx";
 
 const copy = MST_PERIODS_COPY;
 const errorText = (error) => error?.message || String(error || "");
+const views = [
+  { value: "assignment", label: "Phân công", icon: Users },
+  { value: "profile", label: "Vai trò và đại lý", icon: Building2 },
+  { value: "history", label: "Lịch sử", icon: History },
+];
+const viewFocus = "rounded-sm focus-visible:outline-2 focus-visible:outline-ds-accent-ring";
 
 const TONE_CLASSES = {
   success: "bg-ds-success-soft text-ds-success-text border-ds-success/30",
@@ -89,6 +96,9 @@ export default function MstDetailPanel({
   open,
   canEdit = true,
   showCommercialRole = false,
+  today,
+  activeView = "assignment",
+  onViewChange,
   roster = null,
   reloadToken = 0,
   onClose,
@@ -100,6 +110,9 @@ export default function MstDetailPanel({
   if (apiRef.current === null) apiRef.current = createMstPeriodsApi();
 
   const requestIdRef = useRef(0);
+  const bodyRef = useRef(null);
+  const profileTabRef = useRef(null);
+  const restoreProfileFocus = useRef(false);
   const [result, setResult] = useState({ status: "loading", data: null, error: null });
   const [periodDialog, setPeriodDialog] = useState(null);
   const [relatedRole, setRelatedRole] = useState(null);
@@ -130,7 +143,16 @@ export default function MstDetailPanel({
 
   useEffect(() => {
     setRelatedRole(null);
+    restoreProfileFocus.current = false;
   }, [mst, open]);
+
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    if (restoreProfileFocus.current && !relatedRole) {
+      profileTabRef.current?.focus();
+      restoreProfileFocus.current = false;
+    }
+  }, [mst, activeView, relatedRole]);
 
   useEffect(() => {
     if (open) load();
@@ -143,6 +165,10 @@ export default function MstDetailPanel({
   const detail = result.data?.mst === mst ? result.data : null;
   const hasPeriods = Boolean(detail?.periods?.length);
   const serviceOnly = isServiceOnlyMst(detail);
+  const agencyAssignment = detail && (
+    <AgencySection detail={detail} canEdit={canEdit}
+      onAssignAgency={() => onRequestAssign?.(mst, "agency")} />
+  );
 
   const closePeriodDialog = useCallback(() => setPeriodDialog(null), []);
 
@@ -198,147 +224,169 @@ export default function MstDetailPanel({
   return (
     <>
       <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose?.(); }}>
-      <DialogContent hideClose
-        className={cn(
-          "top-0 right-0 bottom-0 left-auto flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 border-l border-ds-border-subtle bg-ds-surface-overlay p-0 text-ds-text-primary shadow-[var(--ds-shadow-lg)] lg:w-[480px] [&>button]:hidden",
-          "data-[state=open]:slide-in-from-right-6 data-[state=closed]:slide-out-to-right-6 data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 data-[state=open]:duration-200 data-[state=closed]:duration-150 motion-reduce:animate-none",
-        )}
-      >
-        <div className="flex min-h-0 flex-1 flex-col">
-          <DialogClose asChild>
-            <button
-              type="button"
-              aria-label={copy.panel.close}
-              className="absolute top-3.5 right-4 inline-flex h-8 w-8 items-center justify-center rounded-md text-ds-text-muted opacity-80 transition-opacity hover:bg-ds-surface-muted hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring"
-            >
-              <XIcon className="size-4" aria-hidden="true" />
-            </button>
-          </DialogClose>
-          <div className="border-b border-ds-border-subtle px-5 py-4 pr-14">
-            <DialogTitle className="text-base font-semibold text-ds-text-primary">{mst}</DialogTitle>
-            {detail?.company ? (
-              <DialogDescription className="mt-1 text-sm text-ds-text-secondary">
-                {detail.company}
+        <DialogContent hideClose
+          className={cn(
+            "top-0 right-0 bottom-0 left-auto flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 border-l border-ds-border-subtle bg-ds-surface-overlay p-0 text-ds-text-primary shadow-[var(--ds-shadow-lg)] sm:max-w-[500px] [&>button]:hidden",
+            "data-[state=open]:slide-in-from-right-6 data-[state=closed]:slide-out-to-right-6 data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 data-[state=open]:duration-200 data-[state=closed]:duration-150 motion-reduce:animate-none",
+          )}
+        >
+          <div className="flex min-h-0 flex-1 flex-col">
+            <DialogClose asChild>
+              <button
+                type="button"
+                aria-label={copy.panel.close}
+                className="absolute top-3 right-3 inline-flex size-9 items-center justify-center rounded-md text-ds-text-secondary hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent-ring pointer-coarse:size-11"
+              >
+                <XIcon className="size-4" aria-hidden="true" />
+              </button>
+            </DialogClose>
+            <header className="shrink-0 py-4 pl-4 pr-14 sm:pl-5">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <DialogTitle className="font-mono text-lg font-semibold tabular-nums text-ds-text-primary">{mst}</DialogTitle>
+                {detail && <DetailStateBadge detail={detail} />}
+              </div>
+              <DialogDescription className={detail?.company
+                ? "mt-1 line-clamp-2 break-words text-sm font-medium text-ds-text-secondary"
+                : "sr-only"} title={detail?.company}>
+                {detail?.company || "Chi tiết MST"}
               </DialogDescription>
-            ) : null}
-            {detail ? (
-              <div className="mt-2">
-                <DetailStateBadge detail={detail} />
-              </div>
-            ) : null}
-          </div>
+            </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
-            {result.status === "loading" ? (
-              <p className="text-sm text-ds-text-secondary">{copy.loading}</p>
-            ) : null}
-
-            {result.status === "error" ? (
-              <div className="py-4" role="alert">
-                <p className="text-sm text-ds-text-primary">{copy.panel.error.text}</p>
-                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => load()}>
-                  {copy.panel.error.retry}
-                </Button>
-              </div>
-            ) : null}
-
-            {detail && relatedRole ? (
-              <MstRoleProfileContent key={relatedRole.taxCode} profile={relatedRole} onBack={() => setRelatedRole(null)} onRoleSaved={reloadAfterWrite} />
-            ) : detail ? (
-              <>
-                {detail.state === "review" ? (
-                  <div role="alert" className="mb-4 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
-                    <p>{copy.panel.serviceReview}</p>
-                    <a
-                      className="mt-1 inline-flex min-h-11 items-center font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring sm:min-h-8"
-                      href={`?section=operations&tab=import&importTab=list&range=all&q=${encodeURIComponent(mst)}`}
-                    >
-                      {copy.panel.viewDeclarations}
-                    </a>
-                  </div>
-                ) : detail.state === "not_required" ? (
-                  <p className="mb-3 text-sm text-ds-text-secondary">{copy.panel.serviceOnly}</p>
+            <Tabs value={activeView} onValueChange={onViewChange} activationMode="manual" className="min-h-0 flex-1 gap-0">
+              {detail && !relatedRole && (
+                <TabsList unstyled aria-label="Nội dung hồ sơ MST"
+                  className="flex shrink-0 gap-1 border-b border-ds-border-subtle px-3 sm:px-5">
+                  {views.map(({ value, label, icon }) => (
+                    <TabsTrigger key={value} value={value} unstyled ref={value === "profile" ? profileTabRef : undefined}
+                      className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2 text-sm font-medium text-ds-text-secondary hover:text-ds-text-primary focus-visible:outline-2 focus-visible:outline-ds-accent-ring data-[state=active]:border-ds-accent-strong data-[state=active]:text-ds-accent-strong pointer-coarse:min-h-11 sm:px-2.5">
+                      {React.createElement(icon, { className: "hidden size-4 shrink-0 min-[380px]:block", "aria-hidden": true })}
+                      {label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              )}
+              <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+                {result.status === "loading" ? (
+                  <p className="text-sm text-ds-text-secondary">{copy.loading}</p>
                 ) : null}
-                <AskAbout kind="mst" id={mst} />
-                {showCommercialRole ? (
-                  <MstRoleSection key={mst} mst={mst} company={detail.company} opensDeclarations={!serviceOnly} showHqAgencies={false}
-                    onOpenProfile={setRelatedRole} onRoleSaved={reloadAfterWrite}
-                    legacyAssignment={<AgencySection detail={detail} canEdit={canEdit}
-                      onAssignAgency={() => onRequestAssign?.(mst, "agency")} />} />
-                ) : <AgencySection
-                  detail={detail}
-                  canEdit={canEdit}
-                  onAssignAgency={() => onRequestAssign?.(mst, "agency")}
-                />}
-                {/* ecus-operator-attribution design 6.4: người truyền 90 ngày và chế độ chia. */}
-                {hasPeriods ? <MstOperatorSection mst={mst} canEdit={canEdit && !serviceOnly} /> : null}
 
-                {hasPeriods || detail.state === "pending" ? (
-                <section aria-labelledby="mst-periods-heading">
-                  <div className="flex items-center gap-3">
-                    <h3 id="mst-periods-heading" className="text-sm font-semibold text-ds-text-primary">
-                      {copy.panel.sections.periods}
-                    </h3>
-                    {canEdit && !serviceOnly ? (
-                      <div className="ml-auto flex items-center gap-2">
-                        {detail.state === "pending" ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2.5"
-                            onClick={() => onRequestAssign?.(mst, "assign")}
+                {result.status === "error" ? (
+                  <div className="py-4" role="alert">
+                    <p className="text-sm text-ds-text-primary">{copy.panel.error.text}</p>
+                    <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => load()}>
+                      {copy.panel.error.retry}
+                    </Button>
+                  </div>
+                ) : null}
+
+                {detail && relatedRole && (
+                  <MstRoleProfileContent key={relatedRole.taxCode} profile={relatedRole} onBack={() => {
+                    restoreProfileFocus.current = true;
+                    setRelatedRole(null);
+                  }} onRoleSaved={reloadAfterWrite} />
+                )}
+                {detail && (
+                  <>
+                    <TabsContent value="assignment" forceMount hidden={Boolean(relatedRole) || activeView !== "assignment"} className={viewFocus}>
+                      {detail.state === "review" ? (
+                        <div role="alert" className="mb-4 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
+                          <p>{copy.panel.serviceReview}</p>
+                          <a
+                            className="mt-1 inline-flex min-h-11 items-center font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ds-accent-ring sm:min-h-8"
+                            href={`?section=operations&tab=import&importTab=list&range=all&q=${encodeURIComponent(mst)}`}
                           >
-                            {copy.rowActions.assign}
-                          </Button>
-                        ) : null}
-                        {hasPeriods ? <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2.5"
-                          onClick={() => onRequestAssign?.(mst, "handover")}
-                        >
-                          {copy.panel.actions.handover}
-                        </Button> : null}
-                      </div>
-                    ) : null}
-                  </div>
-                  <PeriodTimeline
-                    periods={detail.periods}
-                    gaps={detail.gaps}
-                    canEdit={canEdit && !serviceOnly}
-                    onEditPeriod={(period) => setPeriodDialog({ type: "edit", period })}
-                    onEndPeriod={(period) => setPeriodDialog({ type: "end", period })}
-                    onDeletePeriod={handleDeletePeriod}
-                  />
-                  {canEdit && hasPeriods && !serviceOnly ? (
-                    <div className="mt-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={reapplyPreviewing}
-                        onClick={handleRequestReapply}
-                      >
-                        {copy.panel.actions.reapply}
-                      </Button>
-                    </div>
-                  ) : null}
-                </section>
-                ) : null}
+                            {copy.panel.viewDeclarations}
+                          </a>
+                        </div>
+                      ) : detail.state === "not_required" ? (
+                        <p className="mb-3 text-sm text-ds-text-secondary">{copy.panel.serviceOnly}</p>
+                      ) : null}
+                      {hasPeriods || detail.state === "pending" ? (
+                        <section aria-labelledby="mst-periods-heading">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 id="mst-periods-heading" className="text-sm font-semibold text-ds-text-primary">{copy.panel.sections.periods}</h3>
+                            {canEdit && !serviceOnly ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                {detail.state === "pending" ? (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="pointer-coarse:min-h-11"
+                                    onClick={() => onRequestAssign?.(mst, "assign")}
+                                  >
+                                    {copy.rowActions.assign}
+                                  </Button>
+                                ) : null}
+                                {hasPeriods ? <Button
+                                  type="button"
+                                  size="sm"
+                                  className="pointer-coarse:min-h-11"
+                                  onClick={() => onRequestAssign?.(mst, "handover")}
+                                >
+                                  <ArrowLeftRight className="size-4" aria-hidden="true" />
+                                  {copy.panel.actions.handover}
+                                </Button> : null}
+                              </div>
+                            ) : null}
+                          </div>
+                          {hasPeriods || detail.gaps?.length ? <PeriodTimeline
+                            periods={detail.periods}
+                            gaps={detail.gaps}
+                            today={serviceOnly || detail.state === "conflict" ? "" : today}
+                            canEdit={canEdit && !serviceOnly}
+                            onEditPeriod={(period) => setPeriodDialog({ type: "edit", period })}
+                            onEndPeriod={(period) => setPeriodDialog({ type: "end", period })}
+                            onDeletePeriod={handleDeletePeriod}
+                          /> : <p className="mt-2 rounded-lg border border-ds-border-subtle bg-ds-surface-muted px-3 py-3 text-sm text-ds-text-secondary">
+                            Chưa có giai đoạn phụ trách.
+                          </p>}
+                          {canEdit && hasPeriods && !serviceOnly ? (
+                            <div className="mt-3">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={reapplyPreviewing}
+                                onClick={handleRequestReapply}
+                              >
+                                {copy.panel.actions.reapply}
+                              </Button>
+                            </div>
+                          ) : null}
+                        </section>
+                      ) : null}
+                      {hasPeriods && (
+                        <div className="mt-4 border-t border-ds-border-subtle pt-3 empty:hidden">
+                          <MstOperatorSection mst={mst} canEdit={canEdit && !serviceOnly} />
+                        </div>
+                      )}
+                      <AskAbout kind="mst" id={mst} />
+                    </TabsContent>
 
-                <section aria-labelledby="mst-history-heading" className="mt-5">
-                  <h3 id="mst-history-heading" className="text-sm font-semibold text-ds-text-primary">
-                    {copy.panel.sections.history}
-                  </h3>
-                  <MstHistoryList entries={detail.history} />
-                </section>
-              </>
-            ) : null}
+                    <TabsContent value="profile" forceMount hidden={Boolean(relatedRole) || activeView !== "profile"} className={viewFocus}>
+                      {!relatedRole && (showCommercialRole ? (
+                        <MstRoleSection key={mst} mst={mst} company={detail.company} opensDeclarations={!serviceOnly}
+                          showHqAgencies={false} collapseRoleHistory onOpenProfile={setRelatedRole} onRoleSaved={reloadAfterWrite}
+                          legacyAssignment={agencyAssignment} />
+                      ) : agencyAssignment)}
+                    </TabsContent>
+
+                    <TabsContent value="history" className={viewFocus}>
+                      <section aria-labelledby="mst-history-heading">
+                        <h3 id="mst-history-heading" className="text-sm font-semibold text-ds-text-primary">
+                          {copy.panel.sections.history}
+                        </h3>
+                        {detail.history?.length ? <MstHistoryList entries={detail.history} />
+                          : <p className="mt-2 text-sm text-ds-text-secondary">Chưa có thay đổi phân công.</p>}
+                      </section>
+                    </TabsContent>
+                  </>
+                )}
+              </div>
+            </Tabs>
           </div>
-        </div>
-      </DialogContent>
+        </DialogContent>
       </Dialog>
 
       {periodDialog?.type === "edit" ? (
