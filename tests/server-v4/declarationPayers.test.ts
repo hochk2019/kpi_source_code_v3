@@ -68,6 +68,16 @@ describe('xác nhận bên thuê', () => {
     await expect(confirmPayers(changed, actor, { ...input, token: preview.token }, rules)).rejects.toMatchObject({ status: 409 });
     expect(changed.query).toHaveBeenLastCalledWith('ROLLBACK');
   });
+  it('giữ điểm phân luồng khi xem trước và xác nhận bên thuê', async () => {
+    const db = setup([{ ...row, customs_channel: 'vang' }] as typeof row[]);
+    const channelRules = { load: async () => {
+      const active = await rules.load();
+      return { ...active, ruleSet: { ...active.ruleSet, bonuses: { channel: { enabled: true, vang: 1.5 } } } };
+    } };
+    const preview = await previewPayers(db, actor, input, channelRules);
+    expect(preview).toMatchObject({ before: 6.5, after: 1.5, delta: -5 });
+    expect(db.query.mock.calls.find(([sql]) => sql.includes('FROM declarations d'))?.[0]).toContain('d.customs_channel');
+  });
   it('rà soát cả khi liên kết cũ thêm đại lý thứ hai, loại tờ nguồn vẫn khớp vai trò mới', async () => {
     const auto = { ...decision, state: 'agency', payerTaxCode: '0110161401', revision: 'legacy', rawAgency: 'FCL' };
     const existing = { ...row, agency: 'FCL', decision: auto };

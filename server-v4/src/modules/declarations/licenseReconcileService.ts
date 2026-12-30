@@ -56,6 +56,7 @@ const NO_RULE_SET_MESSAGE = 'Chưa có bộ quy tắc KPI đang áp dụng. Hãy
 const PREVIEW_STALE_MESSAGE = 'Dữ liệu đã thay đổi kể từ lúc xem trước. Hãy xem trước lại rồi đối chiếu.';
 // Hai câu ghi vào trường failed của tổng kết (R3.2, R3.5); giao diện tự ghép phần hướng dẫn phía sau.
 const RULES_UNREADABLE_FAILURE = 'Chưa đọc được bộ quy tắc KPI nên chưa đối chiếu giấy phép.';
+type ReconcilePreviewItem = Omit<ReconcileChange, 'agencyText'>;
 const RECONCILE_FAILURE = 'Máy chủ gặp lỗi khi đối chiếu giấy phép.';
 
 function emptySummary(rules: ActiveLicenseRules | null): ReconcileSummary {
@@ -133,17 +134,18 @@ export class LicenseReconcileService {
   async preview(
     scope: ReconcileScope,
     options: ReconcileRequestOptions,
-  ): Promise<{ summary: ReconcileSummary; sample: ReconcileChange[]; willChange: number }> {
+  ): Promise<{ summary: ReconcileSummary; sample: ReconcilePreviewItem[]; willChange: number }> {
     const rules = await this.requireRules();
     const summary = emptySummary(rules);
-    const sample: ReconcileChange[] = [];
+    const sample: ReconcilePreviewItem[] = [];
 
     await this.forEachPage(scope, toClassifyOptions(rules, options), async (plan, checked) => {
       addPage(summary, plan, checked);
       summary.changed += plan.willChange.length;
       summary.stamped += plan.willStamp.length;
       if (sample.length < SAMPLE_LIMIT) {
-        sample.push(...plan.willChange.slice(0, SAMPLE_LIMIT - sample.length));
+        const next = plan.willChange.slice(0, SAMPLE_LIMIT - sample.length);
+        sample.push(...next.map(({ agencyText: _agencyText, ...item }) => item));
       }
     });
 

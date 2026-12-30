@@ -10,6 +10,10 @@
 
 ## Khách dịch vụ và thực hiện tờ khai
 
+Đã đưa khung chi tiết tờ khai mới lên kho thử cng-kv8r. [Bố cục và kết quả kiểm tra](../.kiro/specs/declarations-page-upgrade/progress.md).
+
+Đã nghiệm thu danh mục chọn đại lý chung và xem trước KPI cng-3nrc trên kho thử. [Luồng sửa từng tờ, gán hàng loạt và kết quả](../.kiro/specs/declarations-page-upgrade/progress.md).
+
 cng-1idv · [Đối chiếu bên thuê theo ngày và xem trước điểm trên kho thử](../.kiro/specs/mst-commercial-roles/progress.md). Dữ liệu thật giữ nguyên đến khi có yêu cầu phát hành và xác nhận riêng trên từng nhóm tờ.
 
 Đã nghiệm thu mở hồ sơ trực tiếp từ danh sách cng-q90s. [Phạm vi và kết quả thử](../.kiro/specs/mst-commercial-roles/progress.md).

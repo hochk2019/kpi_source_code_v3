@@ -3,24 +3,16 @@ import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { createTeamRosterApi } from "../../team-roster/teamRosterApi.js";
-import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
 import { ASSIGN, fillCopy } from "../declarationsCopy.js";
-import { catalogAgencyLabels, rosterRefs } from "../model/rosterRefs.js";
+import { rosterRefs } from "../model/rosterRefs.js";
 
-// Dialog gán hàng loạt (design 7.6): một component hai mode — "staff" chọn nhân viên kèm
-// chú thích tổ theo ngày tờ khai, "agency" chọn đại lý. Giá trị rỗng nghĩa là "Bỏ gán".
-// Dialog chỉ chọn giá trị; việc gọi POST /bulk và câu kết quả là của thanh bulk (onSubmit
-// nhận value, ném lỗi ngược để hiện role="alert" và giữ dialog mở — mẫu ConfirmDeleteDialog).
-
-export default function AssignDialog({ open = false, mode = "staff", count = 0, onClose = () => {}, onSubmit = async () => {} }) {
+export default function AssignDialog({ open = false, count = 0, onClose = () => {}, onSubmit = async () => {} }) {
   const [value, setValue] = useState("");
   const [options, setOptions] = useState([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const isStaff = mode === "staff";
-  const title = fillCopy(isStaff ? ASSIGN.title : ASSIGN.titleAgency, { n: count });
-  const label = isStaff ? ASSIGN.staffLabel : ASSIGN.agencyLabel;
+  const title = fillCopy(ASSIGN.title, { n: count });
 
   useEffect(() => {
     if (!open) return;
@@ -30,15 +22,8 @@ export default function AssignDialog({ open = false, mode = "staff", count = 0, 
     let cancelled = false;
     const load = async () => {
       try {
-        if (isStaff) {
-          const payload = await createTeamRosterApi().getOverview();
-          if (cancelled) return;
-          setOptions(rosterRefs(payload).staffNames);
-        } else {
-          const payload = await createHqAgencyCatalogApi().list();
-          if (cancelled) return;
-          setOptions(catalogAgencyLabels(payload));
-        }
+        const payload = await createTeamRosterApi().getOverview();
+        if (!cancelled) setOptions(rosterRefs(payload).staffNames);
       } catch {
         if (!cancelled) setOptions([]);
       }
@@ -47,7 +32,7 @@ export default function AssignDialog({ open = false, mode = "staff", count = 0, 
     return () => {
       cancelled = true;
     };
-  }, [open, isStaff]);
+  }, [open]);
 
   const submit = async () => {
     setBusy(true);
@@ -68,7 +53,7 @@ export default function AssignDialog({ open = false, mode = "staff", count = 0, 
         <DialogTitle className="text-base font-semibold text-ds-text-primary">{title}</DialogTitle>
         <div className="flex flex-col gap-1">
           <label htmlFor="decl-assign-value" className="text-sm font-medium text-ds-text-primary">
-            {label}
+            {ASSIGN.staffLabel}
           </label>
           <select
             id="decl-assign-value"
@@ -84,7 +69,7 @@ export default function AssignDialog({ open = false, mode = "staff", count = 0, 
             ))}
           </select>
         </div>
-        {isStaff ? <p className="text-xs text-ds-text-muted">{ASSIGN.teamNote}</p> : null}
+        <p className="text-xs text-ds-text-muted">{ASSIGN.teamNote}</p>
         {error ? (
           <p role="alert" className="text-sm text-ds-destructive-text">
             {error}

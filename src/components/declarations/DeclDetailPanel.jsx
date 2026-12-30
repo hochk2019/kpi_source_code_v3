@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AskAbout } from "../ai-assistant/AskAbout.jsx";
-import { XIcon } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAppDialog } from "@/hooks/useAppDialog";
 import { toast } from "@/shared/toast";
 import { createDeclarationsApi } from "./declarationsApi.js";
 import { createTeamRosterApi } from "../team-roster/teamRosterApi.js";
-import { catalogAgencyLabels, rosterRefs } from "./model/rosterRefs.js";
+import { rosterRefs } from "./model/rosterRefs.js";
 import { amendmentSuffixOf } from "./model/rowView.js";
-import { createHqAgencyCatalogApi } from "@/lib/hqAgencyCatalogApi.js";
-import DeclChannelBadge from "./DeclChannelBadge.jsx";
+import DeclDetailOverview from "./DeclDetailOverview.jsx";
 import DeclNumber from "./DeclNumber.jsx";
 import DeclEditForm from "./DeclEditForm.jsx";
 import DeclHistoryTab from "./DeclHistoryTab.jsx";
@@ -20,13 +21,11 @@ import OperatorBlock from "./operator/OperatorBlock.jsx";
 import OperatorReviewDialog from "./operator/OperatorReviewDialog.jsx";
 import { OPERATOR_COPY, fillOperatorCopy } from "./operator/operatorCopy.js";
 import ConfirmDeleteDialog from "./dialogs/ConfirmDeleteDialog.jsx";
+import AgencyEditDialog from "./dialogs/AgencyEditDialog.jsx";
 import {
   BADGES,
   BULK,
-  COLUMNS,
-  FILTERS,
   PANEL,
-  RECONCILE,
   RESULT,
   SAVE,
   deleteResultMessage,
@@ -34,12 +33,18 @@ import {
   normalizeDeleteResult,
 } from "./declarationsCopy.js";
 
-// Panel chi tiết tờ khai (design 7.4): drawer phải 480px theo mẫu SlipDetailPanel — Radix
-// Dialog giữ focus trap và Escape. Mở theo tham số URL `decl`; tải GET /detail khi mở và
-// sau mỗi lần ghi. Danh mục nhân viên/tổ/đại lý nạp LƯỜI khi form hiện lần đầu, không theo
-// danh sách. Tab "Điểm KPI" do task C5 nối vào — ở C4 thanh tab có Thông tin và Lịch sử.
-
 const asText = (value) => (value === null || value === undefined || value === "" ? "" : String(value));
+const panelTabs = [
+  { key: "info", label: PANEL.tabInfo },
+  { key: "kpi", label: PANEL.tabKpi },
+  { key: "history", label: PANEL.tabHistory },
+];
+
+function checkSingleBulkResult(result) {
+  const failure = result?.failed?.[0];
+  if (failure) throw new Error(failure.message || "Không cập nhật được tờ khai");
+  if (Number(result?.skippedReviewed) > 0) throw new Error("Tờ khai đã được rà soát");
+}
 
 const ddmmyyyy = (value) => {
   const d = new Date(value);
@@ -47,44 +52,6 @@ const ddmmyyyy = (value) => {
   const pad = (n) => String(n).padStart(2, "0");
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
-
-function InfoRow({ label, children }) {
-  return (
-    <div className="flex gap-2 text-sm leading-6">
-      <span className="w-24 shrink-0 text-ds-text-secondary">{label}</span>
-      <span className="min-w-0 flex-1 text-ds-text-primary">{children}</span>
-    </div>
-  );
-}
-
-function LicenseChips({ row }) {
-  const codes = Array.isArray(row.licenseCodes) ? row.licenseCodes : [];
-  const excluded = Array.isArray(row.licenseExcludedCodes) ? row.licenseExcludedCodes : [];
-  const count = Number(row.license_count) || 0;
-  if (!count && !codes.length && !excluded.length) return <span>—</span>;
-  return (
-    <span className="flex flex-wrap items-center gap-1">
-      <span>{count || codes.length}</span>
-      {codes.map((code) => (
-        <span
-          key={code}
-          className="inline-flex rounded-full bg-ds-surface-muted px-2 py-0.5 text-xs font-medium text-ds-text-secondary"
-        >
-          {code}
-        </span>
-      ))}
-      {excluded.map((code) => (
-        <span
-          key={code}
-          title={PANEL.excludedTitle}
-          className="inline-flex rounded-full bg-ds-surface-muted px-2 py-0.5 text-xs font-medium text-ds-text-muted line-through"
-        >
-          {code}
-        </span>
-      ))}
-    </span>
-  );
-}
 
 export default function DeclDetailPanel({
   declKey = null,
@@ -95,6 +62,7 @@ export default function DeclDetailPanel({
   onDtabChange = () => {},
   onChanged = async () => {},
 }) {
+  const appDialog = useAppDialog();
   const apiRef = useRef(null);
   if (apiRef.current === null) apiRef.current = api ?? createDeclarationsApi();
   useEffect(() => {
@@ -108,8 +76,19 @@ export default function DeclDetailPanel({
   const [busy, setBusy] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [operatorReviewOpen, setOperatorReviewOpen] = useState(false);
+  const [agencyEditKey, setAgencyEditKey] = useState(null);
   const [refs, setRefs] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [draftDirty, setDraftDirty] = useState(false);
   const generationRef = useRef(0);
+  const discardPromptRef = useRef(false);
+  const editButtonRef = useRef(null);
+  const bodyRef = useRef(null);
+  const activeTab = panelTabs.some((tab) => tab.key === dtab) ? dtab : "info";
+
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [activeTab, editing, declKey]);
 
   const loadDetail = useCallback(async () => {
     if (!declKey) return;
@@ -129,6 +108,9 @@ export default function DeclDetailPanel({
     setDetail(null);
     setSaveError("");
     setReviewNotice("");
+    setAgencyEditKey(null);
+    setEditing(false);
+    setDraftDirty(false);
     setRefs(null);
     loadDetail();
   }, [loadDetail]);
@@ -139,42 +121,72 @@ export default function DeclDetailPanel({
   const assignOperator = useCallback(
     async (person) => {
       if (!declKey || !person) return;
+      setBusy(true);
       try {
-        await apiRef.current.bulk([declKey], { nhan_vien: person });
+        checkSingleBulkResult(await apiRef.current.bulk([declKey], { nhan_vien: person }));
         toast.success(fillOperatorCopy(OPERATOR_COPY.block.assigned, { name: person }), { prefix: false });
+        await loadDetail();
         await onChanged();
       } catch (error) {
         toast.error(error?.message || String(error || ""), { prefix: false });
+      } finally {
+        setBusy(false);
       }
     },
-    [declKey, onChanged],
+    [declKey, loadDetail, onChanged],
   );
   const deleted = Boolean(row?.deleted_at);
-  const showForm = canEdit && !deleted;
+  const canModify = canEdit && !deleted;
   const canReview = access?.canReviewRows === true && !deleted;
 
   // Danh mục cho các ô chọn: nạp một lần khi form hiện lần đầu (design 7.4).
   useEffect(() => {
-    if (!showForm || refs) return;
+    if (!canModify || !editing || refs) return;
     let cancelled = false;
     const load = async () => {
       try {
-        const [rosterPayload, agencyPayload] = await Promise.all([
-          createTeamRosterApi().getOverview(),
-          createHqAgencyCatalogApi().list(),
-        ]);
+        const rosterPayload = await createTeamRosterApi().getOverview();
         if (cancelled) return;
-        const { staffNames, teams } = rosterRefs(rosterPayload);
-        setRefs({ staffNames, teams, agencies: catalogAgencyLabels(agencyPayload) });
+        setRefs(rosterRefs(rosterPayload));
       } catch {
-        if (!cancelled) setRefs({ staffNames: [], teams: [], agencies: [] });
+        if (!cancelled) setRefs({ staffNames: [], teams: [] });
       }
     };
     load();
     return () => {
       cancelled = true;
     };
-  }, [showForm, refs]);
+  }, [canModify, editing, refs]);
+
+  const finishEditing = () => {
+    setDraftDirty(false);
+    setEditing(false);
+    window.requestAnimationFrame(() => editButtonRef.current?.focus());
+  };
+
+  const canDiscard = async () => {
+    if (!draftDirty) return true;
+    if (discardPromptRef.current) return false;
+    discardPromptRef.current = true;
+    try {
+      return await appDialog.confirm(
+        "Các thay đổi trên tờ khai chưa được lưu.",
+        { title: "Bỏ thay đổi trên tờ khai?", confirmLabel: "Bỏ thay đổi", cancelLabel: "Tiếp tục sửa" },
+      );
+    } finally {
+      discardPromptRef.current = false;
+    }
+  };
+
+  const requestClose = async () => {
+    if (!busy && await canDiscard()) onClose();
+  };
+
+  const cancelEditing = async () => {
+    if (!(await canDiscard())) return;
+    setSaveError("");
+    finishEditing();
+  };
 
   // Một lệnh ghi của panel: toast chỉ sau khi máy chủ trả lời; sau đó tải lại detail và
   // báo danh sách tải lại. Panel KHÔNG đóng — form đồng bộ lại theo dữ liệu mới.
@@ -194,7 +206,7 @@ export default function DeclDetailPanel({
     }
   };
 
-  // Lưu form: nhân viên/tổ/đại lý đi POST /bulk một key; số giấy phép đi PATCH (design 7.4).
+  // Lưu nhân viên/tổ qua POST /bulk một key; số giấy phép qua PATCH.
   const onSubmitForm = async (dirty) => {
     setBusy(true);
     setSaveError("");
@@ -202,9 +214,8 @@ export default function DeclDetailPanel({
       const textPatch = {};
       if ("nhan_vien" in dirty) textPatch.nhan_vien = dirty.nhan_vien;
       if ("team" in dirty) textPatch.team = dirty.team;
-      if ("agency" in dirty) textPatch.agency = dirty.agency;
       if (Object.keys(textPatch).length > 0) {
-        await apiRef.current.bulk([declKey], textPatch);
+        checkSingleBulkResult(await apiRef.current.bulk([declKey], textPatch));
       }
       if ("licenses" in dirty) {
         await apiRef.current.patchLicenses(declKey, { licenses: dirty.licenses });
@@ -212,6 +223,7 @@ export default function DeclDetailPanel({
       toast.success(SAVE.done, { prefix: false });
       await loadDetail();
       await onChanged();
+      finishEditing();
     } catch (err) {
       // 409 và mọi lỗi khác: giữ nguyên form, hiện câu Không lưu được kèm lý do máy chủ.
       setSaveError(err?.message ?? String(err));
@@ -283,182 +295,166 @@ export default function DeclDetailPanel({
 
   if (!declKey) return null;
 
-  const activeTab = ["info", "kpi", "history"].includes(dtab) ? dtab : "info";
   const monthParts = asText(row?.declared_at ?? row?.date).split("-");
 
   return (
     <>
-      <Dialog open onOpenChange={(next) => (!next ? onClose() : null)}>
+      <Dialog open onOpenChange={(next) => { if (!next) void requestClose(); }}>
         <DialogContent
-          hideClose
-          className="fixed inset-y-0 right-0 left-auto flex h-full w-full max-w-[480px] translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto rounded-none border-l border-ds-border-subtle bg-ds-surface-overlay p-5 text-ds-text-primary shadow-[var(--ds-shadow-lg)] sm:max-w-[480px]"
+          className={cn(
+            "top-0 right-0 bottom-0 left-auto flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 border-l border-ds-border-subtle bg-ds-surface-overlay p-0 text-ds-text-primary shadow-[var(--ds-shadow-lg)] sm:max-w-[480px]",
+            "data-[state=open]:slide-in-from-right-6 data-[state=closed]:slide-out-to-right-6 data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 data-[state=open]:duration-200 data-[state=closed]:duration-150 motion-reduce:animate-none",
+          )}
           aria-label={asText(row?.so_tk) || "Chi tiết tờ khai"}
+          aria-describedby={undefined}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <DialogTitle className="font-mono text-base font-semibold text-ds-text-primary">
-                {asText(row?.so_tk) ? (
-                  <DeclNumber number={asText(row.so_tk)} suffix={amendmentSuffixOf(row.so_tk, row.so_tk_full)} />
-                ) : "…"}
-              </DialogTitle>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-ds-text-secondary">
-                <span>{ddmmyyyy(row?.declared_at ?? row?.date)}</span>
-                {row?.company_name ? <span className="truncate">· {row.company_name}</span> : null}
+          <header className="shrink-0 px-4 pb-2 pt-4 pr-14 sm:px-5 sm:pr-14">
+            <DialogTitle className="font-mono text-lg font-semibold tabular-nums text-ds-text-primary">
+              {asText(row?.so_tk) ? (
+                <DeclNumber number={asText(row.so_tk)} suffix={amendmentSuffixOf(row.so_tk, row.so_tk_full)} />
+              ) : "Chi tiết tờ khai"}
+            </DialogTitle>
+            {row?.company_name && (
+              <p title={row.company_name} className="mt-1 line-clamp-2 break-words text-sm font-medium text-ds-text-primary">
+                {row.company_name}
+              </p>
+            )}
+            {row && (
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ds-text-secondary">
+                {row.mst && <span>MST <span className="font-mono">{row.mst}</span></span>}
+                {row.declared_at || row.date ? <span>Ngày khai <span className="tabular-nums">{ddmmyyyy(row.declared_at ?? row.date)}</span></span> : null}
+                {draftDirty && activeTab !== "info" && <span className="text-ds-warning-text">Chỉnh sửa chưa lưu</span>}
+              </div>
+            )}
+            {badges.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
                 {badges.map((badge) => (
-                  <span
-                    key={badge.key}
-                    className="inline-flex rounded-full bg-ds-surface-muted px-2 py-0.5 text-xs font-medium text-ds-text-secondary"
-                  >
+                  <span key={badge.key} className="rounded-full bg-ds-surface-muted px-2 py-0.5 text-xs font-medium text-ds-text-secondary">
                     {badge.text}
                   </span>
                 ))}
               </div>
-            </div>
-            <DialogClose asChild>
-              <button
-                type="button"
-                aria-label="Đóng"
-                className="rounded-md p-1 text-ds-text-secondary hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
-              >
-                <XIcon className="h-4 w-4" />
-              </button>
-            </DialogClose>
-          </div>
+            )}
+          </header>
 
-          <div className="mt-3 flex gap-1 border-b border-ds-border-subtle">
-            {[
-              { key: "info", label: PANEL.tabInfo },
-              { key: "kpi", label: PANEL.tabKpi },
-              { key: "history", label: PANEL.tabHistory },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => onDtabChange(tab.key)}
-                className={cn(
-                  "px-3 py-1.5 text-sm font-medium",
-                  activeTab === tab.key
-                    ? "border-b-2 border-ds-accent-strong text-ds-accent-strong"
-                    : "text-ds-text-secondary hover:text-ds-text-primary",
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <Tabs value={activeTab} onValueChange={onDtabChange} activationMode="manual" className="min-h-0 flex-1 gap-0">
+            <TabsList unstyled aria-label="Nội dung tờ khai" className="flex shrink-0 gap-1 border-b border-ds-border-subtle px-4 sm:px-5">
+              {panelTabs.map((tab) => (
+                <TabsTrigger
+                  unstyled
+                  key={tab.key}
+                  value={tab.key}
+                  className="min-h-9 border-b-2 border-transparent px-2.5 text-sm font-medium text-ds-text-secondary hover:text-ds-text-primary focus-visible:outline-2 focus-visible:outline-ds-accent-ring data-[state=active]:border-ds-accent-strong data-[state=active]:text-ds-accent-strong pointer-coarse:min-h-11"
+                >
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-          {loadError ? (
-            <p role="alert" className="mt-4 text-sm text-ds-destructive-text">
-              {loadError}
-            </p>
-          ) : null}
+            <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5">
+              {loadError && <p role="alert" className="mb-2 text-sm text-ds-destructive-text">{loadError}</p>}
+              {!row && !loadError && <p role="status" className="text-sm text-ds-text-secondary">Đang tải tờ khai…</p>}
 
-          {!row && !loadError ? <p className="mt-4 text-sm text-ds-text-muted">…</p> : null}
-
-          {row && !deleted ? <AskAbout kind="declaration" id={declKey} /> : null}
-          {row && activeTab === "info" ? (
-            <div className="mt-4 flex flex-col gap-1.5">
-              <InfoRow label={COLUMNS.company}>{row.company_name || "—"}</InfoRow>
-              <InfoRow label="MST">{row.mst || "—"}</InfoRow>
-              <InfoRow label={COLUMNS.type}>
-                {asText(row.customs_type_code)}
-                {row.customs_type_code ? " · " : ""}
-                {row.is_export ? FILTERS.kindExport : FILTERS.kindImport}
-              </InfoRow>
-              <InfoRow label={PANEL.channel}>
-                <DeclChannelBadge channel={row.customs_channel} />
-              </InfoRow>
-              <InfoRow label={COLUMNS.items}>{Number(row.item_count) || 0}</InfoRow>
-              <InfoRow label={COLUMNS.license}>
-                <LicenseChips row={row} />
-              </InfoRow>
-              <InfoRow label={COLUMNS.co}>{Number(row.co_line_count) ? `${row.co_line_count} dòng` : "—"}</InfoRow>
-              <InfoRow label={COLUMNS.staff}>
-                {asText(row.nhan_vien ?? row.staff_name_snapshot) || FILTERS.unassigned}
-                {asText(row.team ?? row.team_name_snapshot) ? ` · ${asText(row.team ?? row.team_name_snapshot)}` : ""}
-              </InfoRow>
-              <InfoRow label={COLUMNS.agency}>{row.payerState === "pending" ?
-                "Chờ xác nhận" + (row.payerSuggestion ? " · Gợi ý " + row.payerSuggestion : "") :
-                row.payerState === "direct" ? "Trực tiếp" : asText(row.agency ?? row.agency_text) || "—"}</InfoRow>
-              {row.payerState === "pending" && canEdit && <p className="text-xs text-ds-text-secondary">
-                {row.reviewed ? "Bỏ đánh dấu đã rà soát trước khi xác nhận bên thuê." : "Mở Công cụ → Xác nhận bên thuê trong danh sách tờ khai."}
-              </p>}
-              <InfoRow label="Đối chiếu">{RECONCILE[row.licenseReconcileState] ?? RECONCILE.current}</InfoRow>
-
-              <OperatorBlock row={row} canEdit={canEdit} onAssign={assignOperator} />
-              {canEdit && !deleted && row.operator ? (
-                <Button type="button" size="sm" variant="outline" onClick={() => setOperatorReviewOpen(true)}>Xem xử lý lệch ECUS</Button>
-              ) : null}
-
-              {row.late && row.late_arrival_at ? (
-                <p className="mt-2 rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
-                  {fillCopy(SAVE.lateNote, {
-                    date: ddmmyyyy(row.late_arrival_at),
-                    m: Number(monthParts[1]),
-                    yyyy: monthParts[0],
-                  })}
-                </p>
-              ) : null}
-
-              {reviewNotice ? <p role="alert" className="mt-2 text-sm text-ds-warning-text">{reviewNotice}</p> : null}
-              {saveError ? (
-                <p role="alert" className="mt-2 text-sm text-ds-destructive-text">
-                  {fillCopy(SAVE.error, { reason: saveError })}
-                </p>
-              ) : null}
-
-              {showForm || canReview ? (
+              {row && (
                 <>
-                  {showForm ? (
-                    <DeclEditForm
-                      row={row}
-                      staffNames={refs?.staffNames ?? []}
-                      teams={refs?.teams ?? []}
-                      agencies={refs?.agencies ?? []}
-                      busy={busy}
-                      onSubmit={onSubmitForm}
-                    />
-                  ) : null}
-                  <div className="mt-3 flex gap-2">
-                    {canReview ? (
-                      <Button type="button" variant="outline" disabled={busy} onClick={row.reviewed ? onUnreview : onReview}>
-                        {row.reviewed ? BULK.unreview : BULK.review}
-                      </Button>
-                    ) : null}
-                    {showForm ? (
-                      <Button type="button" variant="destructive" disabled={busy} onClick={() => setDeleteOpen(true)}>
-                        {PANEL.deleteOne}
-                      </Button>
-                    ) : null}
-                  </div>
+                  <TabsContent
+                    value="info"
+                    forceMount={editing || undefined}
+                    hidden={activeTab !== "info"}
+                    className="rounded-sm focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+                  >
+                    <div className="grid gap-3.5">
+                      {row.late && row.late_arrival_at && (
+                        <p className="rounded-md bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
+                          {fillCopy(SAVE.lateNote, { date: ddmmyyyy(row.late_arrival_at), m: Number(monthParts[1]), yyyy: monthParts[0] })}
+                        </p>
+                      )}
+                      {reviewNotice && <p role="alert" className="text-sm text-ds-warning-text">{reviewNotice}</p>}
+                      {saveError && !editing && (
+                        <p role="alert" className="text-sm text-ds-destructive-text">{fillCopy(SAVE.error, { reason: saveError })}</p>
+                      )}
+
+                      {editing && canModify ? (
+                        <DeclEditForm
+                          row={row}
+                          staffNames={refs?.staffNames ?? []}
+                          teams={refs?.teams ?? []}
+                          busy={busy}
+                          error={saveError}
+                          onDirtyChange={setDraftDirty}
+                          onCancel={cancelEditing}
+                          onSubmit={onSubmitForm}
+                        />
+                      ) : (
+                        <>
+                          <DeclDetailOverview row={row} busy={busy} onEditAgency={canModify ? () => setAgencyEditKey(declKey) : undefined} />
+                          <OperatorBlock row={row} canEdit={canModify} onAssign={assignOperator}
+                            onReview={canModify && row.operator ? () => setOperatorReviewOpen(true) : undefined} />
+                        </>
+                      )}
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="kpi" className="rounded-sm focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+                    <DeclKpiTab row={row} slips={detail?.slips ?? []} isGuest={detail?.eventsHidden === true} />
+                  </TabsContent>
+
+                  <TabsContent value="history" className="rounded-sm focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+                    <DeclHistoryTab events={detail?.events ?? []} eventsHidden={detail?.eventsHidden === true} />
+                  </TabsContent>
+                  {!deleted && !editing && <AskAbout kind="declaration" id={declKey} />}
                 </>
-              ) : null}
+              )}
+            </div>
 
-              {deleted && canEdit ? (
-                <div className="mt-3 flex gap-2">
-                  <Button type="button" variant="outline" disabled={busy} onClick={onRestore}>
-                    {RESULT.restore}
+            {row && activeTab === "info" && !editing && (canEdit || canReview) && (
+              <footer className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 border-t border-ds-border-subtle px-4 py-2.5 sm:px-5 [&_button]:pointer-coarse:min-h-11">
+                {canModify && (
+                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setDeleteOpen(true)}
+                    className="mr-auto text-ds-destructive-text">
+                    <Trash2 className="size-4" aria-hidden="true" />
+                    {PANEL.deleteOne}
                   </Button>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {row && activeTab === "kpi" ? (
-            <div className="mt-4">
-              <DeclKpiTab row={row} slips={detail?.slips ?? []} isGuest={detail?.eventsHidden === true} />
-            </div>
-          ) : null}
-
-          {row && activeTab === "history" ? (
-            <div className="mt-4">
-              <DeclHistoryTab events={detail?.events ?? []} eventsHidden={detail?.eventsHidden === true} />
-            </div>
-          ) : null}
+                )}
+                {canReview && (
+                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={row.reviewed ? onUnreview : onReview}>
+                    {row.reviewed ? BULK.unreview : BULK.review}
+                  </Button>
+                )}
+                {canModify && (
+                  <Button ref={editButtonRef} type="button" size="sm" disabled={busy} onClick={() => {
+                    setSaveError("");
+                    setReviewNotice("");
+                    setEditing(true);
+                  }}>
+                    <Pencil className="size-4" aria-hidden="true" />
+                    Chỉnh sửa
+                  </Button>
+                )}
+                {deleted && canEdit && (
+                  <Button type="button" size="sm" disabled={busy} onClick={onRestore}>{RESULT.restore}</Button>
+                )}
+              </footer>
+            )}
+          </Tabs>
         </DialogContent>
       </Dialog>
 
       <ConfirmDeleteDialog open={deleteOpen} count={1} onClose={() => setDeleteOpen(false)} onSubmit={onDelete} />
+      {canModify && declKey && agencyEditKey === declKey && (
+        <AgencyEditDialog
+          key={declKey}
+          ids={[declKey]}
+          mode="single"
+          api={apiRef.current}
+          onClose={() => setAgencyEditKey(null)}
+          onApplied={async () => {
+            toast.success("Đã lưu đại lý.", { prefix: false });
+            await loadDetail();
+            await onChanged();
+          }}
+        />
+      )}
       {operatorReviewOpen && declKey ? <OperatorReviewDialog key={declKey} open focusKey={declKey}
         onClose={() => setOperatorReviewOpen(false)} onChanged={async () => { await loadDetail(); await onChanged(); }} /> : null}
     </>

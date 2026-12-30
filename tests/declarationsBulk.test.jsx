@@ -8,19 +8,14 @@ import DeclBulkBar from "@/components/declarations/DeclBulkBar.jsx";
 // declarationsApi + licenseReconcileApi + hai client danh mục, truyền qua prop injection
 // ở seam của bar. Toast mock để đọc câu kết quả người dùng nhìn thấy.
 
-const { toastSuccess, toastError, rosterOverview, agencyList } = vi.hoisted(() => ({
+const { toastSuccess, toastError, rosterOverview } = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   rosterOverview: vi.fn(),
-  agencyList: vi.fn(),
 }));
 
 vi.mock("../src/components/team-roster/teamRosterApi.js", () => ({
   createTeamRosterApi: () => ({ getOverview: rosterOverview }),
-}));
-
-vi.mock("../src/lib/hqAgencyCatalogApi.js", () => ({
-  createHqAgencyCatalogApi: () => ({ list: agencyList }),
 }));
 
 vi.mock("../src/shared/toast.js", () => ({
@@ -70,10 +65,6 @@ beforeEach(() => {
       memberships: [],
     },
     canEdit: true,
-  });
-  // Shape thật của GET /api/v4/hq-agencies/catalog: tên dùng trên tờ khai là trường label (không có trường name).
-  agencyList.mockResolvedValue({
-    items: [{ id: "a1", taxCode: "0301234567", fullName: "Chi cục Hải quan Sài Gòn", shortName: "SG", label: "HQ Sài Gòn", usageCount: 3, needsReview: false }],
   });
 });
 
@@ -161,14 +152,31 @@ describe("DeclBulkBar", () => {
     expect(sentence).toBe("Đã gán 2 tờ khai.");
   });
 
-  it("gán đại lý gửi patch agency qua một POST /bulk", async () => {
-    const api = makeApi();
-    renderBar({ api });
+  it("gán hàng loạt chỉ lưu sau khi xác nhận điểm KPI xem trước", async () => {
+    const selection = { ids: KEYS, agencyKey: "mst:0301234567", mode: "bulk" };
+    const api = makeApi({
+      listManualAgencies: vi.fn().mockResolvedValue({ items: [
+        { key: "mst:0301234567", taxCode: "0301234567", name: "Đại lý mới", label: "Đại lý mới" },
+        { key: "hq:old", name: "Đại lý cũ", label: "Đại lý cũ" },
+      ] }),
+      previewAgencyEdit: vi.fn().mockResolvedValue({
+        token: "test", items: [], changed: 1, skippedReviewed: 1, before: 8, after: 5, delta: -3,
+      }),
+      applyAgencyEdit: vi.fn().mockResolvedValue({ changed: 1, skippedReviewed: 1 }),
+    });
+    const { onDone } = renderBar({ api });
     fireEvent.click(screen.getByRole("button", { name: "Gán đại lý" }));
-    const select = await screen.findByLabelText(/Đại lý/);
-    fireEvent.change(select, { target: { value: "HQ Sài Gòn" } });
-    fireEvent.click(screen.getByRole("button", { name: /Gán cho 2 tờ khai/ }));
-    await waitFor(() => expect(api.bulk).toHaveBeenCalledWith(KEYS, { agency: "HQ Sài Gòn" }));
+    await screen.findByRole("option", { name: /Đại lý mới.*0301234567/ });
+    expect(screen.getByRole("option", { name: /Đại lý cũ/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Đại lý"), { target: { value: selection.agencyKey } });
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước KPI" }));
+    expect(await screen.findByText("Bỏ qua 1 tờ đã rà soát.")).toBeTruthy();
+    expect(api.previewAgencyEdit).toHaveBeenCalledWith(selection);
+    expect(api.applyAgencyEdit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Lưu đại lý" }));
+    await waitFor(() => expect(api.applyAgencyEdit).toHaveBeenCalledWith({ ...selection, token: "test" }));
+    expect(api.bulk).not.toHaveBeenCalled();
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
   it("rà soát: gọi route review với keys, toast theo số updated, xong dọn chọn", async () => {

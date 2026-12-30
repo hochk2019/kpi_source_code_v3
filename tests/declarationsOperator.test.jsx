@@ -2,6 +2,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AppDialogProvider } from "@/hooks/useAppDialog";
 
 // D2 của spec ecus-operator-attribution (design 6.2): badge trạng thái người làm, hai số mới của
 // dải số, khối "Người truyền" trong panel. Mock đúng ranh giới mạng như test panel của đợt 1.
@@ -71,6 +72,7 @@ function renderPanel({ row = detailRow(), access = ACCESS_EDITOR, onChanged = vi
   apiStub.getDetail.mockResolvedValue({ ok: true, row, events: [], eventsHidden: false, slips: [] });
   render(
     <DeclDetailPanel declKey={KEY} dtab="info" access={access} onClose={vi.fn()} onDtabChange={vi.fn()} onChanged={onChanged} />,
+    { wrapper: AppDialogProvider },
   );
   return { onChanged };
 }
@@ -153,7 +155,12 @@ describe("Khối Người truyền trong panel (design 6.2)", () => {
     expect(within(block).getByText("Người truyền")).toBeTruthy();
     expect(block.textContent).toContain("Nguyễn Văn Học (máy MRHOC)");
     expect(block.textContent).toContain("khai chính thức");
-    expect(block.textContent).toContain("Khai chính thức: MRHOC 01/12/2026 17:13 · Khai tạm: MRHOC 15:24 · Nhập nháp: MRHOC (31 trường)");
+    const summary = within(block).getByText("Các bước khai trên ECUS");
+    expect(summary.closest("details").open).toBe(false);
+    await userEvent.click(summary);
+    expect(within(block).getByText("Khai chính thức: MRHOC 01/12/2026 17:13")).toBeTruthy();
+    expect(within(block).getByText("Khai tạm: MRHOC 15:24")).toBeTruthy();
+    expect(within(block).getByText("Nhập nháp: MRHOC (31 trường)")).toBeTruthy();
     expect(block.textContent).not.toContain("Tờ nhập từ XML");
   });
 
@@ -182,6 +189,17 @@ describe("Khối Người truyền trong panel (design 6.2)", () => {
     expect(apiStub.bulk).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(toastSuccess).toHaveBeenCalledWith("Đã gán tờ khai cho Nguyễn Văn Học.", { prefix: false });
+  });
+
+  it("báo đúng lỗi riêng của tờ khai khi gán theo người truyền", async () => {
+    apiStub.bulk.mockResolvedValue({ ok: true, changed: 0, failed: [{ key: KEY, message: "Không còn tờ khai này" }] });
+    const { onChanged } = renderPanel({
+      row: detailRow({ staff_name_snapshot: "", operator: operator({ state: "unassigned" }) }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Gán cho Nguyễn Văn Học" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Không còn tờ khai này", { prefix: false }));
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   it("khách: thấy khối, không có nút gán", async () => {

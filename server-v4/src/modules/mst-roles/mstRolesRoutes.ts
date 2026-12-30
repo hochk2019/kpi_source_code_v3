@@ -9,9 +9,14 @@ import { vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import { readPartnerLinks, reviewPartnerLinks, savePartnerNames } from './partnerLinks.js';
 import { readAgencyVolumes, readPartnerInsights } from './partnerInsights.js';
 import { confirmPayers, listPendingPayers, previewPayers } from './declarationPayers.js';
+import { applyAgencyEdit, listManualAgencies, previewAgencyEdit } from './manualAgencyEdits.js';
 import type { LicenseReconcileRules } from '../declarations/licenseReconcileService.js';
+import type { TeamRosterAsyncReader } from '../teams/teamRosterAsyncReader.js';
 
-export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, authStore: AuthStore, rules?: LicenseReconcileRules) {
+export function buildMstRolesRouter(
+  pool: PgTransactionPool | null | undefined, authStore: AuthStore, rules?: LicenseReconcileRules,
+  teams?: Pick<TeamRosterAsyncReader, 'readTeamRoster'>,
+) {
   const router = express.Router();
   const roles = pool ? new MstCommercialRoles(createPostgresMstRoleStore(pool)) : null;
 
@@ -54,6 +59,12 @@ export function buildMstRolesRouter(pool: PgTransactionPool | null | undefined, 
     router.get('/pending-payers', handle((_service, actor, req) => listPendingPayers(pool, actor, req.query)));
     router.post('/preview-payers', handle((_service, actor, req) => previewPayers(pool, actor, req.body, rules)));
     router.post('/confirm-payers', handle((_service, actor, req) => confirmPayers(pool, actor, req.body, rules)));
+  }
+  if (pool && rules && teams) {
+    const context = { rules, teams };
+    router.get('/agency-edits/catalog', handle((_service, actor) => listManualAgencies(pool, actor)));
+    router.post('/agency-edits/preview', handle((_service, actor, req) => previewAgencyEdit(pool, actor, req.body, context)));
+    router.post('/agency-edits/apply', handle((_service, actor, req) => applyAgencyEdit(pool, actor, req.body, context)));
   }
   router.post('/partners', handle((service, actor, req) => service.createPartner(actor, req.body)));
   router.get('/:mst/payer', handle((service, _actor, req) =>

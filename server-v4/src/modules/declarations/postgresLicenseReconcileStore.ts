@@ -62,14 +62,14 @@ const READ_CANDIDATES_BY_KEYS_SQL =
   READ_CANDIDATES_SELECT_SQL + `AND (${DECLARATION_KEY_SQL}) = ANY($3::text[]) ` + READ_CANDIDATES_TAIL_SQL;
 
 // Ghi số giấy phép + dấu + thời điểm cho mọi tờ của lô. Chốt chặn lần hai sau classify: không bao giờ
-// chạm tờ đã xóa, và tờ đã rà soát chỉ được ghi khi backfill ($5). RETURNING quyết định tờ nào thật sự
-// được ghi — hai bước sau (cờ loại trừ, sự kiện) chỉ làm trên các id trả về, nên một tờ vừa được rà
-// soát giữa lúc phân lớp và lúc ghi sẽ không bị đổi nửa chừng (R2.4).
+// chạm tờ đã xóa hoặc đổi đại lý. Tờ đã rà soát chỉ được ghi khi backfill ($5).
+// Hai bước sau (cờ loại trừ, sự kiện) chỉ áp dụng với các id thực sự được ghi.
 const UPDATE_DECLARATIONS_SQL =
   'UPDATE declarations d SET license_count = u.license_count, license_rule_stamp = $3, ' +
   'license_reconciled_at = $4::timestamptz ' +
-  'FROM unnest($1::text[], $2::int[]) AS u(id, license_count) ' +
+  'FROM unnest($1::text[], $2::int[], $6::text[]) AS u(id, license_count, agency_text) ' +
   'WHERE d.id::text = u.id AND d.deleted_at IS NULL AND (d.reviewed = FALSE OR $5::boolean) ' +
+  'AND d.agency_text = u.agency_text ' +
   'RETURNING d.id::text AS id';
 
 // Viết lại cờ loại trừ của từng mã: mỗi id một mảng JSON các mã bị loại trừ sau đối chiếu.
@@ -165,7 +165,7 @@ export class PostgresLicenseReconcileStore {
       declaration_no: text(row.declaration_no),
       declared_at: text(row.declared_at),
       tax_code: text(row.tax_code),
-      agency_text: text(row.agency_text),
+      agency_text: typeof row.agency_text === 'string' ? row.agency_text : '',
       reviewed: toBoolean(row.reviewed),
       license_count: toCount(row.license_count),
       source_codes: toCodes(row.source_codes),
@@ -188,6 +188,7 @@ export class PostgresLicenseReconcileStore {
         input.ruleStamp,
         input.now,
         input.mode === 'backfill',
+        targets.map((change) => change.agencyText),
       ]);
       const writtenIds = new Set((updated.rows ?? []).map((row) => text(row.id)));
       const written = input.changes.filter((change) => writtenIds.has(change.id));

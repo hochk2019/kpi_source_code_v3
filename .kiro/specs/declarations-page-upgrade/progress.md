@@ -3,6 +3,22 @@
 Epic bead: `cng-s4ca`. Newest entry on top. After each task append: task id, bead id, commit hash,
 the last lines of every Verify command, decisions taken, and anything left open.
 
+## 2026-12-30 — Khung chi tiết tờ khai · cng-kv8r
+
+- Goal — Gọn phần đọc, dễ tìm thao tác sửa, rà soát và đối chiếu thông tin ECUS.
+- Done when — Số tờ, doanh nghiệp, MST và ba tab luôn nhìn thấy. Thông tin phân theo tờ khai, phân công và người truyền. Chỉ mở biểu mẫu khi bấm Chỉnh sửa. Sửa đại lý vẫn xem trước KPI rồi mới lưu.
+- Quyết định phát hành — Lan đã duyệt bản thử, yêu cầu commit chung với phần chọn đại lý và cập nhật Docker từ mã cục bộ.
+- Nghiệm thu trực tiếp tờ EM-TECH 30933642290 ở quyền khách trên cổng 4180. Đã kiểm tra giao diện sáng và tối ở bốn cỡ khung từ 390 đến 1440 px, mở các bước ECUS, chuyển tab và kiểm tra tiêu điểm về đúng dòng khi đóng.
+- 82 ca kiểm thử tự động đạt, gồm luồng sửa, xem trước KPI, rà soát, xoá và khôi phục. Biểu mẫu giữ bản nháp khi đổi tab, hỏi trước khi bỏ thay đổi và hiện lỗi riêng của tờ khai trước khi đóng. Typecheck giao diện đạt, lint toàn dự án có 0 lỗi.
+
+## 2026-12-30 — Chọn đại lý khi sửa tờ khai · cng-3nrc
+
+- Dùng một danh mục cho **Sửa đại lý** trong chi tiết và **Gán đại lý** khi chọn nhiều tờ. Gộp theo MST đã chuẩn hóa, ưu tiên nhãn HQ đang dùng cho quy tắc giấy phép. Mục HQ chưa có MST vẫn hiện riêng.
+- Xem trước tổng điểm, điểm từng tờ và số giấy phép tính điểm. Áp dụng quy tắc theo ngày khai, điểm phân luồng và trường hợp tổ chỉ đếm số tờ. Tờ đã rà soát có thể được bỏ qua trong lô theo quyền cũ.
+- Xác nhận kiểm tra lại tờ khai và điểm, lưu MST đại lý và ghi lịch sử. Bỏ gán là lựa chọn riêng và được giữ khi đồng bộ. Sửa người, tổ và số giấy phép vẫn lưu qua biểu mẫu riêng.
+- API qua cổng 4180 đã xác nhận 38 lựa chọn, gồm 28 tên HQ chưa có MST. JNB loại CZ02 và điểm tờ mẫu từ 6,4 xuống 1,4. Gán hai tờ cho NNR khớp tổng xem trước 1,4 → 6,4, trong đó tờ của tổ quản lý có 0 điểm. Lượt đối chiếu giấy phép tính theo đại lý cũ bị chặn sau khi đổi đại lý. Đã đọc lại lịch sử, thử bỏ gán và dọn tờ mẫu. Tổng tờ khai trước và sau đều là 46.128.
+- Kiểm thử giao diện, xử lý lệch và nhãn Excel 70 ca đạt. Chạy lại toàn bộ máy chủ 291 tệp đạt. Lượt kiểm thử toàn dự án trước đó bắt thiếu điểm phân luồng và ba nhãn kiểm thử Excel từ bản trước. Cả hai lỗi đã được sửa và kiểm thử lại. Lint toàn dự án có 0 lỗi.
+
 ## 2026-12-07 - B1 DANG LAM DO - prenote chong mat ngu canh (chua xong, chua commit)
 
 Neu phien bi ngat: doc muc nay truoc khi lam tiep B1. Trang thai: CHUA viet gi ngoai khao sat.

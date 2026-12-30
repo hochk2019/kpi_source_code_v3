@@ -39,7 +39,7 @@ export default function DeclHistoryTab({ events = [], eventsHidden = false }) {
     return <p className="text-sm text-ds-text-secondary">{HISTORY.empty}</p>;
   }
   return (
-    <div className="flex flex-col gap-2">
+    <ol aria-label="Các thay đổi của tờ khai" className="divide-y divide-ds-border-subtle">
       {ordered.map((event, index) => {
         const changes = Array.isArray(event.changes) ? event.changes : [];
         const lines = changes.map(
@@ -50,21 +50,21 @@ export default function DeclHistoryTab({ events = [], eventsHidden = false }) {
           lines.push(TYPE_TEXT[event.type] ?? event.type ?? "");
         }
         return (
-          <div key={`${event.at}-${index}`} className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="shrink-0 text-ds-text-secondary">
-              {timeText(event.at)}
-              {event.actor ? ` · ${event.actor}` : ""}
-            </span>
-            <span className="min-w-0 flex-1 text-right text-ds-text-primary">
+          <li key={`${event.at}-${index}`} className="grid gap-1.5 py-2.5 first:pt-0">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-ds-text-secondary">
+              <time dateTime={event.at} className="tabular-nums">{timeText(event.at)}</time>
+              {event.actor && <span className="break-all">{event.actor}</span>}
+            </div>
+            <ul className="text-sm text-ds-text-primary [overflow-wrap:anywhere]">
               {lines.map((line, lineIndex) => (
-                <span key={lineIndex} className="block">
+                <li key={lineIndex}>
                   {line}
-                </span>
+                </li>
               ))}
-            </span>
-          </div>
+            </ul>
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }

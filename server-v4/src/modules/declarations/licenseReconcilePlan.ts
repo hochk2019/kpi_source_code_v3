@@ -45,6 +45,7 @@ export type ReconcileChange = {
   key: string;
   declaration_no: string;
   declared_at: string;
+  agencyText: string;
   beforeExcluded: string[];
   afterExcluded: string[];
   beforeCount: number;
@@ -87,6 +88,7 @@ function toChange(
     key: candidate.key,
     declaration_no: candidate.declaration_no,
     declared_at: candidate.declared_at,
+    agencyText: candidate.agency_text,
     beforeExcluded: [...candidate.excluded_codes],
     afterExcluded,
     beforeCount: candidate.license_count,

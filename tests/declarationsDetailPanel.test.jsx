@@ -1,19 +1,27 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render as testingRender, screen, waitFor } from "@testing-library/react";
 
 import DeclarationsListTab from "@/components/declarations/DeclarationsListTab.jsx";
 import DeclDetailPanel from "@/components/declarations/DeclDetailPanel.jsx";
+import { AppDialogProvider } from "@/hooks/useAppDialog";
+
+vi.unmock("@/hooks/useAppDialog.tsx");
+
+const render = (element) => testingRender(element, { wrapper: AppDialogProvider });
 
 // Test panel chi tiết tờ khai (design 7.4, task C4). Mock đúng ranh giới mạng: client
-// declarationsApi + hai client danh mục (roster, đại lý) mà form sửa nạp lười. Không bao
+// declarationsApi + client danh mục tổ đội mà form sửa nạp lười. Không bao
 // giờ chạm legacy decl_rows_v1.
 
-const { apiStub, toastSuccess, toastError, rosterOverview, agencyList } = vi.hoisted(() => ({
+const { apiStub, toastSuccess, toastError, rosterOverview } = vi.hoisted(() => ({
   apiStub: {
     getPage: vi.fn(),
     getDetail: vi.fn(),
     bulk: vi.fn(),
+    listManualAgencies: vi.fn(),
+    previewAgencyEdit: vi.fn(),
+    applyAgencyEdit: vi.fn(),
     patchLicenses: vi.fn(),
     review: vi.fn(),
     unreview: vi.fn(),
@@ -25,7 +33,6 @@ const { apiStub, toastSuccess, toastError, rosterOverview, agencyList } = vi.hoi
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   rosterOverview: vi.fn(),
-  agencyList: vi.fn(),
 }));
 
 vi.mock("../src/components/declarations/declarationsApi.js", () => ({
@@ -34,10 +41,6 @@ vi.mock("../src/components/declarations/declarationsApi.js", () => ({
 
 vi.mock("../src/components/team-roster/teamRosterApi.js", () => ({
   createTeamRosterApi: () => ({ getOverview: rosterOverview }),
-}));
-
-vi.mock("../src/lib/hqAgencyCatalogApi.js", () => ({
-  createHqAgencyCatalogApi: () => ({ list: agencyList }),
 }));
 
 vi.mock("../src/shared/toast.js", () => ({
@@ -128,9 +131,8 @@ beforeEach(() => {
   apiStub.deleteRows.mockResolvedValue({ ok: true });
   apiStub.restoreRows.mockResolvedValue({ ok: true });
   rosterOverview.mockResolvedValue(ROSTER_PAYLOAD);
-  // Shape thật của GET /api/v4/hq-agencies/catalog: tên dùng trên tờ khai là trường label (không có trường name).
-  agencyList.mockResolvedValue({
-    items: [{ id: "a1", taxCode: "2300123456", fullName: "Chi cục Hải quan Bắc Ninh", shortName: "BN", label: "HQ Bắc Ninh", usageCount: 1, needsReview: false }],
+  apiStub.listManualAgencies.mockResolvedValue({
+    items: [{ key: "mst:2300123456", taxCode: "2300123456", name: "BN", label: "HQ Bắc Ninh" }],
   });
 });
 
@@ -208,10 +210,73 @@ const renderPanel = ({ access = ACCESS_EDITOR, detail, dtab = "info", onClose, o
   return utils;
 };
 
+const openEditor = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "Chỉnh sửa" }));
+};
+
 const pickStaff = async (name) => {
+  await openEditor();
   const select = await screen.findByLabelText("Nhân viên");
   fireEvent.change(select, { target: { value: name } });
 };
+
+it("mở ở chế độ đọc gọn và chỉ tải danh mục nhân viên khi bấm Chỉnh sửa", async () => {
+  renderPanel();
+  expect(await screen.findByRole("tab", { name: "Thông tin", selected: true })).toBeTruthy();
+  await screen.findByText("CÔNG TY TNHH SJG VINA");
+  expect(screen.getAllByText("CÔNG TY TNHH SJG VINA")).toHaveLength(1);
+  expect(screen.queryByLabelText("Nhân viên")).toBeNull();
+  expect(screen.getByRole("button", { name: "Sửa đại lý" })).toBeTruthy();
+  expect(rosterOverview).not.toHaveBeenCalled();
+  await openEditor();
+  expect(await screen.findByRole("option", { name: "Lê Thị Mai" })).toBeTruthy();
+  expect(rosterOverview).toHaveBeenCalledTimes(1);
+});
+
+it("giữ bản nháp khi xem Điểm KPI và hỏi trước khi đóng tờ", async () => {
+  const onClose = vi.fn();
+  const panel = (dtab) => <DeclDetailPanel declKey={KEY} dtab={dtab} access={ACCESS_EDITOR} onClose={onClose} />;
+  const { rerender } = render(panel("info"));
+  await pickStaff("Lê Thị Mai");
+  rerender(panel("kpi"));
+  expect(await screen.findByText("Phiếu điểm liên quan")).toBeTruthy();
+  rerender(panel("info"));
+  expect(screen.getByLabelText("Nhân viên").value).toBe("Lê Thị Mai");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(await screen.findByText("Bỏ thay đổi trên tờ khai?")).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục sửa" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.getByLabelText("Nhân viên").value).toBe("Lê Thị Mai");
+  fireEvent.keyDown(document, { key: "Escape" });
+  fireEvent.click(await screen.findByRole("button", { name: "Bỏ thay đổi" }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
+it("sửa một tờ đã có bên thuê, yêu cầu xem lại khi dữ liệu đổi và tải lại sau khi lưu", async () => {
+  const detail = makeDetail({ row: makeDetailRow({ payerState: "agency" }) });
+  const onChanged = vi.fn();
+  const selection = { ids: [KEY], agencyKey: "mst:2300123456", mode: "single" };
+  apiStub.previewAgencyEdit.mockResolvedValue({
+    token: "verified", changed: 1, items: [], before: 2, after: 1, delta: -1,
+  });
+  apiStub.applyAgencyEdit.mockRejectedValueOnce(new Error("Hãy xem trước KPI lần nữa.")).mockResolvedValue({ changed: 1 });
+  renderPanel({ detail, onChanged });
+  fireEvent.click(await screen.findByRole("button", { name: "Sửa đại lý" }));
+  await screen.findByRole("option", { name: /BN.*2300123456/ });
+  fireEvent.change(screen.getByLabelText("Đại lý"), { target: { value: selection.agencyKey } });
+  fireEvent.click(screen.getByRole("button", { name: "Xem trước KPI" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Lưu đại lý" }));
+  expect(await screen.findByText("Hãy xem trước KPI lần nữa.")).toBeTruthy();
+  expect(onChanged).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Xem trước KPI" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Lưu đại lý" }));
+  await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+  expect(apiStub.previewAgencyEdit).toHaveBeenCalledWith(selection);
+  expect(apiStub.applyAgencyEdit).toHaveBeenLastCalledWith({ ...selection, token: "verified" });
+  expect(apiStub.bulk).not.toHaveBeenCalled();
+  expect(apiStub.getDetail).toHaveBeenCalledTimes(2);
+});
 
 const clickSave = async () => {
   fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
@@ -230,6 +295,7 @@ describe("sửa trong tab Thông tin", () => {
 
   it("đổi số giấy phép → PATCH, không gọi bulk", async () => {
     renderPanel();
+    await openEditor();
     const input = await screen.findByLabelText("Số giấy phép");
     fireEvent.change(input, { target: { value: "3" } });
     await clickSave();
@@ -264,6 +330,18 @@ describe("sửa trong tab Thông tin", () => {
     // Form giữ giá trị người dùng đã chọn, không bị reset.
     expect(screen.getByLabelText("Nhân viên").value).toBe("Lê Thị Mai");
   });
+
+  it("giữ bản nháp khi API trả lỗi theo từng tờ và chưa ghi bước giấy phép", async () => {
+    apiStub.bulk.mockResolvedValueOnce({ ok: true, changed: 0, failed: [{ key: KEY, message: "Không còn tờ khai này." }] });
+    renderPanel();
+    await pickStaff("Lê Thị Mai");
+    fireEvent.change(screen.getByLabelText("Số giấy phép"), { target: { value: "3" } });
+    await clickSave();
+    expect((await screen.findByRole("alert")).textContent).toContain("Không còn tờ khai này");
+    expect(screen.getByLabelText("Nhân viên").value).toBe("Lê Thị Mai");
+    expect(apiStub.patchLicenses).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
 });
 
 describe("phân quyền form", () => {
@@ -272,6 +350,7 @@ describe("phân quyền form", () => {
       access: ACCESS_EDITOR,
       detail: makeDetail({ row: makeDetailRow({ reviewed: true }) }),
     });
+    await openEditor();
     expect(await screen.findByLabelText("Nhân viên")).toBeTruthy();
     expect(screen.queryByText(/Chỉ quản trị viên mới sửa được/)).toBeNull();
   });
@@ -417,7 +496,7 @@ describe('tab Điểm KPI trong panel (C5)', () => {
 
   it('dtab lạ → sập về tab Thông tin', async () => {
     renderPanel({ dtab: 'khong-hop-le' });
-    expect(await screen.findByLabelText('Nhân viên')).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Chỉnh sửa" })).toBeTruthy();
     expect(screen.queryByText('Phiếu điểm liên quan')).toBeNull();
   });
 
@@ -436,5 +515,14 @@ describe('tab Điểm KPI trong panel (C5)', () => {
     renderPanel({ detail: makeDetail({ row: makeDetailRow({ customs_channel: '' }) }) });
     const label = await screen.findByText('Phân luồng');
     expect(label.parentElement.textContent).toContain('—');
+  });
+
+  it("hiện đúng số giấy phép bằng 0 và vẫn đọc được mã đã loại", async () => {
+    renderPanel({ detail: makeDetail({ row: makeDetailRow({
+      license_count: 0, licenseCodes: [], licenseExcludedCodes: ["HĐGC"], licenseReconcileState: "current",
+    }) }) });
+    const license = await screen.findByText("Giấy phép");
+    expect(license.parentElement.querySelector("dd .tabular-nums").textContent).toBe("0");
+    expect(license.parentElement.querySelector("s").textContent).toBe("HĐGC");
   });
 });

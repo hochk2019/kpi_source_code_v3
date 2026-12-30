@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/shared/toast";
 import { createDeclarationsApi } from "./declarationsApi.js";
 import AssignDialog from "./dialogs/AssignDialog.jsx";
+import AgencyEditDialog from "./dialogs/AgencyEditDialog.jsx";
 import ReconcileDialog from "./dialogs/ReconcileDialog.jsx";
 import ConfirmDeleteDialog from "./dialogs/ConfirmDeleteDialog.jsx";
 import SettleDialog from "./operator/SettleDialog.jsx";
@@ -79,9 +80,8 @@ export default function DeclBulkBar({
     }
   };
 
-  const submitAssign = (mode) => async (value) => {
-    const patch = mode === "staff" ? { nhan_vien: value } : { agency: value };
-    const answer = await api.bulk(keys, patch);
+  const submitAssign = async (value) => {
+    const answer = await api.bulk(keys, { nhan_vien: value });
     toast.success(assignSentence(answer), { prefix: false });
     onDone();
   };
@@ -139,7 +139,7 @@ export default function DeclBulkBar({
             <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("staff")}>
               {BULK.assignStaff}
             </Button>
-            <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => setDialog("agency")}>
+            <Button type="button" variant="outline" size="sm" disabled={anyBusy || count > BULK_LIMIT} onClick={() => setDialog("agency")}>
               {BULK.assignAgency}
             </Button>
           </>
@@ -176,18 +176,23 @@ export default function DeclBulkBar({
 
       <AssignDialog
         open={dialog === "staff"}
-        mode="staff"
         count={count}
         onClose={() => setDialog(null)}
-        onSubmit={submitAssign("staff")}
+        onSubmit={submitAssign}
       />
-      <AssignDialog
-        open={dialog === "agency"}
-        mode="agency"
-        count={count}
-        onClose={() => setDialog(null)}
-        onSubmit={submitAssign("agency")}
-      />
+      {dialog === "agency" && (
+        <AgencyEditDialog
+          key={JSON.stringify(keys)}
+          ids={keys}
+          mode="bulk"
+          api={api}
+          onClose={() => setDialog(null)}
+          onApplied={(answer) => {
+            toast.success(assignSentence(answer), { prefix: false });
+            onDone();
+          }}
+        />
+      )}
       <ReconcileDialog
         open={dialog === "reconcile"}
         keys={keys}

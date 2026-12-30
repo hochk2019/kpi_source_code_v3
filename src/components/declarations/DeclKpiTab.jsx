@@ -75,26 +75,28 @@ export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: ru
   const slipList = Array.isArray(slips) ? slips : [];
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {/* spec unknown-type-codes R5: ma chua phan loai van hien tong va cac phan co diem
           (giay phep, C/O — explainKPI tu loai phan goc/muc hang vi chung la 0), kem dong
           "Cho phan loai" thay cho cau "chua duoc tinh diem" cu. */}
-      <h3 className="text-sm font-semibold text-ds-text-primary">
-        {KPI.title}: {fmt1(countOnly ? 0 : explained.total)}
-      </h3>
-      {countOnly ? <p className="text-xs text-ds-text-muted">{KPI.countOnly}</p> : null}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 rounded-md bg-ds-surface-muted px-3 py-2.5">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold text-ds-text-primary">{KPI.title}</h3>
+          <p className="mt-0.5 break-words text-xs text-ds-text-secondary">{fillCopy(KPI.ruleSet, { name: asText(rules?.name) || "—" })}</p>
+          {countOnly && <p className="mt-1 text-xs text-ds-text-secondary">{KPI.countOnly}</p>}
+        </div>
+        <strong className="text-xl font-semibold tabular-nums text-ds-text-primary">{fmt1(countOnly ? 0 : explained.total)}</strong>
+      </div>
       {grouped ? null : (
         <p className="text-xs text-ds-warning-text">{fillCopy(KPI.pendingClassification, { code: typeCode })}</p>
       )}
       {explained.parts.map((part) => (
-        <div key={part.key} className="flex items-baseline justify-between gap-3 text-sm leading-6">
+        <div key={part.key} className="flex items-baseline justify-between gap-3 px-1 text-sm">
           <span className="text-ds-text-secondary">{part.label}</span>
-          <b className="font-semibold text-ds-text-primary">{fmt1(part.points)}</b>
+          <b className="font-semibold tabular-nums text-ds-text-primary">{fmt1(part.points)}</b>
         </div>
       ))}
-      <p className="mt-1 text-xs text-ds-text-muted">{fillCopy(KPI.ruleSet, { name: asText(rules?.name) || "—" })}</p>
-
-      <h3 className="mt-4 text-sm font-semibold text-ds-text-primary">{SLIPS.title}</h3>
+      <h3 className="mt-1 border-t border-ds-border-subtle pt-3 text-sm font-semibold text-ds-text-primary">{SLIPS.title}</h3>
       {slipList.length === 0 ? (
         <p className="text-sm text-ds-text-muted">{SLIPS.empty}</p>
       ) : (
@@ -105,11 +107,11 @@ export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: ru
             className="flex flex-col rounded-sm text-sm leading-6 hover:bg-ds-surface-muted focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
           >
             <span className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 flex-1 truncate text-ds-text-primary">
+              <span className="min-w-0 flex-1 break-words text-ds-text-primary">
                 {slipMonthDisplay(slip.month)} · {asText(slip.label)}
                 {asText(slip.staffName) ? ` · ${asText(slip.staffName)}` : ""}
               </span>
-              <b className="shrink-0 font-semibold text-ds-text-primary">
+              <b className="shrink-0 text-right font-semibold tabular-nums text-ds-text-primary">
                 {fmtSigned(slip.points)} · {SLIP_STATUS_LABEL[slip.status] ?? asText(slip.status)}
               </b>
             </span>

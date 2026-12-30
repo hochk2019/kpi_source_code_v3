@@ -1,5 +1,23 @@
 ## Handoff
 
+Goal — cng-kv8r. Thiết kế gọn khung chi tiết tờ khai trên kho thử.
+Done when — Cố định phần đầu và ba tab, gom thông tin khai báo và phân công, cho mở biểu mẫu theo nhu cầu.
+Open decisions — Lan đã duyệt bản thử và yêu cầu commit chung với phần chọn đại lý, cập nhật Docker, giữ commit cục bộ.
+Done — Sửa đại lý cạnh giá trị hiện tại. Mở các bước ECUS khi cần. Chặn đóng nếu còn chỉnh sửa chưa lưu hoặc thao tác ghi báo lỗi từng tờ.
+Verify — Mở tờ EM-TECH 30933642290 trên 4180 ở quyền khách. Hai giao diện, bốn cỡ màn hình, ba tab và trả tiêu điểm về đúng dòng. Đạt 82 ca kiểm thử, gồm quyền sửa, rà soát và luồng xem trước KPI.
+Risk — Thao tác ghi được mô phỏng trong kiểm thử tự động, đối chiếu trực tiếp trên trình duyệt dùng quyền khách.
+Decision — Đưa chỉnh sửa vào chế độ riêng và giữ bản nháp khi xem Điểm KPI hoặc Lịch sử.
+Next — Đối chiếu KPI và khung chi tiết trên cổng 5000 sau khi cập nhật.
+
+Goal — cng-3nrc. Danh mục đại lý dùng chung cho sửa một tờ và gán hàng loạt.
+Done when — Gộp theo MST, hiện đại lý cũ/mới, hiển thị điểm dự kiến và bắt buộc xác nhận trước khi lưu.
+Open decisions — Phạm vi môi trường thử.
+Done — Hai luồng lưu đại lý và nhật ký chung. Giữ lựa chọn bỏ gán khi đồng bộ. Kết quả đối chiếu giấy phép theo đại lý cũ không ghi đè khi đại lý đã đổi.
+Verify — Kho thử có 38 lựa chọn. JNB mẫu 6,4 → 1,4. Lô NNR mẫu 1,4 → 6,4. Tờ tổ quản lý vẫn 0 điểm. Hai tờ mẫu đã dọn, tổng trước và sau đều là 46.128. Toàn bộ máy chủ đạt 291 tệp, giao diện và kiểm thử liên quan đạt 70 ca.
+Risk — Tên HQ chưa có MST cần giữ riêng để người dùng chọn đúng.
+Decision — Tên hiển thị có thể khác nhãn dùng cho quy tắc giấy phép. Khi sửa từng tờ, lưu người, tổ và số giấy phép riêng với lưu đại lý.
+Next — Đưa cùng bản khung chi tiết đã duyệt lên cổng 5000.
+
 Goal — cng-7g64. Giữ đúng dữ liệu cột Đại lý từ file Excel và hiện kết quả bên thuê ở bước Kiểm tra.
 Done when — Ô trống gửi giá trị trống, tên có trong file được giữ, máy chủ quyết định theo ngày khai. Bản xem trước phân biệt tên đại lý, trực tiếp và chờ xác nhận.
 Open decisions — Bản sửa Excel ở môi trường thử. Lan đã yêu cầu xác nhận các đại lý còn lại trên Docker.
@@ -1746,6 +1764,10 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-kv8r đã nghiệm thu khung chi tiết tờ khai trên 4180. Xem Handoff.
+
+-- cng-3nrc đã nghiệm thu chọn đại lý và xem trước KPI trên kpi_cutover. Xem Handoff.
 
 -- cng-1idv đã nghiệm thu đại lý khi nhập, thay đổi vai trò và rà soát KPI trên kpi_cutover.
 

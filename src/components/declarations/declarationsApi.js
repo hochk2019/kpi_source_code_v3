@@ -7,6 +7,7 @@ import { requestV4Json } from "@/lib/v4WriteRequest.js";
 // vào init — abort thật ở tầng fetch, còn kết quả/lỗi của request cũ hook bỏ qua.
 
 const BASE = "/api/v4/declarations";
+const AGENCY_EDITS = "/api/v4/mst-roles/agency-edits";
 
 /** Query string của GET /page từ trạng thái URL: chỉ gửi giá trị khác mặc định;
  *  `size` của URL map thành `pageSize` của máy chủ. */
@@ -64,6 +65,15 @@ export function createDeclarationsApi({ request = requestV4Json } = {}) {
     /** Gán hàng loạt nhân viên/tổ/đại lý (design 4.2). */
     bulk(keys, patch) {
       return request("POST", `${BASE}/bulk`, { keys, patch });
+    },
+    listManualAgencies() {
+      return get(`${AGENCY_EDITS}/catalog`);
+    },
+    previewAgencyEdit(selection) {
+      return request("POST", `${AGENCY_EDITS}/preview`, selection);
+    },
+    applyAgencyEdit(selection) {
+      return request("POST", `${AGENCY_EDITS}/apply`, selection);
     },
     /** Sửa số giấy phép của một tờ khai (route có sẵn, design 4.3). */
     patchLicenses(key, fields) {

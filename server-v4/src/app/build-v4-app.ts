@@ -706,7 +706,9 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
     }
   }
 
-  app.use('/api/v4/mst-roles', buildMstRolesRouter(declarationsPagePool, persistence.authStore, createImportLicenseRules(persistence.kpiRulesReader)));
+  app.use('/api/v4/mst-roles', buildMstRolesRouter(
+    declarationsPagePool, persistence.authStore, createImportLicenseRules(persistence.kpiRulesReader), persistence.teamsReader,
+  ));
 
   // --- API Contract: 404 catch-all and error formatter (must be last) ---
   app.use(notFoundHandler);

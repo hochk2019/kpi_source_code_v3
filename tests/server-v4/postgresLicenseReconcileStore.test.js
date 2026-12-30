@@ -30,6 +30,7 @@ const change = (overrides = {}) => ({
   declaration_no: '999000000011',
   declared_at: '2026-11-05',
   beforeExcluded: [],
+  agencyText: 'Đại lý A',
   afterExcluded: ['ZZT1'],
   beforeCount: 2,
   afterCount: 1,
@@ -178,7 +179,7 @@ describe('PostgresLicenseReconcileStore.applyChanges', () => {
     expect(update.sql).toContain('license_rule_stamp = $3');
     expect(update.sql).toContain('license_reconciled_at = $4::timestamptz');
     expect(update.sql).toContain('RETURNING d.id::text AS id');
-    expect(update.params).toEqual([['d-1', 'd-2', 'd-3'], [1, 0, 1], STAMP, NOW, false]);
+    expect(update.params).toEqual([['d-1', 'd-2', 'd-3'], [1, 0, 1], STAMP, NOW, false, ['Đại lý A', 'Đại lý A', 'Đại lý A']]);
 
     // Bước ghi cờ loại trừ: chỉ các tờ đổi, mỗi id một mảng JSON mã loại trừ sau đối chiếu.
     const codes = find(pool, /^UPDATE declaration_license_codes c SET is_excluded/);
@@ -235,6 +236,15 @@ describe('PostgresLicenseReconcileStore.applyChanges', () => {
     expect(find(pool, /^UPDATE declaration_license_codes c/).params).toEqual([['d-1'], ['["ZZT1"]']]);
     expect(find(pool, /^INSERT INTO declaration_events/).params[0]).toEqual(['d-1']);
     expect(result).toEqual({ changed: 1, stamped: 1 });
+  });
+
+  it('chặn kết quả giấy phép tính theo đại lý cũ nếu đại lý đổi trước lúc ghi', async () => {
+    const pool = createPool({ updatedIds: [] });
+    const result = await new PostgresLicenseReconcileStore(pool).applyChanges(applyInput({ changes: [CHANGES[0]], stamps: [] }));
+    expect(find(pool, /^UPDATE declarations d SET/).sql).toContain('d.agency_text = u.agency_text');
+    expect(find(pool, /^UPDATE declarations d SET/).params[5]).toEqual(['Đại lý A']);
+    expect(heads(pool)).toEqual(['BEGIN', 'UPDATE declarations d', 'COMMIT']);
+    expect(result).toEqual({ changed: 0, stamped: 0 });
   });
 
   it('chỉ có tờ ghi dấu: không câu ghi mã, không sự kiện', async () => {

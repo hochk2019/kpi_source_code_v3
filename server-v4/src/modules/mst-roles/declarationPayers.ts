@@ -119,7 +119,7 @@ const confirmInput = selection.extend({ token: z.string().length(64) });
 async function selectedRows(db: PgTransactionPool, ids: string[], mode: Mode, lock: boolean) {
   const result = await db.query<Locked>(`SELECT ${columns},
     d.license_count AS count,d.license_rule_stamp AS stamp,d.updated_at::text AS version,
-    d.item_count,d.customs_type_code,d.co_line_count,d.is_export,
+    d.item_count,d.customs_type_code,d.co_line_count,d.is_export,d.customs_channel,
     ARRAY(SELECT code FROM declaration_license_codes WHERE declaration_id=d.id ORDER BY code) AS codes,
     ARRAY(SELECT code FROM declaration_license_codes WHERE declaration_id=d.id AND NOT is_excluded ORDER BY code) AS included
     FROM declarations d WHERE d.id=ANY($1::text[]) AND ${editable} AND ${mode === 'pending' ? pending : review}
