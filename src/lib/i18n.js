@@ -18,7 +18,7 @@ const translations = {
 
     // Rules Editor
     'rules.readOnly.title': 'Chế độ chỉ đọc',
-    'rules.readOnly.desc': 'Bạn không có quyền chỉnh sửa quy tắc KPI. Chỉ có thể xem và kiểm thử.',
+    'rules.readOnly.desc': 'Bạn có thể xem, thử tính điểm và xuất Excel. Chỉnh sửa dành cho quản trị viên có quyền.',
     'rules.error.formatHistory': 'Không thể định dạng thời gian lịch sử quy tắc',
 
     // Report Viewer

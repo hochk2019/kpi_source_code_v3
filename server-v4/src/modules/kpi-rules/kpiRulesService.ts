@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { ADMIN_ROLE } from '../../../../packages/domain/src/accountRoles.js';
 import type { ReconcileSummary } from '../declarations/licenseReconcileService.js';
 import { toIsoDate } from '../../legacy/legacy-normalizers.js';
 import { KpiRulesRepository } from './KpiRulesRepository.js';
@@ -42,6 +43,10 @@ export class KpiRulesHttpError extends Error {
     super(message);
     this.name = 'KpiRulesHttpError';
   }
+}
+
+export function canManageKpiRules(actor: KpiRulesActor): boolean {
+  return actor.role === ADMIN_ROLE && actor.permissions.rulesEdit === true;
 }
 
 export type KpiRulesWriteResponse = {
@@ -336,7 +341,7 @@ export class KpiRulesService {
   }
 
   private requireRulesManage(actor: KpiRulesActor): void {
-    if (!actor.permissions.rulesEdit && !actor.permissions.accountManage) {
+    if (!canManageKpiRules(actor)) {
       throw new KpiRulesHttpError(403, 'forbidden', 'Bạn không có quyền quản lý bộ quy tắc KPI.');
     }
   }

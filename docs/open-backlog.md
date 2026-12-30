@@ -1,5 +1,9 @@
 # Open Backlog
 
+## Quy tắc KPI
+
+Đã nghiệm thu bố cục Bộ quy tắc và xuất Excel một sheet cng-hpcd trên kho thử. [Cách dùng và đối chiếu KPI](../.kiro/specs/kpi-reconcile-and-rules/progress.md).
+
 ## Trợ lý AI
 
 Đã nghiệm thu cng-sgaz, cng-ge4k và cng-2k05. [Cách dùng và giới hạn của gợi ý](../.kiro/specs/ai-assistant/progress.md).

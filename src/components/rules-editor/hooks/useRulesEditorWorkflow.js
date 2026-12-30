@@ -26,7 +26,7 @@ import {
   RULE_EFFECTIVE_DATE_DIALOG as EFFECTIVE_DATE_COPY,
 } from "@/components/rules-editor/rulesEditorCopy.js";
 import { RULES_KEY } from "@/lib/store.js";
-import { refreshSharedKeys } from "@/lib/storageClient.js";
+import { getItem, refreshSharedKeys } from "@/lib/storageClient.js";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { diffRuleSets } from "@/components/rules-editor/model/ruleDiff.js";
 import { simulateRuleImpactOnServer, simulateRuleTimelineImpactOnServer } from "@/lib/ruleEditorApi.js";
@@ -54,6 +54,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
   const [version, setVersion] = useState(0);
   const [collection, setCollection] = useState(() => loadRuleSets());
+  const [hasSavedCollection, setHasSavedCollection] = useState(() => Boolean(getItem(RULES_KEY)));
   const [activeTab, setActiveTab] = useState(collection.activeId);
   const [rule, setRule] = useState(() => loadRules(collection.activeId));
   const [dirty, setDirty] = useState(false);
@@ -107,7 +108,9 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     refreshSharedKeys([RULES_KEY])
       .catch((error) => console.warn('Không thể tải quy tắc KPI từ máy chủ', error))
       .then((results) => {
-        if (cancelled || dirtyRef.current || savingRef.current) return;
+        if (cancelled) return;
+        setHasSavedCollection(Boolean(getItem(RULES_KEY)));
+        if (dirtyRef.current || savingRef.current) return;
         if (writeCountRef.current !== 0) return;
         if (!Object.hasOwn(results ?? {}, RULES_KEY)) return;
         const next = loadRuleSets();
@@ -121,6 +124,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
   useEffect(() => {
     const nextCollection = loadRuleSets();
+    setHasSavedCollection(Boolean(getItem(RULES_KEY)));
     setCollection(nextCollection);
     const currentTabValid = nextCollection.sets.some((entry) => entry.id === activeTab);
     const tabId = currentTabValid ? activeTab : nextCollection.activeId;
@@ -768,6 +772,7 @@ const exportAllRules = useCallback(() => {
     requestSave,
     requestSetDefault,
     collection,
+    hasSavedCollection,
     configTab,
     currentVersion,
     dirty,

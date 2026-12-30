@@ -79,7 +79,7 @@ export default function RuleSetList({
                     : "border-transparent text-ds-text-secondary hover:bg-ds-surface-muted hover:text-ds-text-primary"
                 }`}
               >
-                <span className="font-medium">{item.name || RULE_SET_LIST.title}</span>
+                <span className="min-w-0 break-words font-medium">{item.name || RULE_SET_LIST.title}</span>
                 {item.id === collection.activeId && (
                   <Badge variant="secondary">{RULE_SET_LIST.activeBadge}</Badge>
                 )}

@@ -3,7 +3,7 @@
 export const RULE_SET_LIST = {
   title: "Bộ quy tắc",
   add: "Thêm bộ quy tắc",
-  activeBadge: "Đang áp dụng",
+  activeBadge: "Mặc định",
   unsavedBadge: "Chưa lưu",
   defaultLabel: "Bộ quy tắc mặc định:",
   setDefaultButton: "Đặt làm mặc định",

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 
 import {
+  ADMIN_ROLE,
   DEFAULT_ROLE,
   MANAGER_ROLE,
   getPermissionTemplate,
@@ -96,13 +97,13 @@ describe("server-v4 postgres KPI rules route wiring", () => {
     });
   });
 
-  it("owns KPI rule-set draft creation and activation behind session-backed rulesEdit permission", async () => {
+  it("cho quản trị viên tạo bản nháp và đặt bộ quy tắc có hiệu lực", async () => {
     const store = createKpiRulesStoreStub();
     const authStore = createAuthStore([
       createAccount({
-        username: "manager",
-        role: MANAGER_ROLE,
-        name: "Manager User",
+        username: "admin",
+        role: ADMIN_ROLE,
+        name: "Admin User",
       }),
       createAccount({
         username: "staff",
@@ -137,7 +138,7 @@ describe("server-v4 postgres KPI rules route wiring", () => {
 
     const createResponse = await request(app)
       .post("/api/v4/kpi-rules")
-      .set(sessionHeaders("session-manager"))
+      .set(sessionHeaders("session-admin"))
       .send({
         name: "March Draft",
         description: "Draft for March KPI rollout",
@@ -175,7 +176,7 @@ describe("server-v4 postgres KPI rules route wiring", () => {
 
     const activateResponse = await request(app)
       .post(`/api/v4/kpi-rules/${createResponse.body.data.ruleSet.id}/activate`)
-      .set(sessionHeaders("session-manager"))
+      .set(sessionHeaders("session-admin"))
       .send({});
 
     expect(activateResponse.status).toBe(200);
@@ -289,26 +290,10 @@ function createKpiRulesStoreStub() {
 }
 
 function createAuthStore(accounts) {
-  const sessions = new Map([
-    [
-      "session-manager",
-      {
-        token: "session-manager",
-        username: "manager",
-        createdAt: Date.now(),
-        expiresAt: Date.now() + 60_000,
-      },
-    ],
-    [
-      "session-staff",
-      {
-        token: "session-staff",
-        username: "staff",
-        createdAt: Date.now(),
-        expiresAt: Date.now() + 60_000,
-      },
-    ],
-  ]);
+  const sessions = new Map(accounts.map(({ username }) => {
+    const token = `session-${username}`;
+    return [token, { token, username, createdAt: Date.now(), expiresAt: Date.now() + 60_000 }];
+  }));
 
   return {
     async listAccounts() {
@@ -370,6 +355,7 @@ describe.each(["/api/v4/kpi-rules", "/api/v4/rules"])("KPI rule-set write routes
     const store = createMemoryKpiRulesStore({ version: 2, activeId: "rule-v2", sets: [ruleSet("rule-v2", "Rule v2"), ruleSet("rule-x", "Rule X")] }, { withHistory });
     const reader = { ...createKpiRulesReaderStub(), readRuleCollection: vi.fn(async () => clone(store.state.collection)) };
     const authStore = createAuthStore([
+      createAccount({ username: "admin", role: ADMIN_ROLE, name: "Admin User" }),
       createAccount({ username: "manager", role: MANAGER_ROLE, name: "Manager User" }),
       createAccount({ username: "staff", role: DEFAULT_ROLE, name: "Staff User" }),
     ]);
@@ -383,11 +369,35 @@ describe.each(["/api/v4/kpi-rules", "/api/v4/rules"])("KPI rule-set write routes
       delete: (path) => request(app).delete(base + path).set(sessionHeaders(session)),
       get: (path) => request(app).get(base + path).set(sessionHeaders(session)),
     });
-    return { app, store, manager: as("session-manager"), staff: as("session-staff") };
+    return { app, store, admin: as("session-admin"), manager: as("session-manager"), staff: as("session-staff") };
   }
 
+  it("chặn mọi thao tác thay đổi bộ quy tắc và xem trước tác động của quản lý có quyền sửa cũ", async () => {
+    const { manager, store } = buildApp();
+    const snapshot = clone(store.state);
+    const requests = [
+      () => manager.post("/", { name: "Nháp" }),
+      () => manager.post("/sets", { ruleSet: ruleSet("rule-new", "Bộ mới") }),
+      () => manager.put("/sets/rule-v2", { ruleSet: ruleSet("rule-v2", "Tên mới") }),
+      () => manager.delete("/sets/rule-x"),
+      () => manager.post("/rule-x/activate", {}),
+      () => manager.post("/collection/restore", { collection: { activeId: "rule-x", sets: [ruleSet("rule-x", "Rule X")] } }),
+      () => manager.post("/rule-impact-simulate", { draftRule: ruleSet("rule-v2", "Thử") }),
+      () => manager.post("/rule-timeline-impact", { effectiveFrom: "2030-06-15", draftRule: ruleSet("rule-v2", "Thử") }),
+    ];
+    for (const send of requests) {
+      const response = await send();
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe("forbidden");
+    }
+    expect(store.state).toEqual(snapshot);
+    expect(store.runInTransaction).not.toHaveBeenCalled();
+    expect((await manager.get("/")).status).toBe(200);
+    expect((await manager.get("/history")).status).toBe(200);
+  });
+
   it("lưu bộ quy tắc: giữ ngày áp dụng và bậc điểm, phiên bản +1; lần hai cùng expectedVersion bị 409", async () => {
-    const { manager, staff } = buildApp();
+    const { admin, staff } = buildApp();
     // date-effective T8: rule-v2 là bộ đang áp dụng nên máy chủ đóng dấu applyFrom theo effectiveFrom.
     const body = { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "2099-12-31" }), expectedVersion: 3, effectiveFrom: "2030-06-15" };
 
@@ -395,23 +405,23 @@ describe.each(["/api/v4/kpi-rules", "/api/v4/rules"])("KPI rule-set write routes
     expect(forbidden.status).toBe(403);
     expect(forbidden.body.error.message).toBe("Bạn không có quyền quản lý bộ quy tắc KPI.");
 
-    const saved = await manager.put("/sets/rule-v2", body);
+    const saved = await admin.put("/sets/rule-v2", body);
     expect(saved.status).toBe(200);
     expect(saved.body.data.collection.sets[0]).toMatchObject({ id: "rule-v2", applyFrom: "2030-06-15", version: 4, groups: { group1: { tiers: [{ from: 1, to: 5, add: 2 }] } } });
     expect(saved.body.data.ruleSet).toMatchObject({ id: "rule-v2", version: 4 });
 
-    const stale = await manager.put("/sets/rule-v2", body);
+    const stale = await admin.put("/sets/rule-v2", body);
     expect(stale.status).toBe(409);
     expect(stale.body.error).toMatchObject({ code: "version_conflict", message: 'Bộ quy tắc "Rule v2" đã được chỉnh sửa bởi người khác. Vui lòng tải lại và thử lại.' });
   });
 
   it("từ chối dữ liệu sai bằng câu tiếng Việt", async () => {
-    const { manager } = buildApp();
-    const mismatch = await manager.put("/sets/rule-x", { ruleSet: ruleSet("rule-v2", "Rule v2") });
+    const { admin } = buildApp();
+    const mismatch = await admin.put("/sets/rule-x", { ruleSet: ruleSet("rule-v2", "Rule v2") });
     expect(mismatch.status).toBe(400);
     expect(mismatch.body.error.message).toBe("Mã bộ quy tắc không khớp đường dẫn.");
 
-    const badDate = await manager.put("/sets/rule-v2", { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "31/12/2099" }) });
+    const badDate = await admin.put("/sets/rule-v2", { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "31/12/2099" }) });
     expect(badDate.status).toBe(400);
     expect(badDate.body.error).toMatchObject({ code: "invalid_request", message: "Ngày áp dụng phải theo dạng yyyy-mm-dd." });
 
@@ -420,57 +430,57 @@ describe.each(["/api/v4/kpi-rules", "/api/v4/rules"])("KPI rule-set write routes
   });
 
   it("thêm, đặt mặc định, xóa bộ quy tắc", async () => {
-    const { manager, store } = buildApp();
-    const created = await manager.post("/sets", { ruleSet: ruleSet("rule-new", "Bộ mới") });
+    const { admin, store } = buildApp();
+    const created = await admin.post("/sets", { ruleSet: ruleSet("rule-new", "Bộ mới") });
     expect(created.status).toBe(201);
     expect(created.body.data.ruleSet).toMatchObject({ id: "rule-new", version: 4 });
     expect(created.body.data.collection.sets).toHaveLength(3);
 
-    const duplicate = await manager.post("/sets", { ruleSet: ruleSet("rule-x", "Trùng") });
+    const duplicate = await admin.post("/sets", { ruleSet: ruleSet("rule-x", "Trùng") });
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.error.code).toBe("rule_set_exists");
 
-    const activated = await manager.post("/rule-x/activate", {});
+    const activated = await admin.post("/rule-x/activate", {});
     expect(activated.status).toBe(200);
     expect(activated.body.data).toMatchObject({ activeId: "rule-x", collection: { activeId: "rule-x" } });
 
     for (const id of ["rule-new", "rule-v2"]) {
-      const removed = await manager.delete("/sets/" + id + "?expectedVersion=" + store.state.collection.sets.find((entry) => entry.id === id).version);
+      const removed = await admin.delete("/sets/" + id + "?expectedVersion=" + store.state.collection.sets.find((entry) => entry.id === id).version);
       expect(removed.status).toBe(200);
     }
-    const last = await manager.delete("/sets/rule-x");
+    const last = await admin.delete("/sets/rule-x");
     expect(last.status).toBe(409);
     expect(last.body.error).toMatchObject({ code: "last_rule_set", message: "Không thể xóa bộ quy tắc cuối cùng." });
     expect(store.state.collection.sets.map((entry) => entry.id)).toEqual(["rule-x"]);
   });
 
   it("khôi phục toàn bộ: nhận file lớn hơn 100 KB, từ chối file trùng mã", async () => {
-    const { manager, store } = buildApp();
-    const big = await manager.post("/collection/restore", {
+    const { admin, store } = buildApp();
+    const big = await admin.post("/collection/restore", {
       collection: { version: 2, activeId: "a", sets: [ruleSet("a", "A", { pad: "x".repeat(1_000_000) }), ruleSet("b", "B")] },
     });
     expect(big.status).toBe(200);
     expect(big.body.data.collection.sets.map((entry) => entry.id)).toEqual(["a", "b"]);
     expect(store.state.history.map((entry) => entry.action)).toEqual(["restore_collection", "restore_collection"]);
 
-    const duplicate = await manager.post("/collection/restore", { collection: { activeId: "a", sets: [ruleSet("a", "A"), ruleSet("a", "A2")] } });
+    const duplicate = await admin.post("/collection/restore", { collection: { activeId: "a", sets: [ruleSet("a", "A"), ruleSet("a", "A2")] } });
     expect(duplicate.status).toBe(400);
     expect(duplicate.body.error).toMatchObject({ code: "duplicate_rule_id", message: 'File sao lưu có hai bộ quy tắc trùng mã "a".' });
   });
 
   it("lịch sử phiên bản đọc từ store; chế độ không lưu lịch sử trả 501", async () => {
-    const { manager, staff } = buildApp();
-    await manager.put("/sets/rule-v2", { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "2099-12-31" }) });
-    await manager.put("/sets/rule-x", { ruleSet: ruleSet("rule-x", "Rule X") });
+    const { admin, staff } = buildApp();
+    await admin.put("/sets/rule-v2", { ruleSet: ruleSet("rule-v2", "Rule v2", { applyFrom: "2099-12-31" }) });
+    await admin.put("/sets/rule-x", { ruleSet: ruleSet("rule-x", "Rule X") });
 
     const history = await staff.get("/history?limit=20");
     expect(history.status).toBe(200);
     expect(history.body.ok).toBe(true);
     expect(history.body.history).toHaveLength(2);
-    expect(history.body.history[0]).toMatchObject({ ruleId: "rule-x", version: 4, action: "save", actor: "manager", rules: { id: "rule-x" } });
+    expect(history.body.history[0]).toMatchObject({ ruleId: "rule-x", version: 4, action: "save", actor: "admin", rules: { id: "rule-x" } });
     expect((await staff.get("/history?ruleId=rule-v2")).body.history).toHaveLength(1);
 
-    const unsupported = await buildApp({ withHistory: false }).manager.get("/history");
+    const unsupported = await buildApp({ withHistory: false }).admin.get("/history");
     expect(unsupported.status).toBe(501);
     expect(unsupported.body).toEqual({ ok: false, error: "Chế độ lưu dự phòng (SQLite) chưa lưu lịch sử quy tắc." });
   });
@@ -495,6 +505,7 @@ describe("reconcile-preview route (spec kpi-reconcile-and-rules B4)", () => {
       markManual: vi.fn(async () => 0),
     };
     const authStore = createAuthStore([
+      createAccount({ username: "admin", role: ADMIN_ROLE, name: "Admin User" }),
       createAccount({ username: "manager", role: MANAGER_ROLE, name: "Manager User" }),
       createAccount({ username: "staff", role: DEFAULT_ROLE, name: "Staff User" }),
     ]);
@@ -529,7 +540,7 @@ describe("reconcile-preview route (spec kpi-reconcile-and-rules B4)", () => {
 
     const response = await request(app)
       .post("/api/v4/kpi-rules/sets/rule-v2/reconcile-preview")
-      .set(sessionHeaders("session-manager"))
+      .set(sessionHeaders("session-admin"))
       .send(draftBody);
 
     expect(response.status).toBe(200);
@@ -544,12 +555,12 @@ describe("reconcile-preview route (spec kpi-reconcile-and-rules B4)", () => {
     });
   });
 
-  it("không có quyền sửa quy tắc: 403 và không đọc ứng viên", async () => {
+  it.each(["session-manager", "session-staff"])("không đủ quyền sửa quy tắc với %s: 403 và không đọc ứng viên", async (session) => {
     const { app, licenseReconcileStore } = buildAppWithReconcile();
 
     const response = await request(app)
       .post("/api/v4/kpi-rules/sets/rule-v2/reconcile-preview")
-      .set(sessionHeaders("session-staff"))
+      .set(sessionHeaders(session))
       .send(draftBody);
 
     expect(response.status).toBe(403);

@@ -42,7 +42,7 @@ export const PERMISSION_DETAILS = Object.freeze({
   },
   rulesEdit: {
     label: 'Sửa quy tắc KPI',
-    description: 'Đổi cách tính điểm và mốc áp dụng.',
+    description: 'Cho phép quản trị viên đổi cách tính điểm và mốc áp dụng.',
     category: 'KPI',
   },
   adjustSubmit: {

@@ -85,15 +85,15 @@ describe("RuleSaveBar", () => {
     expect(props.onImportAllRules).toHaveBeenCalledTimes(1);
   });
 
-  it("chỉ đọc: Lưu, Hoàn tác và hai ô nhập file tắt; vẫn xuất được", () => {
+  it("chỉ đọc: ẩn thao tác sửa và giữ xuất JSON", () => {
     const props = renderBar({ isReadOnly: true, changes: THREE_CHANGES });
-    expect(screen.getByRole("button", { name: "Lưu" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Hoàn tác" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Lưu" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hoàn tác" })).toBeNull();
     expect(screen.getByTestId("import-rule-json")).toBeDisabled();
     expect(screen.getByTestId("import-rules-collection")).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Thao tác khác" }));
-    expect(screen.getByRole("button", { name: "Xóa bộ quy tắc" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Xóa bộ quy tắc" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Xuất bộ đang mở" }));
     expect(props.onExportCurrentRule).toHaveBeenCalledTimes(1);
   });

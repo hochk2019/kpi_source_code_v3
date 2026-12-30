@@ -1,5 +1,9 @@
 import { useMemo } from 'react';
 
+export function canEditKpiRules(auth) {
+    return auth?.role === 'admin' && auth.permissions?.rulesEdit === true && !auth.viewAs;
+}
+
 /**
  * Custom hook to extract and manage KPI Calculator user permissions.
  * Abstracts the permission checks out from the heavy UI components.
@@ -17,7 +21,7 @@ export function useKpiPermissions(auth) {
             canImportEdit: !!permissions.importEdit,
             canImportUpload: !!permissions.importUpload,
             canMstEdit: !!permissions.mstEdit,
-            canRulesEdit: !!permissions.rulesEdit,
+            canRulesEdit: canEditKpiRules(effectiveAuth),
             canTeamsEdit: !!permissions.teamsEdit,
             canExportReports: permissions.reportsExport !== false,
             canManageSync: !!permissions.syncManage,

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from '@/lib/i18n.js';
+import { canEditKpiRules } from "@/hooks/useKpiPermissions.js";
 
 import "../print.css";
 
@@ -552,7 +553,7 @@ export default function ReportViewer({
       | Array<{ code?: string; count?: number }>
       | undefined;
     // spec unknown-type-codes R4.1: dòng cảnh báo chỉ dành cho tài khoản có quyền sửa quy tắc.
-    const canEditRules = canAct && Boolean(currentUser?.permissions?.rulesEdit);
+    const canEditRules = canAct && canEditKpiRules(currentUser);
     return buildTodoRows({
       counts: todoCounts ?? { noStaff: assignment?.missingStaff || 0, noTeam: assignment?.missingTeam || 0 },
       pendingAdjustments: adjustmentsInfo?.pendingCount || 0,

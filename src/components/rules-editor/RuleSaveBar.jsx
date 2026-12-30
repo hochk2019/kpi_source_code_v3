@@ -34,7 +34,8 @@ export default function RuleSaveBar({
   };
 
   return (
-    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-ds-border-subtle bg-ds-surface-card px-1 py-3">
+    <div className={isReadOnly ? "flex justify-end py-1" : "sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-ds-border-subtle bg-ds-surface-card px-1 py-3"}>
+      {!isReadOnly && <>
       <span className="text-sm text-ds-text-secondary" aria-live="polite">
         {count === 0 ? RULE_SAVE_BAR.noChanges : RULE_SAVE_BAR.changesCount(count)}
       </span>
@@ -44,6 +45,7 @@ export default function RuleSaveBar({
       <Button variant="ghost" size="sm" onClick={onReset} disabled={isReadOnly || count === 0}>
         {RULE_SAVE_BAR.undo}
       </Button>
+      </>}
 
       <div className="ml-auto flex items-center gap-2">
         <input
@@ -66,34 +68,35 @@ export default function RuleSaveBar({
         />
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="icon" aria-label={RULE_SAVE_BAR.more}>
+            <Button variant="outline" size={isReadOnly ? "sm" : "icon"} aria-label={RULE_SAVE_BAR.more}>
               <MoreHorizontal className="size-4" />
+              {isReadOnly && "Công cụ JSON"}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="flex w-60 flex-col gap-1 p-2">
             <Button variant="ghost" className="justify-start" onClick={runMenuAction(onExportCurrentRule)}>
               {RULE_SAVE_BAR.exportCurrent}
             </Button>
-            <Button
+            {!isReadOnly && <Button
               variant="ghost"
               className="justify-start"
               disabled={isReadOnly}
               onClick={runMenuAction(() => currentRuleImportRef.current?.click())}
             >
               {RULE_SAVE_BAR.importCurrent}
-            </Button>
+            </Button>}
             <Button variant="ghost" className="justify-start" onClick={runMenuAction(onExportAllRules)}>
               {RULE_SAVE_BAR.exportAll}
             </Button>
-            <Button
+            {!isReadOnly && <Button
               variant="ghost"
               className="justify-start"
               disabled={isReadOnly}
               onClick={runMenuAction(() => collectionImportRef.current?.click())}
             >
               {RULE_SAVE_BAR.importAll}
-            </Button>
-            <Button
+            </Button>}
+            {!isReadOnly && <Button
               variant="ghost"
               className="justify-start text-ds-destructive"
               disabled={isReadOnly || !canDeleteRule || isDefaultRule}
@@ -101,12 +104,12 @@ export default function RuleSaveBar({
               onClick={runMenuAction(onDeleteRule)}
             >
               {RULE_SAVE_BAR.delete}
-            </Button>
+            </Button>}
           </PopoverContent>
         </Popover>
-        <Button onClick={onSave} disabled={isReadOnly || saving || count === 0}>
+        {!isReadOnly && <Button onClick={onSave} disabled={saving || count === 0}>
           {RULE_SAVE_BAR.save}
-        </Button>
+        </Button>}
       </div>
 
       <RuleChangesDialog open={changesOpen} onOpenChange={setChangesOpen} changes={changes} />

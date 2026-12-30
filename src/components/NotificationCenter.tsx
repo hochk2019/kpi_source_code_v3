@@ -12,6 +12,7 @@ import { useOperatorSignalCount } from '@/components/mst-periods/useOperatorSign
 import { SIGNALS_HREF } from '@/components/mst-periods/operatorSignalsApi.js';
 import { SYNC_BELL } from '@/components/declarations/declarationsCopy.js';
 import { getAuth } from '@/auth/localAuth.js';
+import { canEditKpiRules } from '@/hooks/useKpiPermissions.js';
 import { useUnknownTypeCodes } from '@/lib/useUnknownTypeCodes.js';
 import { formatUnknownTypeCodesLine, UNKNOWN_TYPE_CODES_BELL } from '@/lib/unknownTypeCodes.js';
 import { rulesHref } from '@/components/reporting/shared/reportLinks.js';
@@ -48,12 +49,11 @@ export default function NotificationCenter({ className }: NotificationCenterProp
 
   const pointSlipInbox = usePointSlipInbox();
   const syncInbox = useSyncInbox();
-  // spec unknown-type-codes R4.4: chỉ quản trị viên (quyền sửa quy tắc hoặc quản lý tài khoản —
-  // khớp endpoint B2) mới bật hook; nhân viên và khách không gọi, không thấy block.
+  // Lối tắt sửa quy tắc chỉ dành cho quản trị viên được cấp quyền.
   const account = getAuth();
-  const authPermissions = account?.permissions as { rulesEdit?: boolean; accountManage?: boolean; mstEdit?: boolean } | undefined;
+  const authPermissions = account?.permissions as { accountManage?: boolean; mstEdit?: boolean } | undefined;
   const reviewCount = useOperatorSignalCount(authPermissions?.mstEdit || authPermissions?.accountManage ? account?.username : undefined);
-  const canManageRules = Boolean(authPermissions?.rulesEdit || authPermissions?.accountManage);
+  const canManageRules = canEditKpiRules(account);
   const unknownTypeCodes = useUnknownTypeCodes({ enabled: canManageRules });
   const adminInbox = useAdminInbox();
   const operationsKey = account?.role === 'admin' && !account.viewAs && account.permissions?.aiUse

@@ -5,10 +5,10 @@ import { createMemoryKpiRulesStore } from '../helpers/kpiRulesMemoryStore.js';
 
 // spec kpi-date-effective-scoring A3 (design 4.2): mọi lệnh thay đổi bộ quy tắc đang áp dụng
 // ghi một mốc vào lịch áp dụng trong cùng giao dịch. Kỳ vọng lấy từ bảng test của spec, không từ code.
-const actor = (username: string, permissions: Record<string, boolean>) => ({
-  username, role: 'staff', name: username, permissions, memberId: null, memberName: null, teamId: null, teamName: null,
-});
-const MANAGER = actor('admin', { rulesEdit: true });
+const ADMIN = {
+  username: 'admin', role: 'admin', name: 'admin', permissions: { rulesEdit: true },
+  memberId: null, memberName: null, teamId: null, teamName: null,
+};
 // 17:30 UTC = 00:30 ngày hôm sau giờ Việt Nam → kiểm chứng việc lấy "hôm nay" theo giờ Việt.
 const FIXED_CLOCK = () => new Date('2026-12-04T17:30:00Z');
 const set = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
@@ -26,7 +26,7 @@ function setup(options?: { timelineError?: Error }) {
 describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
   it('lưu bộ đang áp dụng, lịch rỗng: ghi mốc gốc (ảnh chụp trước khi lưu) rồi mốc save', async () => {
     const { service, store } = setup();
-    await service.saveRuleSet(MANAGER, 'rule-v2', {
+    await service.saveRuleSet(ADMIN, 'rule-v2', {
       ruleSet: set('rule-v2', 'Rule v2'), expectedVersion: 3, effectiveFrom: '2026-12-10',
     } as never);
 
@@ -44,10 +44,10 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('lưu lại với ngày sớm hơn: mốc cũ từ ngày đó trở đi bị thay, mốc mới hiệu lực', async () => {
     const { service, store } = setup();
-    await service.saveRuleSet(MANAGER, 'rule-v2', {
+    await service.saveRuleSet(ADMIN, 'rule-v2', {
       ruleSet: set('rule-v2', 'Rule v2'), expectedVersion: 3, effectiveFrom: '2026-12-10',
     } as never);
-    await service.saveRuleSet(MANAGER, 'rule-v2', {
+    await service.saveRuleSet(ADMIN, 'rule-v2', {
       ruleSet: set('rule-v2', 'Rule v2'), expectedVersion: 4, effectiveFrom: '2026-12-01',
     } as never);
 
@@ -63,7 +63,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('lưu bộ không áp dụng: không ghi mốc nào', async () => {
     const { service, store } = setup();
-    await service.saveRuleSet(MANAGER, 'rule-x', {
+    await service.saveRuleSet(ADMIN, 'rule-x', {
       ruleSet: set('rule-x', 'Rule X'), expectedVersion: 3, effectiveFrom: '2026-12-10',
     } as never);
     expect(store.state.timeline).toEqual([]);
@@ -71,7 +71,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('đặt mặc định: mốc action activate; bộ được đặt giữ nguyên phiên bản và thời điểm cập nhật', async () => {
     const { service, store } = setup();
-    await service.activateRuleSet(MANAGER, 'rule-x', { effectiveFrom: '2026-12-15' } as never);
+    await service.activateRuleSet(ADMIN, 'rule-x', { effectiveFrom: '2026-12-15' } as never);
 
     expect(store.state.timeline).toHaveLength(2);
     const [baseline, entry] = store.state.timeline;
@@ -86,7 +86,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('K04: bộ B đổi sau xem trước thì kích hoạt với phiên bản cũ trả 409 và giữ nguyên lịch', async () => {
     const { service, store } = setup();
-    await service.saveRuleSet(MANAGER, 'rule-x', {
+    await service.saveRuleSet(ADMIN, 'rule-x', {
       ruleSet: set('rule-x', 'Rule X'), expectedVersion: 3, effectiveFrom: '2026-12-10',
     } as never);
     expect(store.state.collection.sets.find((row: { id: string }) => row.id === 'rule-x')?.version).toBe(4);
@@ -94,7 +94,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
     const activeBefore = store.state.collection.activeId;
 
     await expect(
-      service.activateRuleSet(MANAGER, 'rule-x', { effectiveFrom: '2026-12-15', expectedVersion: 3 } as never),
+      service.activateRuleSet(ADMIN, 'rule-x', { effectiveFrom: '2026-12-15', expectedVersion: 3 } as never),
     ).rejects.toMatchObject({ statusCode: 409, code: 'stale_rule_set' });
 
     expect(store.state.collection.activeId).toBe(activeBefore);
@@ -104,7 +104,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('thêm bộ mới làm mặc định: mốc action create', async () => {
     const { service, store } = setup();
-    await service.createRuleSet(MANAGER, {
+    await service.createRuleSet(ADMIN, {
       ruleSet: set('rule-new', 'Bộ mới'), setAsDefault: true, effectiveFrom: '2026-12-20',
     } as never);
 
@@ -119,7 +119,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('khôi phục toàn bộ: mốc action restore_collection cho bộ đang áp dụng sau khôi phục', async () => {
     const { service, store } = setup();
-    await service.restoreCollection(MANAGER, {
+    await service.restoreCollection(ADMIN, {
       collection: { activeId: 'b', sets: [set('a', 'A', { version: 7 }), set('b', 'B')] },
       effectiveFrom: '2026-12-25',
     } as never);
@@ -135,7 +135,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('không gửi ngày áp dụng: mặc định hôm nay theo giờ Việt Nam', async () => {
     const { service, store } = setup();
-    await service.saveRuleSet(MANAGER, 'rule-v2', {
+    await service.saveRuleSet(ADMIN, 'rule-v2', {
       ruleSet: set('rule-v2', 'Rule v2'), expectedVersion: 3,
     } as never);
     const entry = store.state.timeline[1];
@@ -145,7 +145,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('ngày áp dụng không hợp lệ: 400 invalid_effective_from, không mở giao dịch', async () => {
     const { service, store } = setup();
-    await expect(service.saveRuleSet(MANAGER, 'rule-v2', {
+    await expect(service.saveRuleSet(ADMIN, 'rule-v2', {
       ruleSet: set('rule-v2', 'Rule v2'), expectedVersion: 3, effectiveFrom: '2026-02-30',
     } as never)).rejects.toMatchObject({ statusCode: 400, code: 'invalid_effective_from' });
     expect(store.runInTransaction).not.toHaveBeenCalled();
@@ -154,12 +154,12 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('xóa bộ đang áp dụng: 409 active_rule_set, không ghi gì; xóa bộ thường vẫn được', async () => {
     const { service, store } = setup();
-    await expect(service.deleteRuleSet(MANAGER, 'rule-v2', { expectedVersion: 3 } as never))
+    await expect(service.deleteRuleSet(ADMIN, 'rule-v2', { expectedVersion: 3 } as never))
       .rejects.toMatchObject({ statusCode: 409, code: 'active_rule_set' });
     expect(store.state.collection.sets).toHaveLength(2);
     expect(store.state.timeline).toEqual([]);
 
-    const result = await service.deleteRuleSet(MANAGER, 'rule-x', { expectedVersion: 3 } as never);
+    const result = await service.deleteRuleSet(ADMIN, 'rule-x', { expectedVersion: 3 } as never);
     expect(result.collection.sets.map((row: { id: string }) => row.id)).toEqual(['rule-v2']);
     expect(result.collection.activeId).toBe('rule-v2');
     expect(store.state.timeline).toEqual([]);
@@ -167,7 +167,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('body chứa timeline: bị bỏ qua, mốc chỉ do máy chủ ghi', async () => {
     const { service, store } = setup();
-    await service.saveRuleSet(MANAGER, 'rule-v2', {
+    await service.saveRuleSet(ADMIN, 'rule-v2', {
       ruleSet: set('rule-v2', 'Rule v2'), expectedVersion: 3, effectiveFrom: '2026-12-10',
       timeline: [{ id: 'gia', effectiveFrom: '1999-01-01', action: 'save', rules: {} }],
     } as never);
@@ -177,7 +177,7 @@ describe('KpiRulesService ghi lịch áp dụng (A3)', () => {
 
   it('store lỗi khi ghi mốc: toàn bộ giao dịch hoàn tác, tập quy tắc không đổi', async () => {
     const { service, store } = setup({ timelineError: new Error('mat ket noi') });
-    await expect(service.saveRuleSet(MANAGER, 'rule-v2', {
+    await expect(service.saveRuleSet(ADMIN, 'rule-v2', {
       ruleSet: set('rule-v2', 'Rule v2'), expectedVersion: 3, effectiveFrom: '2026-12-10',
     } as never)).rejects.toThrow('mat ket noi');
     expect(store.state.collection).toEqual(seed());

@@ -8,6 +8,12 @@ import { DECL_KEY, HQ_KEY, RULES_KEY } from "@/lib/store.js";
 import { clearStorageCache, setItem as sharedSetItem, updateCachedItem } from "@/lib/storageClient.js";
 import { toast } from "@/shared/toast";
 import { AppDialogProvider } from "@/hooks/useAppDialog.tsx";
+import { downloadRuleSetWorkbook } from "@/components/rules-editor/ruleSetWorkbook.js";
+
+vi.mock("@/components/rules-editor/ruleSetWorkbook.js", () => ({
+  downloadRuleSetWorkbook: vi.fn().mockResolvedValue(undefined),
+}));
+const admin = { username: "admin", role: "admin", permissions: { rulesEdit: true } };
 
 vi.mock("@/components/rules-editor/hooks/useRuleEditorCatalog.js", () => ({
   default: () => ({
@@ -124,10 +130,47 @@ describe("RulesEditor", () => {
     clearStorageCache();
   });
 
+  it("quản lý có thể mở hộp xuất bộ đã lưu và không được sửa", async () => {
+    const snapshot = rulesModule.DEFAULT_RULES;
+    updateCachedItem(RULES_KEY, { version: 2, activeId: snapshot.id, sets: [snapshot] });
+    render(<AppDialogProvider><RulesEditor currentUser={{
+      username: "ql", role: "manager", permissions: { rulesEdit: true },
+    }} /></AppDialogProvider>);
+    expect(screen.queryByRole("button", { name: "Chỉnh sửa" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Xuất Excel để in" }));
+    const dialog = await screen.findByRole("dialog", { name: "Xuất Excel để in" });
+    expect(within(dialog).getByLabelText("Bộ quy tắc cần in")).toBeTruthy();
+    expect(within(dialog).getByText(/Một sheet/)).toBeTruthy();
+  });
+
+  it("không xuất bộ mẫu khi chưa có dữ liệu đã lưu", () => {
+    render(<AppDialogProvider><RulesEditor currentUser={admin} /></AppDialogProvider>);
+    expect(screen.getByRole("button", { name: "Xuất Excel để in" })).toBeDisabled();
+  });
+
+  it("xuất đúng bộ đã lưu được chọn khi bộ đang xem có thay đổi chưa lưu", async () => {
+    const current = { ...rulesModule.DEFAULT_RULES, name: "Bộ tháng này", version: 4 };
+    const other = { ...current, id: "rule-alt", name: "Bộ dự phòng", version: 2 };
+    updateCachedItem(RULES_KEY, { version: 2, activeId: current.id, sets: [current, other] });
+    render(<AppDialogProvider><RulesEditor currentUser={admin} /></AppDialogProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Tên", exact: true }), { target: { value: "Tên chưa lưu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xuất Excel để in" }));
+    const dialog = await screen.findByRole("dialog", { name: "Xuất Excel để in" });
+    expect(within(dialog).getByRole("heading", { name: current.name })).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Bộ quy tắc cần in"), { target: { value: other.id } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tải Excel" }));
+    await waitFor(() => expect(downloadRuleSetWorkbook).toHaveBeenCalledWith(expect.objectContaining({
+      snapshot: expect.objectContaining({ id: other.id, name: other.name, version: 2 }),
+      isDefault: false,
+    })));
+    expect(screen.getByRole("textbox", { name: "Tên", exact: true })).toHaveValue("Tên chưa lưu");
+  });
+
   it("giu duoc flow refresh lich su va khoi phuc phien ban", async () => {
     render(
       <AppDialogProvider>
-        <RulesEditor currentUser={{ username: "admin" }} />
+        <RulesEditor currentUser={admin} />
       </AppDialogProvider>
     );
 
@@ -191,7 +234,7 @@ describe("RulesEditor", () => {
 
     render(
       <AppDialogProvider>
-        <RulesEditor currentUser={{ username: "admin" }} />
+        <RulesEditor currentUser={admin} />
       </AppDialogProvider>
     );
 
@@ -205,7 +248,7 @@ describe("RulesEditor", () => {
   it("D7: tab mang ten moi Bo quy tac, Lich su phien ban, Thu tinh diem", async () => {
     render(
       <AppDialogProvider>
-        <RulesEditor currentUser={{ username: "admin" }} />
+        <RulesEditor currentUser={admin} />
       </AppDialogProvider>
     );
 
@@ -244,7 +287,7 @@ describe("RulesEditor", () => {
 
     render(
       <AppDialogProvider>
-        <RulesEditor currentUser={{ username: "admin" }} />
+        <RulesEditor currentUser={admin} />
       </AppDialogProvider>
     );
 
@@ -292,7 +335,7 @@ describe("RulesEditor", () => {
 
     render(
       <AppDialogProvider>
-        <RulesEditor currentUser={{ username: "ql", permissions: { rulesEdit: true } }} />
+        <RulesEditor currentUser={admin} />
       </AppDialogProvider>
     );
     await waitFor(() => expect(unknownCalls().length).toBeGreaterThan(0));
@@ -310,18 +353,10 @@ describe("RulesEditor", () => {
     // Huy hiệu cảnh báo chỉ đọc, không có nút ghi.
     expect(screen.getByText(/Chế độ chỉ đọc|chỉ xem/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Thêm bộ quy tắc" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Lưu" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Hoàn tác" })).toBeDisabled();
-
-    screen.getAllByRole("textbox").forEach((el) => {
-      expect(el).toBeDisabled();
-    });
-    screen.getAllByRole("spinbutton").forEach((el) => {
-      expect(el).toBeDisabled();
-    });
-    screen.getAllByRole("checkbox").forEach((el) => {
-      expect(el).toBeDisabled();
-    });
+    expect(screen.queryByRole("button", { name: "Lưu" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hoàn tác" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("spinbutton")).toBeNull();
     // design 6.4 spec kpi-date-effective-scoring: o nhap ngay da bi bo — khong con input date nao trong panel.
     expect(document.querySelector('input[type="date"]')).toBeNull();
     expect(screen.getByTestId("import-rule-json")).toBeDisabled();
@@ -330,7 +365,7 @@ describe("RulesEditor", () => {
   it("E1: mac dinh trang o che do xem — hien nut Chinh sua, khong co o nhap ten nhom", async () => {
     render(
       <AppDialogProvider>
-        <RulesEditor currentUser={{ username: "admin" }} />
+        <RulesEditor currentUser={admin} />
       </AppDialogProvider>
     );
 
@@ -343,7 +378,7 @@ describe("RulesEditor", () => {
   it("E1: bam Chinh sua thi form mo — xuat hien o nhap ten nhom va nut Xong", async () => {
     render(
       <AppDialogProvider>
-        <RulesEditor currentUser={{ username: "admin" }} />
+        <RulesEditor currentUser={admin} />
       </AppDialogProvider>
     );
 
@@ -360,7 +395,7 @@ describe("RulesEditor", () => {
   it("E1: khach khong quyen khong thay nut Chinh sua", async () => {
     render(
       <AppDialogProvider>
-        <RulesEditor currentUser={{ username: "admin" }} canEdit={false} />
+        <RulesEditor currentUser={admin} canEdit={false} />
       </AppDialogProvider>
     );
 

@@ -16,12 +16,13 @@ export default function RulesGeneralInfoPanel({
   savedVersion,
   inForceApplyLabel = null,
   onRuleChange,
+  showAssistant = true,
 }) {
   const versionNumber = savedVersion !== null && savedVersion !== undefined ? savedVersion : currentVersion;
 
   return (
     <section aria-label={RULES_GENERAL_INFO.name} className="space-y-4">
-      <AskAbout kind="rule" id={rule.id} />
+      {showAssistant && <AskAbout kind="rule" id={rule.id} />}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
         <div>
           <label className="text-sm text-ds-text-secondary" htmlFor="rule-name-input">

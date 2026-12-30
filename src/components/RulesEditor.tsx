@@ -13,6 +13,11 @@ import RuleBonusSection from "@/components/rules-editor/RuleBonusSection.jsx";
 import RuleGroupsTable from "@/components/rules-editor/RuleGroupsTable.jsx";
 import RuleLicenseSection from "@/components/rules-editor/RuleLicenseSection.jsx";
 import RuleSetList from "@/components/rules-editor/RuleSetList.jsx";
+import RuleSetOverview, { RuleSetHeading } from "@/components/rules-editor/RuleSetOverview.jsx";
+import RuleSetExportDialog from "@/components/rules-editor/RuleSetExportDialog.jsx";
+import { savedRuleEdition } from "@/components/rules-editor/model/savedRuleEdition.js";
+import { Button } from "@/components/ui/button";
+import { canEditKpiRules } from "@/hooks/useKpiPermissions.js";
 
 import { getHQAgencies } from "@/lib/store.js";
 import useRuleEditorCatalog from "@/components/rules-editor/hooks/useRuleEditorCatalog.js";
@@ -23,7 +28,7 @@ import useRulesEditorWorkflow from "@/components/rules-editor/hooks/useRulesEdit
 import useRulesTestWorkspace from "@/components/rules-editor/hooks/useRulesTestWorkspace.js";
 import type { AuthAccountView } from '@/types';
 import { PermissionBanner } from "@/components/designSystem/primitives";
-import { AlertTriangle, FileText, History, TestTube } from "lucide-react";
+import { AlertTriangle, Download, FileText, History, Pencil, TestTube } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { findRuleWarnings } from "@/components/rules-editor/model/ruleWarnings.js";
 import { RULES_WARNINGS, EDIT_MODE } from "@/components/rules-editor/rulesEditorCopy.js";
@@ -45,7 +50,8 @@ interface RulesEditorProps {
   currentUser?: AuthAccountView | null;
 }
 
-export default function RulesEditor({ canEdit = true, currentUser = null }: RulesEditorProps) {
+export default function RulesEditor({ canEdit: editAllowed = true, currentUser = null }: RulesEditorProps) {
+  const canEdit = editAllowed && canEditKpiRules(currentUser);
   const hqAgencies = useMemo(() => getHQAgencies(), []);
   const catalog = useRuleEditorCatalog();
   const agencyCatalog = useAgencyCatalog();
@@ -74,6 +80,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     handleReset,
     handleRestoreEntry,
     handleSelectTab,
+    hasSavedCollection,
     effectiveDateDialog,
     historyEntries,
     historyError,
@@ -95,6 +102,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     currentUser,
   });
   const [mainTab, setMainTab] = useState<"active" | "history" | "test">("active");
+  const [exportOpen, setExportOpen] = useState(false);
   const testDeclarations = useRuleEditorTestDeclarations(mainTab === "test");
   const testWorkspace = useRulesTestWorkspace({
     data: testDeclarations.rows,
@@ -129,8 +137,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
   // bị nuốt thành danh sách rỗng nên khối tự ẩn với người không có quyền.
   // ui-refresh 4.3 (R1.4, R9.2): endpoint chi cho quyen sua quy tac hoac quan ly tai khoan —
   // khach va tai khoan chi doc khong goi (truoc day an 401/403 roi nuot).
-  const canSeeUnknownTypeCodes = Boolean(currentUser?.permissions?.rulesEdit || currentUser?.permissions?.accountManage);
-  const unknownTypeCodes = useUnknownTypeCodes({ enabled: canSeeUnknownTypeCodes });
+  const unknownTypeCodes = useUnknownTypeCodes({ enabled: canEdit });
   const warnings = useMemo(() => findRuleWarnings(rule, systemAgencyKeys), [rule, systemAgencyKeys]);
 
   const tabs = [
@@ -138,6 +145,15 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
     { id: "history", label: "Lịch sử phiên bản", icon: History },
     { id: "test", label: "Thử tính điểm", icon: TestTube },
   ];
+  const selectedSavedRule = collection.sets.find((item: { id: string }) => item.id === activeTab);
+  const edition = selectedSavedRule ? savedRuleEdition(selectedSavedRule, collection) : null;
+  const editAction = canEdit && (
+    <Button type="button" size="sm" variant={mainTab === "active" ? "outline" : "default"}
+      className="pointer-coarse:min-h-11" onClick={editMode ? () => void exitEditMode() : enterEditMode}>
+      {!editMode && <Pencil className="size-4" aria-hidden="true" />}
+      {editMode ? EDIT_MODE.exit : EDIT_MODE.enter}
+    </Button>
+  );
 
   return (
     <PageLayout title="Quy tắc KPI">
@@ -148,10 +164,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
         <PermissionBanner
           level="warning"
           title={t('rules.readOnly.title') || "Chế độ chỉ đọc"}
-          description={
-            t('rules.readOnly.desc') ||
-            "Bạn không có quyền chỉnh sửa quy tắc KPI. Chỉ có thể xem và kiểm thử."
-          }
+          description={t('rules.readOnly.desc')}
         />
       )}
 
@@ -177,30 +190,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
               );
             })}
           </div>
-          {canEdit ? (
-            <div className="flex items-center gap-2 pb-1.5">
-              <span className="text-xs text-ds-text-secondary">
-                {editMode ? EDIT_MODE.editingHint : EDIT_MODE.viewingHint}
-              </span>
-              {editMode ? (
-                <button
-                  type="button"
-                  onClick={() => void exitEditMode()}
-                  className="rounded-md border border-ds-border-subtle px-3 py-1.5 text-sm font-medium text-ds-text-primary hover:border-ds-accent"
-                >
-                  {EDIT_MODE.exit}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={enterEditMode}
-                  className="rounded-md bg-ds-accent px-3 py-1.5 text-sm font-medium text-ds-text-inverse hover:bg-ds-accent-strong"
-                >
-                  {EDIT_MODE.enter}
-                </button>
-              )}
-            </div>
-          ) : null}
+          {mainTab === "history" && editAction && <div className="shrink-0 pb-1.5">{editAction}</div>}
         </div>
       </div>
 
@@ -227,10 +217,10 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
           onConfirm={confirmEffectiveDateDialog}
           onClose={closeEffectiveDateDialog}
         />
+        {exportOpen && <RuleSetExportDialog collection={collection} initialId={activeTab} onClose={() => setExportOpen(false)} />}
         {mainTab === "active" && (
-          <Card className="border-ds-border-subtle">
-            <CardContent>
-          <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
+          <div className="grid items-start gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
+            <aside className="min-w-0 rounded-lg border border-ds-border-subtle bg-ds-surface-card p-3">
             <RuleSetList
               collection={collection}
               activeTab={activeTab}
@@ -241,8 +231,19 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
               onAddRule={handleAddRule}
               onSetDefaultButton={requestSetDefault}
             />
+            </aside>
 
-            <div className="max-w-5xl space-y-3">
+            <div className="min-w-0 space-y-3">
+              <RuleSetHeading rule={edition?.snapshot ?? rule} edition={edition} editing={!isReadOnly} actions={<>
+                {editAction}
+                <Button type="button" size="sm" className="pointer-coarse:min-h-11"
+                  disabled={!hasSavedCollection || collection.sets.length === 0}
+                  title={!hasSavedCollection ? "Cần tải bộ quy tắc đã lưu từ máy chủ" : undefined}
+                  onClick={() => setExportOpen(true)}>
+                  <Download className="size-4" aria-hidden="true" /> Xuất Excel để in
+                </Button>
+              </>} />
+              {!isReadOnly && <div className="rounded-lg border border-ds-border-subtle bg-ds-surface-card px-4 py-3">
               <RulesGeneralInfoPanel
                 rule={rule}
                 isReadOnly={isReadOnly}
@@ -250,7 +251,9 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 savedVersion={savedVersion}
                 inForceApplyLabel={inForceApplyLabel}
                 onRuleChange={updateRule}
+                showAssistant={false}
               />
+              </div>}
 
               <UnknownTypeCodesPanel
                 items={unknownTypeCodes.items}
@@ -262,6 +265,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 }}
               />
 
+              {isReadOnly ? <RuleSetOverview key={activeTab} groups={groups} license={licenseConfig} bonuses={rule.bonuses} /> : <>
               <RuleGroupsTable
                 groups={groups}
                 typeOptions={typeOptions}
@@ -286,6 +290,7 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
                 isReadOnly={isReadOnly}
                 onRuleChange={updateRule}
               />
+              </>}
 
               {warnings.length > 0 && (
                 <section aria-label={RULES_WARNINGS.title} className="space-y-1 rounded-md border border-ds-warning-soft bg-ds-warning-soft p-3">
@@ -314,8 +319,6 @@ export default function RulesEditor({ canEdit = true, currentUser = null }: Rule
               />
             </div>
           </div>
-            </CardContent>
-          </Card>
         )}
 
         {mainTab === "history" && (

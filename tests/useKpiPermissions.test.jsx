@@ -42,6 +42,14 @@ describe('useKpiPermissions', () => {
     expect(result.current.canExportReports).toBe(true);
   });
 
+  it.each([
+    [{ role: 'manager', permissions: { rulesEdit: true } }, false],
+    [{ role: 'admin', permissions: { rulesEdit: false } }, false],
+    [{ role: 'admin', permissions: { rulesEdit: true }, viewAs: { role: 'manager' } }, false],
+  ])('reserves edit for the active administrator session', (auth, expected) => {
+    expect(renderHook(() => useKpiPermissions(auth)).result.current.canRulesEdit).toBe(expected);
+  });
+
 
 
   it('returns stable reference when auth does not change (CQ-002)', () => {

@@ -1,5 +1,14 @@
 ## Handoff
 
+Goal — cng-hpcd. Triển khai tab Bộ quy tắc và mẫu Excel một sheet đã duyệt.
+Done when — Xem được bản đã lưu, xuất đúng bộ được chọn và chỉ quản trị viên có quyền được sửa.
+Open decisions — Không có. Lan đã chốt bố cục, quyền sửa và kho thử.
+Done — Tách nội dung xem khỏi biểu mẫu sửa. Xuất một sheet A4 dọc từ phiên bản đã lưu. Kiểm tra quyền trên giao diện và ở mọi đường ghi quy tắc.
+Verify — Toàn bộ 803 tệp kiểm thử đạt, gồm 8.890 ca đạt và 2 ca đã cấu hình bỏ qua. Trình duyệt kho thử mở và xuất Rule v2 phiên bản 8. Đối chiếu KPI tháng 12 cho cùng kết quả 2.509 tờ và 5.918,5 điểm.
+Risk — Kho thử hiện có một bộ đã lưu. Chọn bộ thứ hai và giữ bản nháp được kiểm tra tự động.
+Decision — Phân biệt bộ mặc định với phiên bản có hiệu lực theo lịch. Quản trị viên vẫn qua bước xem trước tác động khi lưu.
+Next — Lan có thể xem lại ở cổng 4180. Chưa commit, push hoặc cập nhật Docker.
+
 Goal — cng-0n3q. Làm gọn khung chi tiết ở Gán MST.
 Done when — Nhìn ngay người phụ trách nhập và xuất. Vai trò, đại lý và lịch sử có chỗ xem riêng.
 Open decisions — Lan xem bố cục trên kho thử trước khi phát hành.

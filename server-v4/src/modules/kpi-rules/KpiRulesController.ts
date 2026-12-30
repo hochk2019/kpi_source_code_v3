@@ -6,7 +6,7 @@ import { firstZodIssueMessage } from '../../http/zodErrorMessage.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import { isPublicViewerRequest, publicViewerActor } from '../auth/publicViewer.js';
-import { KpiRulesHttpError, KpiRulesService, type KpiRulesLicenseReconcileDeps } from './kpiRulesService.js';
+import { canManageKpiRules, KpiRulesHttpError, KpiRulesService, type KpiRulesLicenseReconcileDeps } from './kpiRulesService.js';
 import type { KpiRulesActor } from './kpiRulesStore.js';
 import type { RuleEditorCatalogSource } from './postgresRuleEditorCatalog.js';
 import type { RuleImpactSimulateInput, RuleImpactSimulateResult } from './ruleImpactSimulateService.js';
@@ -158,7 +158,7 @@ export class KpiRulesController extends BaseController {
   async ruleImpactSimulate(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
-      if (!actor.permissions.rulesEdit && !actor.permissions.accountManage) {
+      if (!canManageKpiRules(actor)) {
         throw new KpiRulesHttpError(403, 'forbidden', 'Bạn không có quyền mô phỏng bộ quy tắc KPI.');
       }
       if (!this.ruleImpactRuntime) {
@@ -174,7 +174,7 @@ export class KpiRulesController extends BaseController {
   async ruleTimelineImpact(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
-      if (!actor.permissions.rulesEdit && !actor.permissions.accountManage) {
+      if (!canManageKpiRules(actor)) {
         throw new KpiRulesHttpError(403, 'forbidden', 'Bạn không có quyền xem trước tác động quy tắc KPI.');
       }
       if (!this.ruleImpactRuntime) {
@@ -283,7 +283,7 @@ export class KpiRulesController extends BaseController {
   async reconcilePreview(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
-      if (!actor.permissions.rulesEdit && !actor.permissions.accountManage) {
+      if (!canManageKpiRules(actor)) {
         throw new KpiRulesHttpError(403, 'forbidden', 'Bạn không có quyền quản lý bộ quy tắc KPI.');
       }
       if (!this.licenseReconcile) {

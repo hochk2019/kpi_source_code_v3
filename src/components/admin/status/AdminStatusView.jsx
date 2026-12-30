@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { canEditKpiRules } from "@/hooks/useKpiPermissions.js";
 import { toast } from "@/shared/toast";
 import { Button } from "@/components/ui/button.tsx";
 import { buttonVariants } from "@/components/ui/button-variants.js";
@@ -200,7 +201,9 @@ export default function AdminStatusView({ currentUser, views = [], onOpenView })
                         {todo.text}
                       </td>
                       <td className={cn(cell, "w-0 text-right")}>
-                        {todo.action && canAct(permissions, todo.action.requires) ? (
+                        {todo.action && (todo.action.requires?.includes("rulesEdit")
+                          ? canEditKpiRules(currentUser)
+                          : canAct(permissions, todo.action.requires)) ? (
                           <a href={todo.action.href} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "whitespace-nowrap")}>
                             {todo.action.label}
                           </a>

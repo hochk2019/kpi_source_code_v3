@@ -254,7 +254,7 @@ describe('NotificationCenter — admin inbox (design 5.5)', () => {
     inboxState.value = { pending: [{ id: 's1', month: '2026-11', staffName: 'A', fullLabel: 'L', totalPoints: 1, createdBy: 'x', createdAt: '' }], rejected: [], count: 1 };
     syncInboxState.value = { items: [{ kind: 'sync_failed', text: 'Lỗi', at: '' }], count: 1, ack: vi.fn() };
     unknownState.value = { items: [{ code: 'E54', count: 1 }], total: 1 };
-    authState.value = { username: 'admin', permissions: { accountManage: true, rulesEdit: true } };
+    authState.value = { username: 'admin', role: 'admin', permissions: { accountManage: true, rulesEdit: true } };
 
     render(<NotificationCenter />);
 
@@ -540,7 +540,7 @@ describe('NotificationCenter — block Đồng bộ tờ khai (giữ nguyên)', 
 
 describe('NotificationCenter — block Quy tắc KPI (giữ nguyên R4.4)', () => {
   it('admin thấy dòng cảnh báo, link Thêm vào quy tắc và badge +1', async () => {
-    authState.value = { username: 'admin', permissions: { rulesEdit: true } };
+    authState.value = { username: 'admin', role: 'admin', permissions: { rulesEdit: true } };
     unknownState.value = {
       items: [{ code: 'E54', count: 2, firstDate: '2026-12-09', lastDate: '2026-12-09' }],
       total: 2,
@@ -561,7 +561,7 @@ describe('NotificationCenter — block Quy tắc KPI (giữ nguyên R4.4)', () =
   });
 
   it('nhiều mã thì mỗi mã kèm số tờ trong ngoặc', async () => {
-    authState.value = { username: 'admin', permissions: { rulesEdit: true } };
+    authState.value = { username: 'admin', role: 'admin', permissions: { rulesEdit: true } };
     unknownState.value = {
       items: [
         { code: 'E54', count: 1 },
@@ -577,7 +577,7 @@ describe('NotificationCenter — block Quy tắc KPI (giữ nguyên R4.4)', () =
   });
 
   it('không có mã chưa phân loại: không hiện block, badge không tăng', async () => {
-    authState.value = { username: 'admin', permissions: { rulesEdit: true } };
+    authState.value = { username: 'admin', role: 'admin', permissions: { rulesEdit: true } };
     const user = userEvent.setup();
     render(<NotificationCenter />);
 
@@ -587,14 +587,14 @@ describe('NotificationCenter — block Quy tắc KPI (giữ nguyên R4.4)', () =
     expect(getBadge()).toBeNull();
   });
 
-  it('quản trị viên (rulesEdit/accountManage): hook bật; nhân viên thường và khách: hook tắt', async () => {
-    authState.value = { username: 'admin', permissions: { rulesEdit: true } };
+  it('quản trị viên có quyền sửa thấy lối tắt, quản lý và khách thì không', async () => {
+    authState.value = { username: 'admin', role: 'admin', permissions: { rulesEdit: true } };
     const { unmount } = render(<NotificationCenter />);
     await waitFor(() => expect(unknownArgs.value).toEqual({ enabled: true }));
     unmount();
 
     unknownArgs.value = undefined;
-    authState.value = { username: 'nqba', permissions: { rulesEdit: false, accountManage: false } };
+    authState.value = { username: 'nqba', role: 'manager', permissions: { rulesEdit: true, accountManage: true } };
     const second = render(<NotificationCenter />);
     await waitFor(() => expect(unknownArgs.value).toEqual({ enabled: false }));
     second.unmount();

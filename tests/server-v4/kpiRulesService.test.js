@@ -4,9 +4,9 @@ import { KpiRulesService } from '../../server-v4/src/modules/kpi-rules/kpiRulesS
 import { createMemoryKpiRulesStore } from '../helpers/kpiRulesMemoryStore.js';
 
 // v4-save-paths 6.7: thao tác ghi bộ quy tắc qua một giao dịch của store; không còn bản sao trong bộ nhớ của service.
-const actor = (username, permissions) => ({ username, role: 'staff', name: username, permissions, memberId: null, memberName: null, teamId: null, teamName: null });
-const MANAGER = actor('admin', { rulesEdit: true });
-const STAFF = actor('nv.lan', {});
+const actor = (username, role, permissions) => ({ username, role, name: username, permissions, memberId: null, memberName: null, teamId: null, teamName: null });
+const ADMIN = actor('admin', 'admin', { rulesEdit: true });
+const STAFF = actor('nv.lan', 'staff', {});
 const set = (id, name, extra = {}) => ({ id, name, version: 3, applyFrom: '', groups: { g: { tiers: [{ from: 1, to: 5, add: 2 }] } }, license: {}, bonuses: {}, ...extra });
 const seed = () => ({ version: 2, activeId: 'rule-v2', sets: [set('rule-v2', 'Rule v2'), set('rule-x', 'Rule X')] });
 
@@ -27,9 +27,20 @@ describe('KpiRulesService ghi bộ quy tắc', () => {
     expect(store.runInTransaction).not.toHaveBeenCalled();
   });
 
+  it.each([
+    actor('quan-ly', 'manager', { rulesEdit: true, accountManage: true }),
+    actor('admin-chi-xem', 'admin', { rulesEdit: false, accountManage: true }),
+  ])('giữ nguyên dữ liệu khi $username không được phép sửa quy tắc', async (denied) => {
+    const { service, store } = setup();
+    await expect(service.saveRuleSet(denied, 'rule-v2', { ruleSet: set('rule-v2', 'X') }))
+      .rejects.toMatchObject({ statusCode: 403, code: 'forbidden' });
+    expect(store.runInTransaction).not.toHaveBeenCalled();
+    expect(store.state.collection).toEqual(seed());
+  });
+
   it('lưu: phiên bản +1, giữ nguyên văn nội dung, ghi một mục lịch sử save', async () => {
     const { service, store } = setup();
-    const result = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2', { applyFrom: '2099-12-31', la: 1 }), expectedVersion: 3 });
+    const result = await service.saveRuleSet(ADMIN, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2', { applyFrom: '2099-12-31', la: 1 }), expectedVersion: 3 });
 
     expect(result.ruleSet).toMatchObject({ id: 'rule-v2', version: 4, la: 1, groups: { g: { tiers: [{ from: 1, to: 5, add: 2 }] } } });
     // T8: bộ đang áp dụng thì applyFrom do máy chủ đóng dấu theo ngày áp dụng (mặc định hôm nay), không giữ giá trị gửi lên.
@@ -44,22 +55,22 @@ describe('KpiRulesService ghi bộ quy tắc', () => {
 
   it('import và khôi phục phiên bản ghi lịch sử theo đúng loại; setAsDefault đổi bộ mặc định', async () => {
     const { service, store } = setup();
-    await service.saveRuleSet(MANAGER, 'rule-x', { ruleSet: set('rule-x', 'Rule X'), action: 'import', setAsDefault: true });
-    await service.saveRuleSet(MANAGER, 'rule-x', { ruleSet: set('rule-x', 'Rule X'), action: 'restore' });
+    await service.saveRuleSet(ADMIN, 'rule-x', { ruleSet: set('rule-x', 'Rule X'), action: 'import', setAsDefault: true });
+    await service.saveRuleSet(ADMIN, 'rule-x', { ruleSet: set('rule-x', 'Rule X'), action: 'restore' });
     expect(store.state.history.map((entry) => entry.action)).toEqual(['restore', 'import']);
     expect(store.state.collection.activeId).toBe('rule-x');
   });
 
   it('lệch phiên bản: 409 và không ghi gì', async () => {
     const { service, store } = setup();
-    await expect(service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2'), expectedVersion: 1 })).rejects.toMatchObject({ statusCode: 409, code: 'version_conflict' });
+    await expect(service.saveRuleSet(ADMIN, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2'), expectedVersion: 1 })).rejects.toMatchObject({ statusCode: 409, code: 'version_conflict' });
     expect(store.state.collection).toEqual(seed());
     expect(store.state.history).toEqual([]);
   });
 
   it('thêm bộ mới: chèn một dòng, không ghi lịch sử', async () => {
     const { service, store } = setup();
-    const result = await service.createRuleSet(MANAGER, { ruleSet: set('rule-new', 'Bộ mới'), setAsDefault: true });
+    const result = await service.createRuleSet(ADMIN, { ruleSet: set('rule-new', 'Bộ mới'), setAsDefault: true });
     expect(result.ruleSet).toMatchObject({ id: 'rule-new', version: 4 });
     expect(result.collection).toMatchObject({ activeId: 'rule-new' });
     expect(result.collection.sets).toHaveLength(3);
@@ -68,43 +79,43 @@ describe('KpiRulesService ghi bộ quy tắc', () => {
 
   it('xóa bộ đang áp dụng: 409 active_rule_set; xóa bộ thường được, bộ cuối cùng không xóa được', async () => {
     const { service, store } = setup();
-    await expect(service.deleteRuleSet(MANAGER, 'rule-v2', { expectedVersion: 3 })).rejects.toMatchObject({ statusCode: 409, code: 'active_rule_set' });
+    await expect(service.deleteRuleSet(ADMIN, 'rule-v2', { expectedVersion: 3 })).rejects.toMatchObject({ statusCode: 409, code: 'active_rule_set' });
     expect(store.state.collection.sets).toHaveLength(2);
-    const result = await service.deleteRuleSet(MANAGER, 'rule-x', { expectedVersion: 3 });
+    const result = await service.deleteRuleSet(ADMIN, 'rule-x', { expectedVersion: 3 });
     expect(result.collection).toMatchObject({ activeId: 'rule-v2' });
     expect(result.collection.sets.map((entry) => entry.id)).toEqual(['rule-v2']);
-    await expect(service.deleteRuleSet(MANAGER, 'rule-v2', {})).rejects.toMatchObject({ statusCode: 409, code: 'last_rule_set' });
+    await expect(service.deleteRuleSet(ADMIN, 'rule-v2', {})).rejects.toMatchObject({ statusCode: 409, code: 'last_rule_set' });
     expect(store.state.collection.sets).toHaveLength(1);
   });
 
   it('đặt mặc định: bộ đã mặc định thì không ghi; bộ khác thì đổi; không có thì 404', async () => {
     const { service, store } = setup();
-    await service.activateRuleSet(MANAGER, 'rule-v2');
+    await service.activateRuleSet(ADMIN, 'rule-v2');
     expect(store.calls.setActive).toBe(0);
-    const result = await service.activateRuleSet(MANAGER, 'rule-x');
+    const result = await service.activateRuleSet(ADMIN, 'rule-x');
     expect(result).toMatchObject({ activeId: 'rule-x', ruleSetCount: 2, collection: { activeId: 'rule-x' } });
-    await expect(service.activateRuleSet(MANAGER, 'khong-co')).rejects.toMatchObject({ statusCode: 404 });
+    await expect(service.activateRuleSet(ADMIN, 'khong-co')).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it('khôi phục toàn bộ: thay tập quy tắc, ghi lịch sử restore_collection cho từng bộ', async () => {
     const { service, store } = setup();
-    const result = await service.restoreCollection(MANAGER, { collection: { activeId: 'b', sets: [set('a', 'A', { version: 7 }), set('b', 'B')] } });
+    const result = await service.restoreCollection(ADMIN, { collection: { activeId: 'b', sets: [set('a', 'A', { version: 7 }), set('b', 'B')] } });
     expect(result.collection).toMatchObject({ version: 2, activeId: 'b' });
     expect(result.collection.sets.map((entry) => [entry.id, entry.version])).toEqual([['a', 7], ['b', 3]]);
     expect(store.state.history.map((entry) => [entry.ruleId, entry.action]).sort()).toEqual([['a', 'restore_collection'], ['b', 'restore_collection']]);
-    await expect(service.restoreCollection(MANAGER, { collection: { activeId: 'a', sets: [set('a', 'A'), set('a', 'A2')] } })).rejects.toMatchObject({ statusCode: 400, code: 'duplicate_rule_id' });
+    await expect(service.restoreCollection(ADMIN, { collection: { activeId: 'a', sets: [set('a', 'A'), set('a', 'A2')] } })).rejects.toMatchObject({ statusCode: 400, code: 'duplicate_rule_id' });
   });
 
   it('đọc tập quy tắc luôn qua nguồn đọc, không giữ bản sao sau khi ghi', async () => {
     const { service, store } = setup();
-    await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
+    await service.saveRuleSet(ADMIN, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
     store.state.collection = { version: 2, activeId: 'khac', sets: [set('khac', 'Khác')] };
     await expect(service.getRuleCollection()).resolves.toMatchObject({ activeId: 'khac', ruleSetCount: 1 });
   });
 
   it('lịch sử: đọc từ store; chế độ không lưu lịch sử trả 501', async () => {
     const { service } = setup();
-    await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
+    await service.saveRuleSet(ADMIN, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
     await expect(service.listHistory({ limit: 20 })).resolves.toHaveLength(1);
     await expect(setup({ withHistory: false }).service.listHistory({ limit: 20 })).rejects.toMatchObject({
       statusCode: 501, code: 'persistence_unsupported', message: 'Chế độ lưu dự phòng (SQLite) chưa lưu lịch sử quy tắc.',
@@ -136,7 +147,7 @@ describe('KpiRulesService afterActiveRuleChange (B4)', () => {
     });
     const { store, service } = setupWithCallback(afterActiveRuleChange);
 
-    const result = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
+    const result = await service.saveRuleSet(ADMIN, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
 
     expect(afterActiveRuleChange).toHaveBeenCalledTimes(1);
     expect(seen).toEqual([{ actor: 'admin', versionNow: 4 }]);
@@ -148,7 +159,7 @@ describe('KpiRulesService afterActiveRuleChange (B4)', () => {
     const afterActiveRuleChange = vi.fn(async () => SUMMARY);
     const { service } = setupWithCallback(afterActiveRuleChange);
 
-    const result = await service.saveRuleSet(MANAGER, 'rule-x', { ruleSet: set('rule-x', 'Rule X') });
+    const result = await service.saveRuleSet(ADMIN, 'rule-x', { ruleSet: set('rule-x', 'Rule X') });
 
     expect(afterActiveRuleChange).not.toHaveBeenCalled();
     expect(result.licenseReconcile).toBeNull();
@@ -158,7 +169,7 @@ describe('KpiRulesService afterActiveRuleChange (B4)', () => {
     const afterActiveRuleChange = vi.fn(async () => SUMMARY);
     const { service } = setupWithCallback(afterActiveRuleChange);
 
-    const result = await service.activateRuleSet(MANAGER, 'rule-x');
+    const result = await service.activateRuleSet(ADMIN, 'rule-x');
 
     expect(afterActiveRuleChange).toHaveBeenCalledTimes(1);
     expect(afterActiveRuleChange).toHaveBeenCalledWith({ actor: 'admin' });
@@ -169,7 +180,7 @@ describe('KpiRulesService afterActiveRuleChange (B4)', () => {
     const afterActiveRuleChange = vi.fn(async () => { throw new Error('reconcile store down'); });
     const { store, service } = setupWithCallback(afterActiveRuleChange);
 
-    const result = await service.saveRuleSet(MANAGER, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
+    const result = await service.saveRuleSet(ADMIN, 'rule-v2', { ruleSet: set('rule-v2', 'Rule v2') });
 
     expect(result.ruleSet).toMatchObject({ id: 'rule-v2', version: 4 });
     expect(store.state.collection.sets.find((entry) => entry.id === 'rule-v2').version).toBe(4);
@@ -182,7 +193,7 @@ describe('KpiRulesService afterActiveRuleChange (B4)', () => {
     const afterActiveRuleChange = vi.fn(async () => SUMMARY);
     const { service } = setupWithCallback(afterActiveRuleChange);
 
-    const result = await service.restoreCollection(MANAGER, { collection: { activeId: 'a', sets: [set('a', 'A')] } });
+    const result = await service.restoreCollection(ADMIN, { collection: { activeId: 'a', sets: [set('a', 'A')] } });
 
     expect(afterActiveRuleChange).toHaveBeenCalledTimes(1);
     expect(result.licenseReconcile).toEqual(SUMMARY);
@@ -192,8 +203,8 @@ describe('KpiRulesService afterActiveRuleChange (B4)', () => {
     const afterActiveRuleChange = vi.fn(async () => SUMMARY);
     const { service } = setupWithCallback(afterActiveRuleChange);
 
-    const created = await service.createRuleSet(MANAGER, { ruleSet: set('rule-new', 'Mới'), setAsDefault: true });
-    const deleted = await service.deleteRuleSet(MANAGER, 'rule-v2', {});
+    const created = await service.createRuleSet(ADMIN, { ruleSet: set('rule-new', 'Mới'), setAsDefault: true });
+    const deleted = await service.deleteRuleSet(ADMIN, 'rule-v2', {});
 
     expect(afterActiveRuleChange).not.toHaveBeenCalled();
     expect(created.licenseReconcile).toBeNull();

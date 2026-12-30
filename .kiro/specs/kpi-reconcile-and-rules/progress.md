@@ -3,6 +3,13 @@
 Epic bead: cng-6y3v. Newest entry on top. After each task append: task id, commit hash, the last
 lines of every Verify command, and anything left open.
 
+## 30/12/2026 — Bố cục Bộ quy tắc và Excel một sheet (cng-hpcd)
+
+- Mở tab **Bộ quy tắc** để chọn bộ và xem phiên bản, hiệu lực, nhóm loại hình, giấy phép, C/O và phân luồng.
+- **Xuất Excel để in** mặc định chọn bộ đang xem. Chọn bộ khác trong hộp xuất. File lấy phiên bản đã lưu, có một sheet **Bộ quy tắc KPI**, khổ A4 dọc và lặp tiêu đề khi in qua nhiều trang.
+- **Chỉnh sửa** và các thao tác ghi chỉ dành cho Quản trị viên có quyền **Sửa quy tắc KPI**. Giữ cách lưu theo ngày hiệu lực, xem trước tác động và cách tính điểm hiện hành.
+- Kiểm tra kho thử cổng 4180 và API cổng 5001. Quyền Quản lý đọc được bộ và lịch sử, máy chủ từ chối xem trước tác động sửa. So sánh tháng 12 trước và sau đều có 2.509 tờ khai với 5.918,5 điểm KPI.
+
 ## 2026-12-02 - D7 done (bead cng-6y3v.18)
 
 - Goal: bo cuc gon theo design 7.6 — moi nhom mot dong, hai bang giay phep canh nhau, bo o

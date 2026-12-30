@@ -96,7 +96,7 @@ describe("RuleSetList", () => {
     expect(handleAddRule).toHaveBeenCalledTimes(1);
   });
 
-  it("hiện huy hiệu Đang áp dụng đúng trên bộ đang áp dụng", () => {
+  it("hiện huy hiệu Mặc định đúng trên bộ mặc định", () => {
     render(
       <RuleSetList
         collection={COLLECTION}
@@ -110,7 +110,7 @@ describe("RuleSetList", () => {
       />
     );
 
-    const badges = screen.getAllByText("Đang áp dụng");
+    const badges = screen.getAllByText("Mặc định");
     expect(badges).toHaveLength(1);
     // Huy hiệu phải thuộc về nút "Rule v2", không phải nút đang mở.
     expect(screen.getByRole("button", { name: /Rule v2/i })).toContainElement(badges[0]);
