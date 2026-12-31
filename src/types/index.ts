@@ -125,11 +125,13 @@ export interface KpiLicenseCodePoint {
 
 export interface KpiLicenseAgencyExclusion {
   agency: string;
+  taxCode?: string;
   codes: string[];
 }
 
 export interface KpiRuleLicense {
   defaultPoints: number;
+  exceptions?: import('../../packages/domain/src/licensePolicy.js').LicenseException[];
   codePoints: KpiLicenseCodePoint[];
   exclude: {
     codes: string[];

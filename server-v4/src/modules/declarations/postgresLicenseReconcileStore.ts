@@ -36,6 +36,7 @@ const READ_CANDIDATES_SELECT_SQL =
   "COALESCE(to_char(d.declared_at, 'YYYY-MM-DD'), '') AS declared_at, " +
   "COALESCE(d.tax_code, '') AS tax_code, " +
   "COALESCE(d.agency_text, '') AS agency_text, " +
+  'd.declaration_no_raw, d.payer_decision, d.staff_name_snapshot, d.team_name_snapshot, d.xmin::text AS row_version, ' +
   'd.reviewed, ' +
   'd.license_count, ' +
   `COALESCE(array_agg(DISTINCT ${NORMALIZED_CODE_SQL}) FILTER (WHERE dlc.code IS NOT NULL AND btrim(dlc.code) <> ''), ARRAY[]::text[]) AS source_codes, ` +
@@ -46,7 +47,7 @@ const READ_CANDIDATES_SELECT_SQL =
   'WHERE d.deleted_at IS NULL AND d.id::text > $1 ';
 
 // Phân trang keyset theo id: không bao giờ nạp mọi tờ khai vào bộ nhớ (R4.4).
-const READ_CANDIDATES_TAIL_SQL = 'GROUP BY d.id ORDER BY d.id::text LIMIT $2';
+const READ_CANDIDATES_TAIL_SQL = 'GROUP BY d.id, d.xmin::text ORDER BY d.id::text LIMIT $2';
 
 const FROM_DATE_FILTER_SQL = 'AND ($3::date IS NULL OR d.declared_at >= $3::date) ';
 
@@ -67,9 +68,10 @@ const READ_CANDIDATES_BY_KEYS_SQL =
 const UPDATE_DECLARATIONS_SQL =
   'UPDATE declarations d SET license_count = u.license_count, license_rule_stamp = $3, ' +
   'license_reconciled_at = $4::timestamptz ' +
-  'FROM unnest($1::text[], $2::int[], $6::text[]) AS u(id, license_count, agency_text) ' +
+  'FROM unnest($1::text[], $2::int[], $6::text[], $7::text[]) AS u(id, license_count, agency_text, row_version) ' +
   'WHERE d.id::text = u.id AND d.deleted_at IS NULL AND (d.reviewed = FALSE OR $5::boolean) ' +
   'AND d.agency_text = u.agency_text ' +
+  'AND (u.row_version IS NULL OR d.xmin::text = u.row_version) ' +
   'RETURNING d.id::text AS id';
 
 // Viết lại cờ loại trừ của từng mã: mỗi id một mảng JSON các mã bị loại trừ sau đối chiếu.
@@ -89,6 +91,11 @@ const MARK_MANUAL_SQL =
   'WHERE id::text = ANY($1::text[]) AND deleted_at IS NULL';
 
 type CandidateRow = {
+  declaration_no_raw?: unknown;
+  payer_decision?: unknown;
+  staff_name_snapshot?: unknown;
+  team_name_snapshot?: unknown;
+  row_version?: unknown;
   id?: unknown;
   key?: unknown;
   declaration_no?: unknown;
@@ -144,7 +151,12 @@ function buildReconcileEventPayload(change: ReconcileChange, mode: ReconcileMode
  * trang ứng viên, phân lớp bằng classifyLicenseReconcile rồi đưa danh sách cần ghi vào applyChanges.
  */
 export class PostgresLicenseReconcileStore {
-  constructor(private readonly pool: PoolLike) {}
+  constructor(private readonly pool: PoolLike, private readonly inBatch = false) {}
+
+  async atomic<T>(work: (store: PostgresLicenseReconcileStore) => Promise<T>): Promise<T> {
+    return withPgTransaction(this.pool, async client =>
+      work(new PostgresLicenseReconcileStore(client, true)));
+  }
 
   async readCandidates(scope: ReconcileScope, page: ReconcilePage): Promise<ReconcileCandidate[]> {
     const result =
@@ -163,6 +175,11 @@ export class PostgresLicenseReconcileStore {
       id: text(row.id),
       key: text(row.key),
       declaration_no: text(row.declaration_no),
+      declaration_no_raw: text(row.declaration_no_raw),
+      payer_decision: row.payer_decision,
+      staff_name_snapshot: text(row.staff_name_snapshot),
+      team_name_snapshot: text(row.team_name_snapshot),
+      row_version: text(row.row_version),
       declared_at: text(row.declared_at),
       tax_code: text(row.tax_code),
       agency_text: typeof row.agency_text === 'string' ? row.agency_text : '',
@@ -181,7 +198,7 @@ export class PostgresLicenseReconcileStore {
       return { changed: 0, stamped: 0 };
     }
 
-    return withPgTransaction(this.pool, async (client) => {
+    const write = async (client: Pick<PoolLike, 'query'>) => {
       const updated = await client.query<{ id?: unknown }>(UPDATE_DECLARATIONS_SQL, [
         targets.map((change) => change.id),
         targets.map((change) => change.afterCount),
@@ -189,6 +206,7 @@ export class PostgresLicenseReconcileStore {
         input.now,
         input.mode === 'backfill',
         targets.map((change) => change.agencyText),
+        targets.map((change) => change.rowVersion ?? null),
       ]);
       const writtenIds = new Set((updated.rows ?? []).map((row) => text(row.id)));
       const written = input.changes.filter((change) => writtenIds.has(change.id));
@@ -206,7 +224,8 @@ export class PostgresLicenseReconcileStore {
       }
 
       return { changed: written.length, stamped };
-    });
+    };
+    return this.inBatch ? write(this.pool) : withPgTransaction(this.pool, write);
   }
 
   /** Đánh dấu tờ khai có giấy phép sửa tay (T4); trả số dòng được ghi. */

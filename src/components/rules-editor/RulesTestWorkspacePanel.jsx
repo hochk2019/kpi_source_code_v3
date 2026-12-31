@@ -1,6 +1,7 @@
 import React from "react";
 
 import { Input } from "@/components/ui/input.tsx";
+import { DateInput } from "@/components/ui/date-input.tsx";
 import RuleNumberInput from "@/components/rules-editor/controls/RuleNumberInput.jsx";
 import OptionCombobox from "@/components/rules-editor/controls/OptionCombobox.jsx";
 import { RULE_TEST_WORKSPACE as COPY } from "@/components/rules-editor/rulesEditorCopy.js";
@@ -43,10 +44,32 @@ function BreakdownTable({ breakdown, labels }) {
   );
 }
 
-export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] }) {
+function LicenseDecisions({ decisions, source }) {
+  if (!decisions?.length) return null;
+  return <table aria-label={"Căn cứ tính giấy phép " + source} className="w-full text-left text-sm [&_td]:px-2 [&_td]:py-1.5 [&_th]:p-2">
+    <thead className="bg-ds-surface-muted text-ds-text-secondary"><tr>
+      <th scope="col">Mã</th><th scope="col">Căn cứ theo bộ đang thử</th><th scope="col" className="text-right">Điểm</th>
+    </tr></thead>
+    <tbody className="divide-y divide-ds-border-subtle">{decisions.map(item =>
+      <tr key={item.code} className={item.status === "pending" ? "text-ds-warning-text" : ""}>
+        <td>{item.code}</td><td>{item.reason}</td>
+        <td className="text-right font-medium tabular-nums">{item.status === "pending" ? "Chờ xác nhận" : formatPoint(item.points)}</td>
+      </tr>)}</tbody>
+  </table>;
+}
+
+export default function RulesTestWorkspacePanel({
+  workspace, agencyOptions = [], declarationSearch = "", onDeclarationSearch,
+}) {
   const {
     breakdownManual,
+    identity,
+    changeIdentity,
     breakdownPicked,
+    loading,
+    loadError,
+    pickedKey,
+    pickedLabel,
     declarationOptions,
     handlePickDeclaration,
     labels,
@@ -64,6 +87,8 @@ export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] 
     setManualLicenses,
     setManualType,
   } = workspace;
+  const declarationEmpty = loading ? "Đang tìm tờ khai…" :
+    loadError ? loadError : declarationSearch.length === 1 ? "Nhập thêm ký tự để tìm tờ khai." : COPY.pickEmpty;
 
   return (
     <div className="space-y-6 rounded border p-3">
@@ -71,25 +96,32 @@ export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] 
         <div className="font-semibold">{COPY.pickedTitle}</div>
 
         <OptionCombobox
-          value={pickedRow?.so_tk || pickedRow?.soToKhai || ""}
+          value={pickedKey}
+          valueLabel={pickedLabel}
           onChange={handlePickDeclaration}
+          onSearchChange={onDeclarationSearch}
           options={declarationOptions}
           placeholder={COPY.pickPlaceholder}
           searchPlaceholder={COPY.pickSearch}
-          emptyLabel={COPY.pickEmpty}
-          listHeading={COPY.pickHeading}
+          emptyLabel={declarationEmpty}
+          listHeading={onDeclarationSearch && !declarationSearch ? "50 tờ khai gần nhất" : COPY.pickHeading}
           allowCustom={false}
         />
+        {onDeclarationSearch && <p className="text-xs text-ds-text-secondary">
+          Tìm trên toàn bộ dữ liệu. Mỗi lượt hiển thị tối đa 50 tờ.
+        </p>}
 
         {pickedRow ? (
           <div className="space-y-2">
             <div className="text-sm text-ds-text-secondary">
               <b>Loại hình:</b> {pickedRow.loai_hinh || pickedRow.loaiHinh || ""} &nbsp;
               <b>Mục hàng:</b> {pickedRow.num_items ?? pickedRow.muc_hang ?? 0} &nbsp;
-              <b>MST:</b> {pickedRow.mst || ""} &nbsp;
+              <b>MST:</b> {pickedRow.tax_code || pickedRow.mst || ""} &nbsp;
               <b>Cty:</b> {pickedRow.cong_ty || pickedRow.company || ""}
             </div>
             <BreakdownTable breakdown={breakdownPicked} labels={labels} />
+            {breakdownPicked?.manual ? <p className="text-sm text-ds-text-secondary">Giữ số giấy phép đã chỉnh tay.</p>
+              : <LicenseDecisions decisions={breakdownPicked?.licenseDecisions} source="tờ khai" />}
           </div>
         ) : (
           <div className="text-sm text-ds-text-secondary italic">{COPY.pickOne}</div>
@@ -99,7 +131,47 @@ export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] 
       <section className="space-y-3 border-t border-ds-border-strong pt-4">
         <div className="font-semibold">{COPY.manualTitle}</div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {identity && <>
+            <label className="text-sm text-ds-text-secondary">MST doanh nghiệp
+              <Input value={identity.tax_code} inputMode="numeric" onChange={e => changeIdentity({ tax_code: e.target.value })} />
+            </label>
+            <div>
+              <label htmlFor="rule-trial-date" className="text-sm text-ds-text-secondary">Ngày khai</label>
+              <DateInput id="rule-trial-date" value={identity.date} onChange={e => changeIdentity({ date: e.target.value })} />
+            </div>
+            <label className="text-sm text-ds-text-secondary">Số tờ khai
+              <Input value={identity.so_tk_full} inputMode="numeric" onChange={e => changeIdentity({ so_tk_full: e.target.value })} />
+            </label>
+            <label className="text-sm text-ds-text-secondary">Bên thuê
+              <select className="block h-10 w-full rounded-md border border-ds-border-subtle bg-ds-surface-card px-2 text-ds-text-primary"
+                value={identity.payerState} onChange={e => changeIdentity({ payerState: e.target.value })}>
+                <option value="direct">Khách trực tiếp</option><option value="agency">Qua đại lý</option><option value="pending">Chưa xác nhận</option>
+              </select>
+            </label>
+            {identity.payerState === "agency" && <label className="text-sm text-ds-text-secondary">MST đại lý
+              <Input value={identity.payerTaxCode} inputMode="numeric" onChange={e => {
+                const id = e.target.value;
+                changeIdentity({ payerTaxCode: id });
+                const name = agencyOptions.find(a => a.taxCode === id.replace("-", ""))?.value;
+                if (id) setManualAgency(name || "");
+              }} />
+            </label>}
+          </>}
+          {(!identity || identity.payerState === "agency") && <div>
+            <label className="text-sm text-ds-text-secondary">{COPY.labelAgency}</label>
+            <OptionCombobox
+              value={manualAgency}
+              onChange={name => {
+                setManualAgency(name);
+                changeIdentity?.({ payerTaxCode: agencyOptions.find(a => a.value === name)?.taxCode || "" });
+              }}
+              options={agencyOptions}
+              placeholder={COPY.labelAgency}
+              searchPlaceholder={COPY.agencySearch}
+              transformCustom={(text) => text.toUpperCase()}
+            />
+          </div>}
           <div>
             <label className="text-sm text-ds-text-secondary">{COPY.labelType}</label>
             <Input
@@ -116,21 +188,10 @@ export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] 
           <div>
             <label className="text-sm text-ds-text-secondary">{COPY.labelLicenses}</label>
             <Input
+              aria-label="Mã giấy phép"
               value={manualLicenses}
               onChange={(event) => setManualLicenses(event.target.value)}
               placeholder={COPY.licensesPlaceholder}
-            />
-          </div>
-
-          <div>
-            <label className="text-sm text-ds-text-secondary">{COPY.labelAgency}</label>
-            <OptionCombobox
-              value={manualAgency}
-              onChange={setManualAgency}
-              options={agencyOptions}
-              placeholder={COPY.labelAgency}
-              searchPlaceholder={COPY.agencySearch}
-              transformCustom={(text) => text.toUpperCase()}
             />
           </div>
 
@@ -155,6 +216,7 @@ export default function RulesTestWorkspacePanel({ workspace, agencyOptions = [] 
         </div>
 
         <BreakdownTable breakdown={breakdownManual} labels={labels} />
+        <LicenseDecisions decisions={breakdownManual?.licenseDecisions} source="nhập tay" />
       </section>
     </div>
   );

@@ -84,6 +84,7 @@ function validateSelection(input: Selection) {
 async function readRows(db: PgTransactionPool, ids: string[], lock: boolean) {
   const { rows } = await db.query<Target>(`SELECT d.id,d.declaration_no AS number,d.branch_code AS branch,
     coalesce(to_char(d.declared_at,'YYYY-MM-DD'),'') AS day,d.company_name AS company,d.agency_text AS agency,
+    d.tax_code,d.declaration_no_raw,
     d.payer_decision AS decision,d.license_rule_stamp AS stamp,d.updated_at::text AS version,
     d.license_count,d.item_count,d.customs_type_code,d.co_line_count,d.is_export,d.reviewed,d.customs_channel,d.staff_name_snapshot,
     ARRAY(SELECT code FROM declaration_license_codes WHERE declaration_id=d.id AND trim(code)<>'' ORDER BY code) AS codes,
@@ -112,7 +113,9 @@ async function plan(db: PgTransactionPool, actor: Editor, input: Selection, cont
   const { ids, mode, agencyKey } = input;
   const { items: agencies } = await listManualAgencies(db, actor);
   const agency = agencies.find(item => item.key === agencyKey);
-  if (agencyKey && !agency) throw new MstRoleError(409, 'invalid_agency', 'Đại lý không còn trong danh mục. Hãy mở lại ô chọn.');
+  const direct = agencyKey === 'direct';
+  const state = direct ? 'direct' : agency ? 'agency' : 'unassigned';
+  if (agencyKey && !agency && !direct) throw new MstRoleError(409, 'invalid_agency', 'Đại lý không còn trong danh mục. Hãy mở lại ô chọn.');
   const rows = await readRows(db, ids, lock);
   const [active, roster] = await Promise.all([context.rules.load(), context.teams.readTeamRoster()]);
   if (!active) throw new MstRoleError(409, 'no_rules', 'Chưa đọc được quy tắc KPI để xem trước.');
@@ -130,23 +133,28 @@ async function plan(db: PgTransactionPool, actor: Editor, input: Selection, cont
     const locked = ids.length > 1 && row.reviewed && !canOverride;
     const sameChoice = !!row.decision?.decidedBy && row.agency === agencyText && (agency
       ? row.decision.state === 'agency' && (agency.taxCode ? row.decision.payerTaxCode === agency.taxCode : row.decision.payerLegacyKey === agencyLegacy)
-      : row.decision.state === 'unassigned');
+      : row.decision.state === state);
     const changed = !locked && !sameChoice;
     const result = changed && row.codes.length && row.stamp !== 'manual'
-      ? reconcileLicenseCodes({ sourceCodes: row.codes, agencyText }, ruleSet) : null;
+      ? reconcileLicenseCodes({
+        sourceCodes: row.codes, agencyText, tax_code: row.tax_code, date: row.day,
+        so_tk_full: row.declaration_no_raw || row.number,
+        payerState: state, payerTaxCode: agency?.taxCode,
+      }, ruleSet) : null;
     const count = result ? result.includedCodes.length : row.license_count;
     const stamp = result ? ruleStamp : row.stamp;
     const item = {
       id: row.id, number: row.number, branch: row.branch, day: row.day, company: row.company,
-      beforeAgency, afterAgency: changed ? agencyText || 'Chưa gán' : beforeAgency,
+      beforeAgency, afterAgency: changed ? (direct ? 'Trực tiếp' : agencyText || 'Chưa gán') : beforeAgency,
       before, after: changed && !countOnly ? points(row, ruleSet, agencyText, count, stamp, result?.includedCodes ?? row.included) : before,
       countOnly,
       beforeLicenses: row.license_count, afterLicenses: count,
+      ...(result && { ...result, pendingCodes: result.pendingCodes ?? [] }),
       status: changed ? 'change' : locked ? 'reviewed' : 'unchanged',
     };
     return { row, item, result, count, stamp };
   });
-  const payload = { state: agency ? 'agency' : 'unassigned', payerTaxCode: agency?.taxCode ?? null, payerLegacyKey: agencyLegacy };
+  const payload = { state, payerTaxCode: agency?.taxCode ?? null, payerLegacyKey: agencyLegacy };
   const token = createHash('sha256').update(JSON.stringify([actor.username, mode, ids, agencyKey, payload, changes])).digest('hex');
   const items = changes.map(change => change.item);
   const sum = (field: 'before' | 'after') => items.reduce((total, item) => total + Math.round(item[field] * 100), 0);

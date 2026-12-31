@@ -20,6 +20,13 @@ it('XML, bên thuê chưa rõ và người chỉ đếm tờ không bị suy di�
   expect(result.join(' ')).toContain('Chi');
   expect(result.join(' ')).toContain('Bình');
 });
+it('giải thích lý do loại trừ theo MST và chỉ giữ mã chịu ảnh hưởng', () => {
+  const data = createDefaultKpiRuleCollection();
+  data.sets[0].license.exceptions = [{taxCode:row.mst,scope:'direct',codes:['XJ02'],action:'exclude',from:'2026-01-01',reason:'Khách tự xin'}];
+  const input = {...row,licenseSourceCodes:['XJ02','AB20']};
+  expect(declarationFacts(input,data,false,'',false).join(' ')).toMatch(/XJ02 · tạm giữ điểm/);
+  expect(declarationFacts({...input,payerState:'direct'},data,false,'',false).join(' ')).toContain('Khách tự xin');
+});
 it('ẩn máy và người khác khi chỉ xem chi tiết tờ khai', () => {
   const result = declarationFacts(row, rules, false, 'Chi', false).join(' ');
   expect(result).not.toMatch(/Bình|Chi|Máy làm nháp|ECUS/);

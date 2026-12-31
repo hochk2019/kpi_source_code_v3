@@ -160,7 +160,9 @@ describe("DeclBulkBar", () => {
         { key: "hq:old", name: "Đại lý cũ", label: "Đại lý cũ" },
       ] }),
       previewAgencyEdit: vi.fn().mockResolvedValue({
-        token: "test", items: [], changed: 1, skippedReviewed: 1, before: 8, after: 5, delta: -3,
+        token: "test", items: [{ id: "a", number: "109", before: 8, after: 5,
+          includedCodes: ["CZ02"], excludedCodes: ["CZ05", "HDGC"], pendingCodes: ["CZ05"] }],
+        changed: 1, skippedReviewed: 1, before: 8, after: 5, delta: -3,
       }),
       applyAgencyEdit: vi.fn().mockResolvedValue({ changed: 1, skippedReviewed: 1 }),
     });
@@ -171,6 +173,9 @@ describe("DeclBulkBar", () => {
     fireEvent.change(screen.getByLabelText("Đại lý"), { target: { value: selection.agencyKey } });
     fireEvent.click(screen.getByRole("button", { name: "Xem trước KPI" }));
     expect(await screen.findByText("Bỏ qua 1 tờ đã rà soát.")).toBeTruthy();
+    expect(screen.getByText("Tính điểm · CZ02")).toBeTruthy();
+    expect(screen.getByText("Loại trừ · HDGC")).toBeTruthy();
+    expect(screen.getByText("Chờ xác nhận · CZ05")).toBeTruthy();
     expect(api.previewAgencyEdit).toHaveBeenCalledWith(selection);
     expect(api.applyAgencyEdit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Lưu đại lý" }));
@@ -199,9 +204,15 @@ describe("DeclBulkBar", () => {
   it("đối chiếu: mở dialog là xem trước với keys, áp dụng gửi expectedWillChange của lượt xem trước", async () => {
     const reconcileApi = {
       previewReconcile: vi.fn().mockResolvedValue({
+        previewToken: "fresh-preview",
         willChange: 1,
-        summary: { stamped: 0, alreadyCurrent: 1, skippedReviewed: 0, skippedManual: 0, skippedNoSource: 0, skippedBeforeApplyFrom: 0, ruleSetName: "Rule v2" },
-        sample: [],
+        summary: { stamped: 0, alreadyCurrent: 1, skippedReviewed: 0, skippedManual: 0, skippedNoSource: 0, skippedBeforeApplyFrom: 0, ruleSetName: "Rule v2",
+          licenseImpact: { before: 7, after: 5, delta: -2, pending: 1,
+            byStaff: [{ name: "Nhân viên 1", before: 7, after: 5, delta: -2 }],
+            byTeam: [{ name: "Tổ 1", before: 7, after: 5, delta: -2 }] } },
+        sample: [{ id: "a", declaration_no: "109", beforeExcluded: ["HDGC"],
+          afterExcluded: ["CZ05", "HDGC"], pendingCodes: ["CZ05"], beforeCount: 2, afterCount: 1,
+          beforePoints: 7, afterPoints: 5 }],
       }),
       applyReconcile: vi.fn().mockResolvedValue({ summary: { changed: 1, stamped: 0 } }),
     };
@@ -209,11 +220,35 @@ describe("DeclBulkBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Đối chiếu giấy phép" }));
     await waitFor(() => expect(reconcileApi.previewReconcile).toHaveBeenCalledWith(expect.objectContaining({ keys: KEYS })));
     const applyButton = await screen.findByRole("button", { name: /Đối chiếu lại 1 tờ/ });
+    expect(screen.getByText("Chờ xác nhận · CZ05")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Điểm giấy phép dự kiến" }).querySelector("strong").textContent)
+      .toBe("7 → 5 điểm (−2)");
+    expect(screen.getByText("Nhân viên 1")).toBeTruthy();
+    expect(screen.getByText("Tổ 1")).toBeTruthy();
     fireEvent.click(applyButton);
     await waitFor(() =>
-      expect(reconcileApi.applyReconcile).toHaveBeenCalledWith(expect.objectContaining({ keys: KEYS, expectedWillChange: 1 })),
+      expect(reconcileApi.applyReconcile).toHaveBeenCalledWith(expect.objectContaining({ keys: KEYS, expectedWillChange: 1, previewToken: "fresh-preview" })),
     );
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it("đối chiếu lại giữ số đã sửa tay mặc định, cho phép bỏ lựa chọn trước khi ghi", async () => {
+    const reconcileApi = {
+      previewReconcile: vi.fn().mockImplementation(async ({ includeManual }) => ({
+        previewToken: includeManual ? "manual" : "original", willChange: includeManual ? 2 : 1,
+        summary: { skippedManual: includeManual ? 0 : 1 },
+      })),
+      applyReconcile: vi.fn(),
+    };
+    renderBar({ reconcileApi });
+    fireEvent.click(screen.getByRole("button", { name: "Đối chiếu giấy phép" }));
+    const checkbox = () => screen.findByRole("checkbox", { name: /đã sửa tay giấy phép/ });
+    expect((await checkbox()).checked).toBe(false);
+    fireEvent.click(await checkbox());
+    expect((await checkbox()).checked).toBe(true);
+    fireEvent.click(await checkbox());
+    expect((await checkbox()).checked).toBe(false);
+    expect(reconcileApi.applyReconcile).not.toHaveBeenCalled();
   });
 
   it("đối chiếu bị 409 thì xem trước lại và dialog vẫn mở", async () => {

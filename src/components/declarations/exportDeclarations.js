@@ -85,9 +85,12 @@ function resolvePageTotal(result, fallback) {
 const yes = (flag) => (flag ? "Có" : "");
 
 /** Một hàng server → 18 ô theo đúng thứ tự EXPORT_HEADERS. */
-export function rowToExportCells(row, pointForRow = null) {
-  const view = declRowView(row);
-  const point = typeof pointForRow === "function" ? pointForRow(row) : "";
+export function rowToExportCells(row, pointForRow = null, viewForRow = declRowView) {
+  const view = viewForRow(row);
+  const point = typeof pointForRow === "function" ? pointForRow(row) : view.points ?? "";
+  const status = [];
+  if (view.reconcileState === "stale") status.push(BADGES.stale);
+  if (view.pendingLicenseCodes?.length) status.push("KPI tạm tính · Chờ xác nhận bên thuê cho mã " + view.pendingLicenseCodes.join(", "));
   return [
     view.dateLabel,
     view.numberFull,
@@ -106,12 +109,12 @@ export function rowToExportCells(row, pointForRow = null) {
     point,
     yes(view.reviewed),
     yes(view.late),
-    view.reconcileState === "stale" ? BADGES.stale : "",
+    status.join(" · "),
   ];
 }
 
-export function buildExportWorkbook(rows, { pointForRow = null } = {}) {
-  const aoa = [EXPORT_HEADERS, ...rows.map((row) => rowToExportCells(row, pointForRow))];
+export function buildExportWorkbook(rows, { pointForRow = null, viewForRow } = {}) {
+  const aoa = [EXPORT_HEADERS, ...rows.map((row) => rowToExportCells(row, pointForRow, viewForRow))];
   const sheet = XLSX.utils.aoa_to_sheet(aoa);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, "Tờ khai");
@@ -172,9 +175,9 @@ export async function collectExportRows(fetchPage, query, totalHint, { onProgres
  * Chạy trọn một lượt xuất. writeFile(workbook, filename) tiêm vào —
  * bản thật dùng XLSX.writeFile (xem saveExportWorkbook), test bắt workbook để kiểm.
  */
-export async function exportDeclarations({ fetchPage, query = {}, total = 0, pointForRow = null, onProgress, writeFile }) {
+export async function exportDeclarations({ fetchPage, query = {}, total = 0, pointForRow = null, viewForRow, onProgress, writeFile }) {
   const rows = await collectExportRows(fetchPage, query, total, { onProgress });
-  const workbook = buildExportWorkbook(rows, { pointForRow });
+  const workbook = buildExportWorkbook(rows, { pointForRow, viewForRow });
   const writer = typeof writeFile === "function" ? writeFile : saveExportWorkbook;
   writer(workbook, exportFileName(query));
   return rows.length;

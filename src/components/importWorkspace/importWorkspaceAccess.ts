@@ -1,3 +1,5 @@
+import { canEditKpiRules } from '@/hooks/useKpiPermissions.js';
+
 export type ImportWorkspaceTabId = 'list' | 'import' | 'history' | 'settings';
 
 export interface ImportWorkspaceAccess {
@@ -11,6 +13,7 @@ export interface ImportWorkspaceAccess {
   canManageSources: boolean;
   canManageAlerts: boolean;
   canReviewRows: boolean;
+  canEditKpiRules: boolean;
   visibleTabs: ImportWorkspaceTabId[];
 }
 
@@ -22,7 +25,7 @@ export function resolveImportWorkspaceAccess(user: AccessUser): ImportWorkspaceA
     return {
       canViewList: false, canEditRows: false, canHardDelete: false,
       canUploadFile: false, canSyncEcus: false, canViewHistory: false, canViewAllHistory: false,
-      canManageSources: false, canManageAlerts: false, canReviewRows: false, visibleTabs: [],
+      canManageSources: false, canManageAlerts: false, canReviewRows: false, canEditKpiRules: false, visibleTabs: [],
     };
   }
   const permissions = user.permissions ?? {};
@@ -51,6 +54,7 @@ export function resolveImportWorkspaceAccess(user: AccessUser): ImportWorkspaceA
     canManageSources,
     canManageAlerts,
     canReviewRows: has('alertsManage'),
+    canEditKpiRules: canEditKpiRules(user),
     visibleTabs,
   };
 }

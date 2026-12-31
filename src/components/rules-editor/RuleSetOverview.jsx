@@ -1,4 +1,7 @@
 import React from "react";
+import LicenseExceptions from "./LicenseExceptions.jsx";
+import RuleLicenseLayout from "./RuleLicenseLayout.jsx";
+import { RULE_LICENSE_SECTION } from "./rulesEditorCopy.js";
 import { ChevronDown } from "lucide-react";
 import { isoToDisplayDate } from "@/components/ui/date-input.utils";
 import { AskAbout } from "../ai-assistant/AskAbout.jsx";
@@ -58,7 +61,7 @@ export function RuleSetHeading({ rule, edition, actions, editing }) {
   );
 }
 
-export default function RuleSetOverview({ groups, license, bonuses }) {
+export default function RuleSetOverview({ groups, license, bonuses, onTry = undefined }) {
   const groupList = Object.values(groups ?? {});
   const excluded = license.exclude ?? {};
   const agencies = excluded.agencies ?? [];
@@ -89,14 +92,50 @@ export default function RuleSetOverview({ groups, license, bonuses }) {
           ))}
         </RuleTable>
       </RuleSection>
-      <RuleSection title="Giấy phép" description={`${formatPoints(license.defaultPoints)} điểm mặc định · ${agencies.length} đại lý loại trừ`}>
-        <RuleTable label="Điểm và loại trừ giấy phép" columns={["Quy tắc", "Mã giấy phép", "Điểm / mã"]}>
-          <tr><td>Điểm mặc định</td><td>Mã đủ điều kiện</td><td className="text-right tabular-nums">{formatPoints(license.defaultPoints)}</td></tr>
-          {(license.codePoints ?? []).map(({ code, points: value }) => <tr key={code}><td>Điểm riêng</td><td>{code}</td><td className="text-right tabular-nums">{formatPoints(value)}</td></tr>)}
-          <tr><td>Loại trừ chung</td><td className="break-words">{excluded.codes?.join(", ") || "—"}</td><td className="text-right">—</td></tr>
-          {agencies.map(({ agency, codes }) => <tr key={agency}><td>Loại trừ theo {agency}</td><td className="break-words">{codes.join(", ") || "—"}</td><td className="text-right">—</td></tr>)}
-        </RuleTable>
-      </RuleSection>
+      <RuleLicenseLayout
+        defaultPoints={
+          <dl className="space-y-1 text-sm">
+            <dt className="font-medium">{RULE_LICENSE_SECTION.defaultPoints}</dt>
+            <dd><strong className="tabular-nums">{formatPoints(license.defaultPoints)}</strong>{" "}
+              <span className="text-ds-text-secondary">điểm / mã đủ điều kiện</span>
+            </dd>
+          </dl>
+        }
+        commonExclusions={
+          <dl className="space-y-1 text-sm">
+            <dt className="font-medium">{RULE_LICENSE_SECTION.excludedCodes}</dt>
+            <dd className="break-words">{excluded.codes?.join(", ") || "Chưa có mã loại trừ chung."}</dd>
+          </dl>
+        }
+        codePoints={
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold">Điểm theo mã</h3>
+            {license.codePoints?.length ? (
+              <RuleTable label="Điểm theo mã" columns={["Mã giấy phép", "Điểm / mã"]}>
+                {license.codePoints.map(({ code, points: value }) => (
+                  <tr key={code}><td>{code}</td><td className="tabular-nums">{formatPoints(value)}</td></tr>
+                ))}
+              </RuleTable>
+            ) : <p className="text-sm text-ds-text-secondary">Chưa có mã tính điểm riêng.</p>}
+          </div>
+        }
+        agencyExclusions={
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold">Loại trừ theo đại lý</h3>
+            {agencies.length ? (
+              <RuleTable label="Loại trừ theo đại lý" columns={["Đại lý", "Mã giấy phép"]}>
+                {agencies.map(({ agency, codes, taxCode }) => (
+                  <tr key={taxCode || agency}>
+                    <td className="break-words">{agency}{taxCode && <div className="text-xs text-ds-text-secondary">MST {taxCode}</div>}</td>
+                    <td className="break-words">{codes.join(", ") || "—"}</td>
+                  </tr>
+                ))}
+              </RuleTable>
+            ) : <p className="text-sm text-ds-text-secondary">Chưa có loại trừ theo đại lý.</p>}
+          </div>
+        }
+        exceptions={<LicenseExceptions license={license} onTry={onTry} />}
+      />
       <RuleSection title="C/O và phân luồng" description={`C/O ${co.enabled ? "bật" : "tắt"} · Phân luồng ${channelEnabled ? "bật" : "tắt"}`}>
         <RuleTable label="Điểm cộng C/O và phân luồng" columns={["Khoản cộng", "Trạng thái", "Điểm"]}>
           {[

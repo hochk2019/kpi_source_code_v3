@@ -12,6 +12,7 @@ import {
 import { createLicenseReconcileApi } from "@/components/dataImporter/reconcile/licenseReconcileApi.js";
 import { fillReconcileCopy, RECONCILE_COPY } from "@/components/dataImporter/reconcile/reconcileCopy.js";
 import { toast } from "@/shared/toast";
+import LicensePreviewCodes from "../LicensePreviewCodes.jsx";
 
 const COPY = RECONCILE_COPY.dialog;
 
@@ -31,6 +32,47 @@ function joinCodes(codes) {
   return Array.isArray(codes) && codes.length ? codes.join("/") : COPY.emptyMark;
 }
 
+const points = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+
+function pointChange({ before, after, delta }) {
+  const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
+  return points.format(before) + " → " + points.format(after) + " điểm (" + sign + points.format(Math.abs(delta)) + ")";
+}
+
+function LicenseImpact({ impact }) {
+  if (!impact) return null;
+  const groups = [["Nhân viên", impact.byStaff], ["Tổ", impact.byTeam]].filter(([, rows]) => rows?.length);
+  return (
+    <section aria-label="Điểm giấy phép dự kiến" className="rounded-md bg-ds-surface-muted px-3 py-2 text-sm">
+      <div className="flex flex-wrap justify-between gap-1">
+        <span>Điểm giấy phép của các tờ được đối chiếu</span>
+        <strong className="tabular-nums">{pointChange(impact)}</strong>
+      </div>
+      {impact.pending > 0 && <p className="mt-1 text-ds-warning-text">{impact.pending} tờ có mã chờ xác nhận bên thuê.</p>}
+      {groups.length > 0 && (
+        <details className="mt-1">
+          <summary className="cursor-pointer rounded py-1 font-medium focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+            Theo nhân viên và tổ
+          </summary>
+          {groups.map(([label, rows]) => (
+            <div key={label} className="mt-1 border-t border-ds-border-subtle py-1">
+              <h4 className="font-semibold">{label}</h4>
+              <dl>
+                {rows.map(item => (
+                  <div key={item.name} className="flex flex-wrap justify-between gap-x-2 py-0.5">
+                    <dt>{item.name}</dt>
+                    <dd className="tabular-nums">{pointChange(item)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}
+
 /**
  * Dialog "Đối chiếu giấy phép" cho các tờ khai đã chọn (design 7.6) — cùng flow với dialog
  * đối chiếu theo kỳ của danh sách cũ (src/components/dataImporter/reconcile/ReconcileDialog.jsx)
@@ -44,6 +86,7 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
   const [phase, setPhase] = useState("previewing");
   const [preview, setPreview] = useState(null);
   const [includeManual, setIncludeManual] = useState(false);
+  const [manualCount, setManualCount] = useState(0);
   const [notice, setNotice] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const runRef = useRef(0);
@@ -62,6 +105,7 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
         });
         if (runRef.current !== runId) return;
         setPreview(result);
+        if (!nextIncludeManual) setManualCount(Number(result?.summary?.skippedManual) || 0);
         setIncludeManual(Boolean(nextIncludeManual));
         setPhase("ready");
       } catch (error) {
@@ -112,6 +156,7 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
       const result = await api.applyReconcile({
         keys,
         expectedWillChange: willChange,
+        previewToken: preview.previewToken,
         ...(includeManual ? { includeManual: true } : {}),
       });
       const applied = result?.summary || {};
@@ -125,7 +170,7 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
     } catch (error) {
       if (error?.status === 409 && error?.code === "preview_stale") {
         setNotice(error?.message || "");
-        runPreview(includeManual);
+        runPreview(false);
         return;
       }
       setErrorMessage(error?.message || "");
@@ -135,7 +180,7 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next ? closeDialog() : null)}>
-      <DialogContent className="max-w-2xl" aria-label={COPY.title}>
+      <DialogContent className="max-h-[90dvh] max-w-3xl grid-rows-[auto_minmax(0,1fr)_auto]" aria-label={COPY.title}>
         <DialogHeader>
           <DialogTitle className="text-base font-semibold text-ds-text-primary">{COPY.title}</DialogTitle>
           {summary ? (
@@ -148,7 +193,7 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
           ) : null}
         </DialogHeader>
 
-        <div className="flex flex-col gap-3">
+        <div className="grid min-w-0 content-start gap-3 overflow-y-auto">
           {notice ? <div className={WARNING_CLASS}>{notice}</div> : null}
 
           {phase === "previewing" ? (
@@ -173,7 +218,7 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
             <p className="text-sm text-ds-text-secondary">{COPY.nothingToDo}</p>
           ) : null}
 
-          {phase === "ready" && !nothingToDo && summary ? (
+          {phase === "ready" && summary ? (
             <>
               <p className="text-sm font-medium text-ds-text-primary">
                 {fillReconcileCopy(COPY.changeLine, {
@@ -191,7 +236,8 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
                   ? fillReconcileCopy(COPY.keepLineFrozen, { frozen: skippedBeforeApplyFrom })
                   : ""}
               </p>
-              {skippedManual > 0 ? (
+              <LicenseImpact impact={summary.licenseImpact} />
+              {!nothingToDo && manualCount > 0 ? (
                 <label htmlFor="decl-reconcile-include-manual" className="flex items-center gap-2 text-sm text-ds-text-primary">
                   <input
                     id="decl-reconcile-include-manual"
@@ -201,7 +247,7 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
                     onChange={handleToggleManual}
                     className="size-4 accent-ds-accent"
                   />
-                  {fillReconcileCopy(COPY.includeManual, { n: skippedManual })}
+                  {fillReconcileCopy(COPY.includeManual, { n: manualCount })}
                 </label>
               ) : null}
               {sampleRows.length ? (
@@ -210,21 +256,27 @@ export default function ReconcileDialog({ open, keys = [], onClose, onApplied, a
                     <thead>
                       <tr className="text-ds-text-secondary">
                         <th className="px-2 py-1 text-left font-medium">{COPY.colDeclaration}</th>
-                        <th className="px-2 py-1 text-left font-medium">{COPY.colDate}</th>
                         <th className="px-2 py-1 text-left font-medium">{COPY.colExcluded}</th>
                         <th className="px-2 py-1 text-left font-medium">{COPY.colCount}</th>
+                        <th className="px-2 py-1 text-right font-medium">Điểm giấy phép</th>
                       </tr>
                     </thead>
                     <tbody>
                       {sampleRows.map((row) => (
                         <tr key={row.key || row.id} className="border-t border-ds-border-subtle">
-                          <td className="px-2 py-1">{row.declaration_no}</td>
-                          <td className="px-2 py-1">{formatViDate(row.declared_at)}</td>
+                          <td className="px-2 py-1">{row.declaration_no}
+                            <span className="block text-xs text-ds-text-secondary">{formatViDate(row.declared_at)}</span>
+                          </td>
                           <td className="px-2 py-1">
                             {joinCodes(row.beforeExcluded)} → {joinCodes(row.afterExcluded)}
+                            <LicensePreviewCodes item={row} />
                           </td>
                           <td className="px-2 py-1">
                             {row.beforeCount} → {row.afterCount}
+                          </td>
+                          <td className="px-2 py-1 text-right whitespace-nowrap tabular-nums">
+                            {row.beforePoints != null && row.afterPoints != null
+                              ? points.format(row.beforePoints) + " → " + points.format(row.afterPoints) : COPY.emptyMark}
                           </td>
                         </tr>
                       ))}

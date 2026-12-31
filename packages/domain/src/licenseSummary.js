@@ -1,3 +1,4 @@
+import { evaluateLicensePolicy } from './licensePolicy.js';
 const CODE_SPLIT_REGEX = /[\s,;|]+/;
 
 
@@ -85,36 +86,6 @@ export function normalizeAgencyKey(value) {
 }
 
 
-
-function uniqueNormalized(list, normalizer = (value) => value) {
-
-  const result = [];
-
-  const seen = new Set();
-
-  if (!Array.isArray(list)) {
-
-    return result;
-
-  }
-
-  for (const item of list) {
-
-    const normalized = normalizer(item);
-
-    if (!normalized) continue;
-
-    if (seen.has(normalized)) continue;
-
-    seen.add(normalized);
-
-    result.push(normalized);
-
-  }
-
-  return result;
-
-}
 
 
 
@@ -646,63 +617,11 @@ export function computeLicenseSnapshot(row, rules) {
 
 
 
-  const licenseRules = rules?.license || {};
-
-  const globalExclude = new Set(uniqueNormalized(licenseRules?.exclude?.codes || [], normalizeLicenseCode));
-
-  const agencyExcludeMap = new Map();
-
-  const agencyEntries = Array.isArray(licenseRules?.exclude?.agencies) ? licenseRules.exclude.agencies : [];
-
-  for (const entry of agencyEntries) {
-
-    const key = normalizeAgencyKey(entry?.agency);
-
-    if (!key) continue;
-
-    const codes = uniqueNormalized(entry?.codes || [], normalizeLicenseCode);
-
-    if (!codes.length) continue;
-
-    agencyExcludeMap.set(key, new Set(codes));
-
+  const excludedSet = new Set(explicitExcludedCodes.map(normalizeLicenseCode).filter(Boolean));
+  if (row.licenseReconciled !== true && sourceCodes.length) {
+    const result = evaluateLicensePolicy({ ...row, sourceCodes, agencyKeys:extractAgencyKeys(row) }, rules);
+    for (const code of [...result.excludedCodes, ...result.pendingCodes]) excludedSet.add(code);
   }
-
-
-
-  const agencyKeys = extractAgencyKeys(row);
-
-  for (const key of agencyKeys) {
-
-    if (!agencyExcludeMap.has(key)) continue;
-
-    for (const code of agencyExcludeMap.get(key)) {
-
-      globalExclude.add(code);
-
-    }
-
-  }
-
-
-
-  const excludedSet = new Set(explicitExcludedCodes.map((code) => normalizeLicenseCode(code)).filter(Boolean));
-
-  // Stamped rows (licenseReconciled === true) are trusted: their stored exclusions were
-  // written by a past reconciliation, so the current rule set is not applied again.
-  const skipRuleExclusions = row.licenseReconciled === true;
-
-  for (const code of sourceCodes) {
-
-    if (!skipRuleExclusions && globalExclude.has(code)) {
-
-      excludedSet.add(code);
-
-    }
-
-  }
-
-
 
   const excludedCodes = Array.from(excludedSet).sort((a, b) => a.localeCompare(b));
 

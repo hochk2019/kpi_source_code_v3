@@ -52,6 +52,7 @@ interface RulesEditorProps {
 
 export default function RulesEditor({ canEdit: editAllowed = true, currentUser = null }: RulesEditorProps) {
   const canEdit = editAllowed && canEditKpiRules(currentUser);
+  const requestedMst = new URLSearchParams(window.location.search).get("licenseMst") || "";
   const hqAgencies = useMemo(() => getHQAgencies(), []);
   const catalog = useRuleEditorCatalog();
   const agencyCatalog = useAgencyCatalog();
@@ -139,6 +140,10 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
   // khach va tai khoan chi doc khong goi (truoc day an 401/403 roi nuot).
   const unknownTypeCodes = useUnknownTypeCodes({ enabled: canEdit });
   const warnings = useMemo(() => findRuleWarnings(rule, systemAgencyKeys), [rule, systemAgencyKeys]);
+  const tryException = (entry: Parameters<typeof testWorkspace.tryException>[0]) => {
+    testWorkspace.tryException(entry);
+    setMainTab("test");
+  };
 
   const tabs = [
     { id: "active", label: "Bộ quy tắc", icon: FileText },
@@ -201,6 +206,8 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
           saving={saving}
           impact={impactDialog.impact}
           preview={impactDialog.preview}
+          requiresHistoryApproval={impactDialog.requiresHistoryApproval}
+          previewPending={impactDialog.previewPending}
           applyFrom={impactDialog.effectiveFrom}
           effectiveFrom={impactDialog.effectiveFrom}
           warnings={impactDialog.warnings}
@@ -243,6 +250,10 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
                   <Download className="size-4" aria-hidden="true" /> Xuất Excel để in
                 </Button>
               </>} />
+              {canEdit && isReadOnly && /^\d{10}(?:-?\d{3})?$/.test(requestedMst) &&
+                <Button type="button" disabled={!hasSavedCollection} onClick={enterEditMode}>
+                  Thêm ngoại lệ giấy phép cho MST {requestedMst}
+                </Button>}
               {!isReadOnly && <div className="rounded-lg border border-ds-border-subtle bg-ds-surface-card px-4 py-3">
               <RulesGeneralInfoPanel
                 rule={rule}
@@ -265,7 +276,7 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
                 }}
               />
 
-              {isReadOnly ? <RuleSetOverview key={activeTab} groups={groups} license={licenseConfig} bonuses={rule.bonuses} /> : <>
+              {isReadOnly ? <RuleSetOverview key={activeTab} groups={groups} license={licenseConfig} bonuses={rule.bonuses} onTry={tryException} /> : <>
               <RuleGroupsTable
                 groups={groups}
                 typeOptions={typeOptions}
@@ -276,11 +287,15 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
               />
 
               <RuleLicenseSection
+                onTry={tryException}
                 licenseConfig={licenseConfig}
                 isReadOnly={isReadOnly}
                 onLicenseChange={handleLicenseChange}
                 licenseOptions={licenseOptions}
                 agencyOptions={agencyOptions}
+                companyOptions={catalog.companyOptions}
+                catalogStatus={catalog.status}
+                onRefreshCatalog={catalog.reload}
                 onAgencyChange={handleAgencyChange}
                 excludedDeclarationsCount={catalog.excludedDeclarationsCount}
               />
@@ -306,7 +321,7 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
               <RuleSaveBar
                 changes={changes}
                 isReadOnly={isReadOnly}
-                saving={saving}
+                saving={saving || warnings.some(warning => warning.kind === "license_exception")}
                 canDeleteRule={collection.sets.length > 1}
                 isDefaultRule={isDefaultRule}
                 onSave={requestSave}
@@ -343,7 +358,8 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
         {mainTab === "test" && (
           <Card className="border-ds-border-subtle">
             <CardContent>
-              <RulesTestWorkspacePanel workspace={testWorkspace} agencyOptions={agencyOptions} />
+            <RulesTestWorkspacePanel workspace={testWorkspace} agencyOptions={agencyOptions}
+              declarationSearch={testDeclarations.search} onDeclarationSearch={testDeclarations.setSearch} />
             </CardContent>
           </Card>
         )}

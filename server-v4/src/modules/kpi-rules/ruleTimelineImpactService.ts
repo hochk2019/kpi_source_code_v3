@@ -1,5 +1,7 @@
 import { formatDisplayDate } from '../../../../packages/domain/src/format.js';
 import { computeKPI } from '../../../../packages/domain/src/reportingKpiComputation.js';
+import { impactRows } from './ruleImpactSimulateService.js';
+import { previewLicenseRow, validateLicenseExceptions } from '../../../../packages/domain/src/licensePolicy.js';
 import {
   applyPlannedEntry,
   isYmd,
@@ -55,6 +57,7 @@ function summarizeRuleImpact(
   rows: Array<Record<string, unknown>>,
   savedRule: ((row: Record<string, unknown>) => Record<string, unknown> | null) | Record<string, unknown> | null,
   draftRule: ((row: Record<string, unknown>) => Record<string, unknown> | null) | Record<string, unknown> | null,
+  effectiveFrom: string,
 ): RuleTimelineImpactSummary {
   const staffMap = new Map<string, { name: string; team: string; count: number; before: number; after: number }>();
   const teamMap = new Map<string, { team: string; count: number; before: number; after: number }>();
@@ -74,8 +77,9 @@ function summarizeRuleImpact(
   for (const row of rows || []) {
     const beforeRules = ruleOf(savedRule, row);
     const afterRules = ruleOf(draftRule, row);
-    const before = beforeRules ? computeKPI(row, beforeRules as never) : 0;
-    const after = afterRules ? computeKPI(row, afterRules as never) : 0;
+    const before = beforeRules && !row.countOnly ? computeKPI(row, beforeRules as never) : 0;
+    const draftRow = String(row.date || '') >= effectiveFrom ? previewLicenseRow(row, afterRules) : row;
+    const after = afterRules && !row.countOnly ? computeKPI(draftRow, afterRules as never) : 0;
     totalBefore += before;
     totalAfter += after;
 
@@ -124,17 +128,19 @@ export async function simulateRuleTimelineImpact(
   declarationsRepository: DeclarationsRepository,
   rulesRepository: KpiRulesRepository,
   input: RuleTimelineImpactInput,
+  roster?: unknown,
 ): Promise<RuleTimelineImpactResult> {
   const effectiveFrom = String(input.effectiveFrom || '').trim();
   if (!isYmd(effectiveFrom)) {
     throw new KpiRulesHttpError(400, 'invalid_effective_from', 'Ngày áp dụng chưa hợp lệ.');
   }
 
-  const [rows, collection] = await Promise.all([
+  const [original, collection] = await Promise.all([
     declarationsRepository.listDeclarations(),
     rulesRepository.getRuleCollection(),
   ]);
 
+  const rows = impactRows(original,roster);
   const timeline = normalizeRuleTimeline(collection.timeline);
   const sets = Array.isArray(collection.sets) ? collection.sets : [];
   const activeId = typeof collection.activeId === 'string' ? collection.activeId : '';
@@ -181,6 +187,8 @@ export async function simulateRuleTimelineImpact(
     afterRules = input.draftRule;
     baselineRules = savedSnapshot;
   }
+  const errors = validateLicenseExceptions(afterRules.license);
+  if (errors.length) throw new KpiRulesHttpError(400, 'invalid_license_exception', errors[0]);
   const today = vietnamYmd(new Date());
   const baseTimeline =
     timeline.length > 0
@@ -213,14 +221,14 @@ export async function simulateRuleTimelineImpact(
   if (effectiveFrom < today) {
     let changed = 0;
     for (const row of rows || []) {
+      if (row.countOnly) continue;
       const beforePoint = computeKPI(
         row as Record<string, unknown>,
         before(row as Record<string, unknown>)! as never,
       );
-      const afterPoint = computeKPI(
-        row as Record<string, unknown>,
-        after(row as Record<string, unknown>)! as never,
-      );
+      const nextRule = after(row as Record<string, unknown>);
+      const nextRow = String(row.date || '') >= effectiveFrom ? previewLicenseRow(row, nextRule) : row;
+      const afterPoint = computeKPI(nextRow as Record<string, unknown>, nextRule as never);
       if (Math.round(afterPoint * 10) / 10 !== Math.round(beforePoint * 10) / 10) {
         changed += 1;
       }
@@ -236,7 +244,7 @@ export async function simulateRuleTimelineImpact(
   }
 
   return {
-    impact: summarizeRuleImpact(rows as Array<Record<string, unknown>>, before, after),
+    impact: summarizeRuleImpact(rows as Array<Record<string, unknown>>, before, after, effectiveFrom),
     warnings,
   };
 }

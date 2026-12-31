@@ -15,21 +15,20 @@ import {
   restoreRuleVersion,
   saveRules,
   setDefaultRule,
-  previewRuleReconcile,
   buildInForceApplyLabel,
   loadRuleTimeline,
   rulesForRow,
 } from "@/lib/rules.js";
-import { isYmd, vietnamYmd } from "../../../../packages/domain/src/ruleTimeline.js";
+import { vietnamYmd } from "../../../../packages/domain/src/ruleTimeline.js";
 import {
-  RULE_IMPACT_DIALOG as IMPACT_DIALOG_COPY,
   RULE_EFFECTIVE_DATE_DIALOG as EFFECTIVE_DATE_COPY,
 } from "@/components/rules-editor/rulesEditorCopy.js";
 import { RULES_KEY } from "@/lib/store.js";
 import { getItem, refreshSharedKeys } from "@/lib/storageClient.js";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { diffRuleSets } from "@/components/rules-editor/model/ruleDiff.js";
-import { simulateRuleImpactOnServer, simulateRuleTimelineImpactOnServer } from "@/lib/ruleEditorApi.js";
+import useRuleImpact, { needsLicensePreview } from "./useRuleImpact.js";
+import { simulateRuleImpactOnServer } from "@/lib/ruleEditorApi.js";
 import {
   buildDiscardChangesQuestion,
   buildRuleSaveMessage,
@@ -42,6 +41,12 @@ function downloadJson(filename, payload) {
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function warnIncomplete(result) {
+  if (!result?.reconcileFailure) return false;
+  toast.error("Đã lưu quy tắc nhưng chưa đối chiếu xong giấy phép. " + result.reconcileFailure, { prefix:false });
+  return true;
 }
 
 export default function useRulesEditorWorkflow({ canEdit = true, currentUser = null }) {
@@ -192,8 +197,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   useUnsavedChangesGuard({ dirty: changeCount > 0 && !isReadOnly });
 
   const [impactOpen, setImpactOpen] = useState(false);
-  const [impactPreview, setImpactPreview] = useState({ status: "idle", data: null, error: "" });
-  const previewRequestRef = useRef(0);
+  const [restoreImpact, setRestoreImpact] = useState(null);
   // Ngày hiệu lực của lần lưu (design 6.2 spec kpi-date-effective-scoring): mặc định hôm nay giờ Việt,
   // reset mỗi lần mở hộp thoại. Máy chủ ghi mốc lịch theo ngày này.
   const [effectiveFrom, setEffectiveFrom] = useState(() => vietnamYmd(new Date()));
@@ -206,80 +210,24 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   // nhập JSON vào bộ đang áp dụng, khôi phục toàn bộ. `run` nhận ngày yyyy-mm-dd và thực thi lệnh.
   const [effectiveDateRequest, setEffectiveDateRequest] = useState(null);
 
-  // Bản xem trước tác động theo lịch: mỗi tờ khai chấm bằng bộ quy tắc của ngày tờ khai,
-  // trước và sau khi áp bản nháp từ effectiveFrom. Lịch rỗng thì tự tổng hợp mốc gốc từ bản đã lưu
-  // — y hệt máy chủ làm trong giao dịch lưu đầu tiên (T4), nếu không các tờ trước ngày áp dụng bị tính sai.
-  const [timelineImpact, setTimelineImpact] = useState({
-    status: "idle",
-    impact: null,
-    warnings: [],
-    error: "",
+  const activeRule = collection.sets.find(item => item.id === collection.activeId);
+  const targetRule = restoreImpact?.snapshot || (impactMode === "setDefault" ? savedSnapshot : rule);
+  const impactDialog = useRuleImpact({
+    timeline: impactOpen ? loadRuleTimeline() : [],
+    open: impactOpen, mode: impactMode, effectiveFrom, active: activeRule, draft: targetRule,
+    confirmLabel: restoreImpact?.confirmLabel,
   });
-  const timelineImpactRequestRef = useRef(0);
-  const previewRuleVersionRef = useRef(null);
 
-  useEffect(() => {
-    if (!impactOpen || !isYmd(effectiveFrom) || !rule) {
-      setTimelineImpact({ status: "idle", impact: null, warnings: [], error: "" });
-      return undefined;
+  const requestEffectiveDate = useCallback(request => {
+    if (!needsLicensePreview(activeRule, request.snapshot, loadRuleTimeline())) {
+      setEffectiveDateRequest(request);
+      return;
     }
-
-    const requestId = timelineImpactRequestRef.current + 1;
-    timelineImpactRequestRef.current = requestId;
-    previewRuleVersionRef.current = Number.isFinite(Number(rule?.version)) ? Number(rule.version) : null;
-    setTimelineImpact((prev) => ({ ...prev, status: "loading", error: "" }));
-
-    simulateRuleTimelineImpactOnServer({
-      effectiveFrom,
-      impactMode,
-      draftRule: rule,
-      collectionActiveId: collection.activeId,
-    })
-      .then((result) => {
-        if (timelineImpactRequestRef.current !== requestId) return;
-        setTimelineImpact({
-          status: "ready",
-          impact: result?.impact ?? null,
-          warnings: Array.isArray(result?.warnings) ? result.warnings : [],
-          error: "",
-        });
-      })
-      .catch((error) => {
-        if (timelineImpactRequestRef.current !== requestId) return;
-        setTimelineImpact({
-          status: "error",
-          impact: null,
-          warnings: [],
-          error: error?.message || "Không thể tính trước tác động quy tắc.",
-        });
-      });
-
-    return undefined;
-  }, [impactOpen, effectiveFrom, impactMode, rule, collection.activeId]);
-
-  const impact = timelineImpact.status === "ready" ? timelineImpact.impact : null;
-
-  const impactWarnings = useMemo(() => {
-    if (timelineImpact.status === "ready") {
-      return timelineImpact.warnings;
-    }
-    if (timelineImpact.status === "error" && timelineImpact.error) {
-      return [timelineImpact.error];
-    }
-    return [];
-  }, [timelineImpact]);
-
-  const impactDialog = useMemo(
-    () => ({
-      open: impactOpen,
-      impact,
-      preview: impactPreview,
-      effectiveFrom,
-      warnings: impactWarnings,
-      confirmLabel: impactMode === "setDefault" ? IMPACT_DIALOG_COPY.setDefaultConfirm : undefined,
-    }),
-    [impactOpen, impact, impactPreview, effectiveFrom, impactWarnings, impactMode]
-  );
+    setRestoreImpact(request);
+    setImpactMode("save");
+    setEffectiveFrom(vietnamYmd(new Date()));
+    setImpactOpen(true);
+  }, [activeRule]);
 
   // Nhãn "Đang áp dụng từ…" của bộ đang áp dụng (design 6.4): theo mốc lịch phủ hôm nay; bộ khác thì không hiển thị.
   const inForceApplyLabel = useMemo(() => {
@@ -362,12 +310,13 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
   // Thực thi khôi phục một phiên bản lịch sử; effectiveFrom chỉ có khi khôi phục phiên bản của bộ
   // đang áp dụng — máy chủ ghi mốc lịch theo ngày này (design 6.3).
-  const executeRestore = useCallback(async (entry, effectiveFrom) => {
+  const executeRestore = useCallback(async (entry, effectiveFrom, approval) => {
     const identifier = entry.id || entry.snapshot.id || `${entry.updatedAt || ""}`;
     const outcome = await runWrite(async () => {
       setRestoringId(identifier);
       try {
         return await restoreRuleVersion(entry.snapshot, {
+          ...approval,
           actor,
           setAsDefault: collection.activeId === (entry.snapshot.id || ""),
           effectiveFrom,
@@ -385,7 +334,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     const restored = outcome.value;
     setVersion((prev) => prev + 1);
     setDirty(false);
-    toast.success(`Đã khôi phục phiên bản ${restored.version} của ${restored.name}.`);
+    if (!warnIncomplete(restored)) toast.success(`Đã khôi phục phiên bản ${restored.version} của ${restored.name}.`, { prefix:false });
   }, [actor, collection.activeId, alert, runWrite]);
 
   const handleRestoreEntry = useCallback(async (entry) => {
@@ -404,11 +353,12 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
     // Bộ đang áp dụng: hỏi ngày áp dụng thay cho xác nhận chung (design 6.3) — mốc lịch ghi theo ngày này.
     if (collection.activeId === (entry.snapshot.id || "")) {
-      setEffectiveDateRequest({
+      requestEffectiveDate({
+        snapshot: entry.snapshot,
         title: EFFECTIVE_DATE_COPY.restoreVersion.title,
         description: EFFECTIVE_DATE_COPY.restoreVersion.description(targetName, targetVersion),
         confirmLabel: EFFECTIVE_DATE_COPY.restoreVersion.confirm,
-        run: (ymd) => executeRestore(entry, ymd),
+        run: (ymd, approval) => executeRestore(entry, ymd, approval),
       });
       return;
     }
@@ -418,7 +368,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
       return;
     }
     await executeRestore(entry, undefined);
-  }, [collection.activeId, isReadOnly, alert, confirm, executeRestore]);
+  }, [collection.activeId, isReadOnly, alert, confirm, executeRestore, requestEffectiveDate]);
 
   const handleSelectTab = useCallback(async (ruleId) => {
     if (ruleId === activeTab) return;
@@ -446,7 +396,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
   }, []);
 
   // Ghi thật lên máy chủ ("Lưu và áp dụng" của hộp thoại tác động, hoặc "Lưu" của bộ không đang áp dụng).
-  const handleSave = useCallback(async () => {
+  const handleSave = useCallback(async (approval = {}) => {
     if (isReadOnly) {
       await alert("Bạn không có quyền chỉnh sửa quy tắc KPI.");
       return;
@@ -454,6 +404,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
     const outcome = await runWrite(() =>
       saveRules(rule, {
+        ...approval,
         actor,
         setAsDefault: collection.activeId === rule.id,
         returnResult: true,
@@ -491,23 +442,13 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
       return;
     }
 
-    const requestId = ++previewRequestRef.current;
     setImpactMode("save");
     setEffectiveFrom(vietnamYmd(new Date()));
     setImpactOpen(true);
-    setImpactPreview({ status: "loading", data: null, error: "" });
-    try {
-      const data = await previewRuleReconcile(rule);
-      if (previewRequestRef.current !== requestId) return;
-      setImpactPreview({ status: "ready", data, error: "" });
-    } catch (error) {
-      if (previewRequestRef.current !== requestId) return;
-      setImpactPreview({ status: "error", data: null, error: error?.message || "Máy chủ không trả lời." });
-    }
   }, [collection.activeId, isReadOnly, rule, alert, handleSave]);
 
   const closeImpactDialog = useCallback(() => {
-    previewRequestRef.current += 1;
+    setRestoreImpact(null);
     setImpactOpen(false);
   }, []);
 
@@ -519,15 +460,24 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
 
   // Xác nhận hộp thoại tác động: chế độ lưu thì ghi bản nháp; chế độ đặt mặc định (design 6.3) thì
   // kích hoạt bộ đang mở kèm ngày áp dụng — máy chủ ghi mốc lịch trong cùng giao dịch.
-  const confirmImpactDialog = useCallback(async () => {
+  const confirmImpactDialog = useCallback(async (approval = {}) => {
+    if (isReadOnly || impactDialog.previewPending) return;
+    if (impactDialog.requiresHistoryApproval && (!approval.confirmLicenseHistory || !approval.historyToken ||
+        approval.historyToken !== impactDialog.preview.data?.historyToken)) return;
+    if (restoreImpact) {
+      closeImpactDialog();
+      await restoreImpact.run(effectiveFrom, approval);
+      return;
+    }
     if (impactMode !== "setDefault") {
-      await handleSave();
+      await handleSave(approval);
       return;
     }
     const outcome = await runWrite(() => setDefaultRule(rule.id, {
       actor,
       effectiveFrom,
-      expectedVersion: previewRuleVersionRef.current ?? rule.version,
+      expectedVersion: targetRule.version,
+      ...approval,
     }));
     if (!outcome) return;
     if (!outcome.ok) {
@@ -537,19 +487,18 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
     setImpactOpen(false);
     setCollection(outcome.value);
     setVersion((prev) => prev + 1);
-    await alert(`Đã đặt "${rule.name}" làm bộ quy tắc mặc định.`);
-  }, [impactMode, handleSave, runWrite, rule.id, rule.name, rule.version, actor, effectiveFrom, alert]);
+    if (!warnIncomplete(outcome.value)) await alert(`Đã đặt "${rule.name}" làm bộ quy tắc mặc định.`);
+  }, [impactMode, handleSave, runWrite, rule.id, rule.name, targetRule.version, actor, effectiveFrom, alert,
+    isReadOnly, impactDialog, restoreImpact, closeImpactDialog]);
 
   // Nút "Đặt mặc định" (design 6.3): mở hộp thoại tác động ở chế độ đặt mặc định — before là lịch hiện tại,
-  // after là lịch + mốc của bộ này từ ngày áp dụng. Không xem trước đối chiếu vì nội dung quy tắc không đổi.
+  // after là lịch + mốc của bộ này từ ngày áp dụng.
   const requestSetDefault = useCallback(async () => {
     if (isReadOnly) {
       await alert("Bạn không có quyền chỉnh sửa quy tắc KPI.");
       return;
     }
     if (collection.activeId === rule.id) return;
-    previewRequestRef.current += 1;
-    setImpactPreview({ status: "idle", data: null, error: "" });
     setImpactMode("setDefault");
     setEffectiveFrom(vietnamYmd(new Date()));
     setImpactOpen(true);
@@ -638,20 +587,21 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
           return;
         }
 
-        const doImport = async (ymd) => {
-          const outcome = await runWrite(() => saveRules({ ...parsed, id: rule.id }, { actor, action: "import", effectiveFrom: ymd }));
+        const doImport = async (ymd, approval) => {
+          const outcome = await runWrite(() => saveRules({ ...parsed, id: rule.id }, { ...approval, actor, action: "import", effectiveFrom: ymd }));
           if (!outcome) return;
           if (!outcome.ok) {
             toast.error(outcome.error?.message || "Không thể import bộ quy tắc.", { prefix: false });
             return;
           }
           setVersion((prev) => prev + 1);
-          toast.success("Đã import và áp dụng dữ liệu cho bộ quy tắc hiện tại.");
+          if (!warnIncomplete(outcome.value)) toast.success("Đã import và áp dụng dữ liệu cho bộ quy tắc hiện tại.", { prefix:false });
         };
 
         // Nhập vào bộ đang áp dụng: hỏi ngày áp dụng (design 6.3); bộ khác nhập thẳng vì không tạo mốc lịch.
         if (collection.activeId === rule.id) {
-          setEffectiveDateRequest({
+          requestEffectiveDate({
+            snapshot: { ...parsed, id: rule.id },
             title: EFFECTIVE_DATE_COPY.importCurrent.title,
             description: EFFECTIVE_DATE_COPY.importCurrent.description,
             confirmLabel: EFFECTIVE_DATE_COPY.importCurrent.confirm,
@@ -669,7 +619,7 @@ export default function useRulesEditorWorkflow({ canEdit = true, currentUser = n
       input.value = "";
     };
     reader.readAsText(file);
-  }, [actor, collection.activeId, isReadOnly, rule.id, runWrite]);
+  }, [actor, collection.activeId, isReadOnly, rule.id, runWrite, requestEffectiveDate]);
 
 
 const exportAllRules = useCallback(() => {
@@ -704,8 +654,8 @@ const exportAllRules = useCallback(() => {
         }
 
         // "Khôi phục toàn bộ" luôn thay bộ đang áp dụng: hỏi ngày áp dụng thay cho xác nhận chung (design 6.3).
-        const doRestoreAll = async (ymd) => {
-          const outcome = await runWrite(() => restoreRuleCollection(parsed, { actor, effectiveFrom: ymd }));
+        const doRestoreAll = async (ymd, approval) => {
+          const outcome = await runWrite(() => restoreRuleCollection(parsed, { ...approval, actor, effectiveFrom: ymd }));
           if (!outcome) return;
           if (!outcome.ok) {
             toast.error(outcome.error?.message || "Không thể khôi phục bộ quy tắc.", { prefix: false });
@@ -718,9 +668,10 @@ const exportAllRules = useCallback(() => {
           setRule(loadRules(restored.activeId));
           setDirty(false);
           setVersion((prev) => prev + 1);
-          toast.success("Đã khôi phục toàn bộ bộ quy tắc từ file sao lưu.");
+          if (!warnIncomplete(restored)) toast.success("Đã khôi phục toàn bộ bộ quy tắc từ file sao lưu.", { prefix:false });
         };
-        setEffectiveDateRequest({
+        requestEffectiveDate({
+          snapshot: parsed.sets.find(item => item.id === parsed.activeId) || parsed.sets[0],
           title: EFFECTIVE_DATE_COPY.restoreCollection.title,
           description: EFFECTIVE_DATE_COPY.restoreCollection.description,
           confirmLabel: EFFECTIVE_DATE_COPY.restoreCollection.confirm,
@@ -735,7 +686,7 @@ const exportAllRules = useCallback(() => {
       input.value = "";
     };
     reader.readAsText(file);
-  }, [actor, isReadOnly, runWrite]);
+  }, [actor, isReadOnly, runWrite, requestEffectiveDate]);
 
   const handleAddRule = useCallback(async () => {
     if (isReadOnly) return;
@@ -786,7 +737,7 @@ const exportAllRules = useCallback(() => {
     historyEntries,
     historyError,
     historyLoading,
-    impactWarnings,
+    impactWarnings: impactDialog.warnings,
     importAllRules,
     importCurrentRule,
     inForceApplyLabel,

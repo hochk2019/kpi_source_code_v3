@@ -16,11 +16,13 @@ export interface LicenseCodePoint {
 
 export interface AgencyExclusion {
   agency: string;
+  taxCode?: string;
   codes: string[];
 }
 
 export interface LicenseConfig {
   defaultPoints: number;
+  exceptions?: import('./licensePolicy.js').LicenseException[];
   codePoints: readonly LicenseCodePoint[];
   exclude: {
     codes: readonly string[];

@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useId } from "react";
+import LicenseExceptions from "./LicenseExceptions.jsx";
+import RuleLicenseLayout from "./RuleLicenseLayout.jsx";
 
 import CodeMultiSelect from "@/components/rules-editor/controls/CodeMultiSelect.jsx";
 import InfoHint from "@/components/rules-editor/controls/InfoHint.jsx";
@@ -13,32 +15,39 @@ export default function RuleLicenseSection({
   onLicenseChange,
   licenseOptions,
   agencyOptions,
+  companyOptions,
+  catalogStatus,
+  onRefreshCatalog,
   onAgencyChange,
   excludedDeclarationsCount,
+  onTry = undefined,
 }) {
+  const id = useId();
   return (
-    <section aria-label={RULE_LICENSE_SECTION.title} className="space-y-3">
-      <div className="space-y-2 rounded-md border border-ds-border-subtle ds-subwell p-3">
-        <h2 className="text-base font-semibold text-ds-text-primary">{RULE_LICENSE_SECTION.title}</h2>
-
-        <div className="grid gap-3 md:grid-cols-3">
-          <div>
-            <label className="text-sm text-ds-text-secondary" htmlFor="license-default-points">
-              {RULE_LICENSE_SECTION.defaultPoints}{" "}
+    <RuleLicenseLayout
+      defaultPoints={
+        <div className="space-y-1">
+            <div className="flex items-center gap-1">
+              <label className="text-sm font-medium" htmlFor={id + "-points"}>{RULE_LICENSE_SECTION.defaultPoints}</label>
               <InfoHint label={RULE_LICENSE_SECTION.defaultPoints} text={RULE_LICENSE_SECTION.hintDefaultPoints} />
-            </label>
-            <RuleNumberInput
-              value={licenseConfig.defaultPoints}
-              onChange={(value) => onLicenseChange({ ...licenseConfig, defaultPoints: value })}
-              disabled={isReadOnly}
-              ariaLabel={RULE_LICENSE_SECTION.defaultPoints}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <label className="text-sm text-ds-text-secondary" htmlFor="license-excluded-codes">
-              {RULE_LICENSE_SECTION.excludedCodes}
-            </label>
-            <CodeMultiSelect
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-24">
+                <RuleNumberInput id={id + "-points"} value={licenseConfig.defaultPoints} disabled={isReadOnly}
+                  onChange={value => onLicenseChange({ ...licenseConfig, defaultPoints: value })}
+                  ariaLabel={RULE_LICENSE_SECTION.defaultPoints} />
+              </div>
+              <span className="text-xs text-ds-text-secondary">điểm / mã đủ điều kiện</span>
+            </div>
+        </div>
+      }
+      commonExclusions={
+        <div className="space-y-1">
+          <label className="text-sm font-medium" htmlFor={id + "-excluded"}>
+            {RULE_LICENSE_SECTION.excludedCodes}
+          </label>
+          <CodeMultiSelect
+              triggerId={id + "-excluded"}
               value={licenseConfig.exclude?.codes || []}
               onChange={(codes) =>
                 onLicenseChange({
@@ -58,40 +67,24 @@ export default function RuleLicenseSection({
               emptyLabel="Không có."
               addLabel="Thêm"
               tooltipTitle={RULE_LICENSE_SECTION.excludedCodesTooltip}
-            />
-          </div>
-        </div>
-
-        {excludedDeclarationsCount > 0 && (
-          <div className="text-sm text-ds-text-secondary">
-            {RULE_LICENSE_SECTION.countLine(excludedDeclarationsCount)}
-            {" · "}
-            <a className="text-ds-accent underline-offset-2 hover:underline" href="?tab=import&importTab=list">
-              {RULE_LICENSE_SECTION.viewLink}
-            </a>
-          </div>
-        )}
-      </div>
-
-      <div className="grid gap-3 xl:grid-cols-2">
-        <div className="rounded-md border border-ds-border-subtle ds-subwell p-3">
-          <LicensePointTable
-            config={licenseConfig}
-            onChange={onLicenseChange}
-            disabled={isReadOnly}
-            options={licenseOptions}
           />
+          {excludedDeclarationsCount > 0 && (
+            <div className="text-xs text-ds-text-secondary">
+              {RULE_LICENSE_SECTION.countLine(excludedDeclarationsCount)}
+              {" · "}
+              <a className="text-ds-accent underline-offset-2 hover:underline" href="?tab=import&importTab=list">
+                {RULE_LICENSE_SECTION.viewLink}
+              </a>
+            </div>
+          )}
         </div>
-        <div className="rounded-md border border-ds-border-subtle ds-subwell p-3">
-          <AgencyExcludeEditor
-            agencies={licenseConfig.exclude?.agencies || []}
-            onChange={onAgencyChange}
-            disabled={isReadOnly}
-            agencyOptions={agencyOptions}
-            codeOptions={licenseOptions}
-          />
-        </div>
-      </div>
-    </section>
+      }
+      codePoints={<LicensePointTable config={licenseConfig} onChange={onLicenseChange} disabled={isReadOnly} options={licenseOptions} />}
+      agencyExclusions={<AgencyExcludeEditor agencies={licenseConfig.exclude?.agencies || []}
+        onChange={onAgencyChange} disabled={isReadOnly} agencyOptions={agencyOptions} codeOptions={licenseOptions} />}
+      exceptions={<LicenseExceptions license={licenseConfig} onChange={isReadOnly ? undefined : onLicenseChange}
+        agencyOptions={agencyOptions} licenseOptions={licenseOptions} onTry={onTry}
+        companyOptions={companyOptions} catalogStatus={catalogStatus} onRefreshCatalog={onRefreshCatalog} />}
+    />
   );
 }

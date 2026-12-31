@@ -242,6 +242,17 @@ export async function buildDeclarationImportPlan(
     ? await deps.licenseRules.load().catch(() => null)
     : null;
   const timeline = licenseRules?.timeline?.map(r => r.entry) ?? [];
+  const withLicensePolicy = (record: DeclarationRecord): DeclarationRecord => {
+    const hit = timeline.length ? resolveRuleEntry(timeline, String(record.date ?? '')) : null;
+    const ruleSet = (hit && licenseRules?.timeline?.find(r => r.entry === hit)?.ruleSet) ?? licenseRules?.ruleSet;
+    if (!ruleSet || record.reviewed || record.licenseRuleStamp === 'manual') return record;
+    const result = reconcileLicenseCodes({
+      ...record, sourceCodes: record.licenseSourceCodes, agencyText: record.agency_text ?? record.agency,
+    }, ruleSet);
+    const next = applyLicenseReconcileToRecord(record, result) as DeclarationRecord;
+    if (result.pendingCodes?.length) next.licensePendingCodes = result.pendingCodes;
+    return next;
+  };
   const previewRows: DeclarationsImportPreviewRow[] = [];
   const commitEntries: DeclarationImportCommitEntry[] = [];
   const issues: ImportPlanIssue[] = [];
@@ -388,17 +399,12 @@ export async function buildDeclarationImportPlan(
         mapped.agency_text = mapped.agency = mapped.dai_ly = agency;
         mapped.payerDecision = decision;
         mapped.payerState = decision.state;
+        mapped.payerTaxCode = decision.payerTaxCode;
+        mapped.payerCandidates = decision.candidates;
+        mapped.allowDirect = decision.direct;
         mapped.payerSuggestion = decision.state === 'pending' ? decision.candidates[0]?.name : '';
       }
-      const hit = decision && timeline.length ? resolveRuleEntry(timeline, day) : null;
-      const licenseRuleSet = (hit && licenseRules?.timeline?.find(r => r.entry === hit)?.ruleSet) ?? licenseRules?.ruleSet;
-      if (licenseRuleSet) {
-        const reconciled = reconcileLicenseCodes(
-          { sourceCodes: mapped.licenseSourceCodes, agencyText: String(mapped.agency_text ?? '') },
-          licenseRuleSet,
-        );
-        mapped = applyLicenseReconcileToRecord(mapped, reconciled) as DeclarationRecord;
-      }
+      mapped = withLicensePolicy(mapped);
       const previewRow = {
         ...cloneRecord(mapped),
         status: 'new' as const,
@@ -419,6 +425,7 @@ export async function buildDeclarationImportPlan(
     }
 
     const merged = mergeDeclarationRows(existing, mapped);
+    if (merged.changed && !merged.locked) merged.row = withLicensePolicy(merged.row as DeclarationRecord);
     previewRows.push({
       ...cloneRecord(merged.row),
       status: 'existing',

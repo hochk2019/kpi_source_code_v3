@@ -2,6 +2,8 @@
 
 ## Quy tắc KPI
 
+Đã nghiệm thu cng-xjbr trên kho thử. [Ngoại lệ giấy phép theo khách hàng, cách thử và ba tờ cần xác nhận trước khi hồi tố](../.kiro/specs/license-exceptions/progress.md).
+
 Đã nghiệm thu bố cục Bộ quy tắc và xuất Excel một sheet cng-hpcd trên kho thử. [Cách dùng và đối chiếu KPI](../.kiro/specs/kpi-reconcile-and-rules/progress.md).
 
 ## Trợ lý AI

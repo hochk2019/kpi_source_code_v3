@@ -302,7 +302,7 @@ describe("RulesEditor", () => {
     // bằng cách gỡ mã của đại lý ngay trên bản nháp (giống người dùng xóa mã trong UI).
     // Thao tác ghi nên phải vào chế độ chỉnh sửa trước (mặc định màn chỉ xem).
     fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
-    fireEvent.click(screen.getAllByRole("button", { name: /1 mã đã chọn/i }).at(-1));
+    fireEvent.click(within(screen.getByRole("table", { name: "Loại trừ theo đại lý" })).getByRole("button", { name: "ZB02" }));
     const zMatches = await screen.findAllByText("ZB02");
     const zItem = zMatches.find((el) => el.closest('[data-testid="mock-command-item"]'));
     fireEvent.click(zItem);

@@ -3,6 +3,7 @@
 // licenseReconcileState/deleted_at). Nhãn hiệu trống dùng "—" đúng design 7.3.
 
 import { normalizeCustomsChannel } from "../../../../packages/domain/src/customsChannel.js";
+import { evaluateStoredLicenses } from "../../../../packages/domain/src/licensePolicy.js";
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/;
 
@@ -53,6 +54,27 @@ function effectiveLicenseCodes(source) {
   return sourceCodes.filter((code) => !excluded.has(code));
 }
 
+// Cùng một kết quả cho bảng, hai tab chi tiết và Excel. Tờ sửa tay chỉ chốt số
+// lượng, không biết người sửa đã chọn các mã nào để phân bổ điểm cho từng mã.
+export function declarationLicenses(row, rules) {
+  const manualCount = row.licenseManualCount ?? row.manual_license_count;
+  const manual = row.licenseReconcileState === "manual" || row.licenseRuleStamp === "manual"
+    || (manualCount != null && manualCount !== "" && Number(manualCount) >= 0);
+  if (manual) {
+    return { manual, count: num(manualCount ?? row.license_count), includedCodes: [], excludedCodes: [], pendingCodes: [], decisions: [] };
+  }
+  if (rules && (row.licenseSourceCodes?.length || row.licenseCodes?.length)) {
+    const evaluation = evaluateStoredLicenses(row, rules);
+    if (evaluation.sourceCodes.length) return { ...evaluation, count: evaluation.includedCodes.length };
+  }
+  const includedCodes = effectiveLicenseCodes(row);
+  return {
+    count: num(row.license_count) || includedCodes.length, includedCodes,
+    excludedCodes: Array.isArray(row.licenseExcludedCodes) ? row.licenseExcludedCodes : [],
+    pendingCodes: [], decisions: [],
+  };
+}
+
 // Chữ số thứ 12 của số tờ khai = số lần khai sửa đổi, bổ sung (Công văn 5922/TCHQ-VNACCS; Lan chọn
 // hiển thị 2026-12-07). Chỉ tách khi số đầy đủ đúng 12 chữ số và khớp 11 số chính.
 export function amendmentSuffixOf(number, full) {
@@ -61,7 +83,7 @@ export function amendmentSuffixOf(number, full) {
   return main.length === 11 && digits.length === 12 && digits.startsWith(main) ? digits.slice(11) : "";
 }
 
-export function declRowView(row) {
+export function declRowView(row, rules = null) {
   const source = row && typeof row === "object" ? row : {};
   const number = text(source.so_tk);
   const branch = text(source.branch);
@@ -70,7 +92,7 @@ export function declRowView(row) {
   const coCount = num(source.co_line_count);
   const staff = text(source.staff_name_snapshot);
   const agency = text(source.agency_text ?? source.agency);
-  const licenseCodes = effectiveLicenseCodes(source);
+  const licenses = declarationLicenses(source, rules);
   return {
     key,
     number,
@@ -86,8 +108,9 @@ export function declRowView(row) {
     channelLabel: CHANNEL_LABELS[normalizeCustomsChannel(source.customs_channel ?? source.phan_luong)] ?? "",
     isExport: Boolean(source.is_export),
     itemCount: num(source.item_count),
-    licenseCount: num(source.license_count) || licenseCodes.length,
-    licenseCodes,
+    licenseCount: licenses.count,
+    licenseCodes: licenses.includedCodes,
+    pendingLicenseCodes: licenses.pendingCodes,
     coCount,
     coLabel: coCount > 0 ? String(coCount) : "—",
     staff,

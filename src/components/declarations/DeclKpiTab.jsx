@@ -8,6 +8,7 @@ import { useTeamTimeline } from "@/lib/useTeamTimeline.js";
 import { NAMES as SLIP_NAMES } from "../point-slips/pointSlipsCopy.js";
 import { KPI, SLIPS, fillCopy } from "./declarationsCopy.js";
 import { useKpiRuleContext } from "./useKpiRuleContext.js";
+import { declarationLicenses } from "./model/rowView.js";
 
 // Tab "Điểm KPI" trong panel chi tiết (design 7.4 bullet 3): tong + cac dong explainKPI + ten bo
 // quy tac; danh sach phieu diem lien quan voi link sang tab Dieu chinh; nut "Them phieu diem"
@@ -57,7 +58,40 @@ function slipMonthDisplay(month) {
   return match ? `${match[2]}/${match[1]}` : asText(month);
 }
 
-export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: rulesProp = null }) {
+function LicenseBreakdown({ row, rules, canEdit, countOnly }) {
+  const { manual, decisions, count } = declarationLicenses(row, rules);
+  if (!manual && !decisions.length) return null;
+  const mst = asText(row.tax_code || row.mst).replace(/-/g, "");
+  const no = asText(row.so_tk_full || row.so_tk);
+  const validTarget = /^\d{10}(?:\d{3})?$/.test(mst) && /^\d{11,12}$/.test(no);
+  return (
+    <section aria-label="Chi tiết giấy phép" className="rounded-md border border-ds-border-subtle px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-ds-text-primary">Chi tiết giấy phép</h3>
+        {canEdit && validTarget && !manual && (
+          <a className="text-sm font-medium text-ds-accent-strong underline focus-visible:outline-2 focus-visible:outline-ds-accent-ring"
+            href={"/?section=performance&tab=rules&licenseMst=" + mst + "&licenseDecl=" + no +
+              "&licenseDay=" + encodeURIComponent(asText(row.date || row.declared_at).slice(0,10))}>
+            Ngoại lệ cho tờ này
+          </a>
+        )}
+      </div>
+      {manual && <p className="mt-1 text-sm text-ds-text-secondary">Tính theo số lượng đã chỉnh tay · {count} giấy phép</p>}
+      {decisions.map(({ code, status, reason, points }) => (
+        <div key={code} className="mt-2 grid grid-cols-[auto_1fr] items-baseline gap-x-2 border-t border-ds-border-subtle pt-2 text-sm">
+          <span className="font-mono font-medium text-ds-text-primary">{code}</span>
+          <span className={status === "pending" ? "text-right text-ds-warning-text" : "text-right text-ds-text-primary"}>
+            {status === "pending" ? "Chờ xác nhận" : status === "exclude" ? "Loại trừ" :
+              countOnly ? "Chỉ đếm tờ" : points.toLocaleString("vi-VN") + " điểm"}
+          </span>
+          <span className="col-span-2 mt-0.5 break-words text-xs text-ds-text-secondary">{reason}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: rulesProp = null, canEditRules = false }) {
   const kpiContext = useKpiRuleContext();
   const rules = useMemo(() => resolveRules(row, rulesProp, kpiContext), [row, rulesProp, kpiContext]);
   const explained = useMemo(() => explainKPI(kpiInputRow(row), rules), [row, rules]);
@@ -96,6 +130,7 @@ export default function DeclKpiTab({ row, slips = [], isGuest = false, rules: ru
           <b className="font-semibold tabular-nums text-ds-text-primary">{fmt1(part.points)}</b>
         </div>
       ))}
+      <LicenseBreakdown row={row} rules={rules} canEdit={canEditRules && !isGuest} countOnly={countOnly} />
       <h3 className="mt-1 border-t border-ds-border-subtle pt-3 text-sm font-semibold text-ds-text-primary">{SLIPS.title}</h3>
       {slipList.length === 0 ? (
         <p className="text-sm text-ds-text-muted">{SLIPS.empty}</p>

@@ -396,7 +396,8 @@ export default function DeclDetailPanel({
                   </TabsContent>
 
                   <TabsContent value="kpi" className="rounded-sm focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
-                    <DeclKpiTab row={row} slips={detail?.slips ?? []} isGuest={detail?.eventsHidden === true} />
+                    <DeclKpiTab row={row} slips={detail?.slips ?? []} isGuest={detail?.eventsHidden === true}
+                      canEditRules={access?.canEditKpiRules === true && !deleted} />
                   </TabsContent>
 
                   <TabsContent value="history" className="rounded-sm focus-visible:outline-2 focus-visible:outline-ds-accent-ring">

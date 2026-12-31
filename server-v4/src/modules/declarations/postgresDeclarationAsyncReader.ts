@@ -21,6 +21,9 @@ export type CanonicalDeclarationRow = {
   team_name_snapshot?: unknown;
   agency_text?: unknown;
   payer_state?: string;
+  payer_tax_code?: string;
+  payer_candidates?: unknown;
+  allow_direct?: boolean;
   payer_suggestion?: string;
   is_export?: unknown;
   co_line_count?: unknown;
@@ -53,6 +56,8 @@ export const READ_CANONICAL_DECLARATION_ROWS_SQL =
   "COALESCE(d.team_name_snapshot, '') AS team_name_snapshot, " +
   "COALESCE(d.agency_text, '') AS agency_text, " +
   "d.payer_decision->>'state' AS payer_state, d.payer_decision#>>'{candidates,0,name}' AS payer_suggestion, " +
+  "d.payer_decision->>'payerTaxCode' AS payer_tax_code, d.payer_decision->'candidates' AS payer_candidates, " +
+  "d.payer_decision->'direct' AS allow_direct, " +
   'd.is_export, ' +
   'd.co_line_count, ' +
   'd.reviewed, ' +
@@ -327,6 +332,11 @@ export function buildCanonicalDeclaration(row: CanonicalDeclarationRow): Record<
     team: normalizeText(row?.team_name_snapshot),
     agency_text: agencyText,
     ...(row.payer_state ? { payerState: row.payer_state,
+      ...(row.payer_tax_code && { payerTaxCode: row.payer_tax_code }),
+      ...(row.payer_state === 'pending' && Array.isArray(row.payer_candidates) && {
+        payerCandidates: row.payer_candidates.map(({ name, taxCode }) => ({ name, taxCode })),
+        allowDirect: row.allow_direct === true,
+      }),
       payerSuggestion: row.payer_state === 'pending' ? row.payer_suggestion ?? '' : '' } : {}),
     agency: agencyText,
     dai_ly: agencyText,
@@ -341,6 +351,7 @@ export function buildCanonicalDeclaration(row: CanonicalDeclarationRow): Record<
     licenseSourceCodes: normalizeStringArray(row?.license_source_codes),
     licenseExcludedCodes: normalizeStringArray(row?.license_excluded_codes),
     licenseRuleStamp,
+    ...(licenseRuleStamp === 'manual' && { licenseManualCount: toFiniteNumber(row?.license_count) }),
     licenseReconciledAt: normalizeText(row?.license_reconciled_at),
     licenseReconciled: licenseRuleStamp.length > 0,
     customs_office_code: normalizeText(row?.customs_office_code),

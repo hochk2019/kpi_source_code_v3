@@ -6,6 +6,8 @@ import { toast } from "@/shared/toast";
 import { DateInput } from "@/components/ui/date-input";
 import { isoToDisplayDate } from "@/components/ui/date-input.utils";
 import { requestV4Json } from "@/lib/v4WriteRequest.js";
+import { rulesForRow } from "@/lib/rules.js";
+import { useKpiRuleContext } from "@/components/declarations/useKpiRuleContext.js";
 import MstAgencyClients from "./MstAgencyClients.jsx";
 import { NameHistory, PartnerIdentity, PartnerInsights } from "./PartnerIdentity.jsx";
 
@@ -352,6 +354,47 @@ function EditRoleForm({ data, opensDeclarations, handlesServices, onSave, onCanc
   );
 }
 
+function licenseScopeLabel(entry, mst) {
+  if (entry.scope === "declaration") return "Tờ " + entry.declarationNo;
+  if (entry.scope === "direct") return "Khách trực tiếp";
+  if (entry.scope !== "agency") return "Mọi bên thuê";
+  if (entry.taxCode.replace(/-/g, "") !== mst) return "Khách " + entry.taxCode;
+  return "Qua " + (entry.agencyName || entry.agencyTaxCode);
+}
+
+function MstLicenseExceptions({ taxCode, today }) {
+  const context = useKpiRuleContext();
+  const rules = rulesForRow({ date: today }, context);
+  const mst = taxCode.replace(/-/g, "");
+  const relevant = (rules?.license?.exceptions ?? []).filter(entry => (
+    entry.from <= today && (!entry.to || today <= entry.to) &&
+    (entry.taxCode.replace(/-/g, "") === mst || (entry.scope === "agency" && entry.agencyTaxCode?.replace(/-/g, "") === mst))
+  ));
+  if (!relevant.length) return null;
+  return (
+    <section aria-label="Ngoại lệ giấy phép" className="my-3 rounded-md border border-ds-border-subtle px-3">
+      <details open={relevant.length <= 3}>
+        <summary className="cursor-pointer rounded py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+          Ngoại lệ giấy phép · {relevant.length}
+        </summary>
+        <ul className="max-h-48 overflow-auto">
+          {relevant.map((entry, index) => (
+            <li key={index} className="border-t border-ds-border-subtle py-2">
+              <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                <span>{licenseScopeLabel(entry, mst)}</span>
+                <span className="break-words font-medium">{entry.action === "include" ? "Tính điểm" : "Loại trừ"} · {entry.codes.join(", ")}</span>
+              </div>
+              <p className="mt-0.5 text-xs text-ds-text-secondary">
+                Từ {isoToDisplayDate(entry.from)}{entry.to && " đến " + isoToDisplayDate(entry.to)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
 export default function MstRoleSection({
   mst, company, opensDeclarations = false, handlesServices = true, onOpenProfile, showHqAgencies = true, legacyAssignment, onRoleSaved,
   onProfileEdit, collapseRoleHistory = false,
@@ -439,6 +482,7 @@ export default function MstRoleSection({
           <RoleDetails entry={data.current} company={data.name || company} hqAgencies={data.hqAgencies}
             isAgency={data.isAgency} defaults={data.defaults}
             showHqAgencies={showHqAgencies} onOpenProfile={onOpenProfile} profileLayout={profileLayout} />
+          <MstLicenseExceptions taxCode={data.taxCode} today={data.today} />
           {profileLayout ? <ProfileTabs key={data.current?.revision} data={data} onOpenProfile={onOpenProfile} /> : <>
             {(data.isAgency || data.current?.role === "agency") && (
               <MstAgencyClients mst={mst} today={data.today} onOpenProfile={onOpenProfile} />

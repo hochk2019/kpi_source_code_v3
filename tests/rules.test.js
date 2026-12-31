@@ -379,6 +379,14 @@ describe('lệnh ghi quy tắc đi qua API (v4-save-paths 6.12)', () => {
     expect(getItem(RULES_KEY)).toBe(before);
   });
 
+  it('trả cảnh báo đối chiếu thất bại sau khi đổi bộ mặc định thành công', async () => {
+    seed();
+    const collection = { ...twoSets(), activeId:'rule-x' };
+    fetchWithAuth.mockImplementation(async () => ({ok:true,status:200,json:async()=>({ok:true,data:{collection,licenseReconcile:{failed:'Thử lại'}}})}));
+    expect(await setDefaultRule('rule-x')).toMatchObject({activeId:'rule-x',reconcileFailure:'Thử lại'});
+    expect(cachedRules()).not.toHaveProperty('reconcileFailure');
+  });
+
   it('máy chủ trả dữ liệu thiếu tập quy tắc: báo lỗi, cache không đổi', async () => {
     seed();
     const before = getItem(RULES_KEY);

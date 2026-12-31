@@ -28,6 +28,19 @@ const pad2 = (n) => String(n).padStart(2, "0");
 
 const thisMonthKey = (now) => `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
 
+function scoredView(row, kpiContext, teamTimeline) {
+  const date = (row.date || row.declared_at || "").slice(0, 10);
+  const rules = rulesForRow({ date }, kpiContext);
+  const view = declRowView(row, rules);
+  let points = 0;
+  try {
+    points = resolveTeamMember(teamTimeline, view.staff, date).countOnly === true ? 0 : computeKPI(row, rules);
+  } catch {
+    points = 0;
+  }
+  return { ...view, points, raw: row };
+}
+
 // Nhãn mũi tên và nút "Xem … trước" của trạng thái rỗng theo đơn vị kỳ.
 const SHIFT_LABELS = {
   month: { prev: PERIOD.prevMonth, next: PERIOD.nextMonth, jump: EMPTY.monthJump },
@@ -95,21 +108,12 @@ export default function DeclarationsListTab({
       return;
     }
     const total = data?.total ?? 0;
-    const pointForRow = (row) => {
-      try {
-        const view = declRowView(row);
-        if (resolveTeamMember(teamTimeline, view.staff, view.date).countOnly === true) return 0;
-        return computeKPI(row, rulesForRow({ date: view.date }, kpiContext));
-      } catch {
-        return 0;
-      }
-    };
     try {
       const count = await exportDeclarations({
         fetchPage: (params) => api.getPage(params),
         query: url,
         total,
-        pointForRow,
+        viewForRow: (row) => scoredView(row, kpiContext, teamTimeline),
         onProgress: (text) => setExportProgress(text),
       });
       toast.success(fillCopy(TOOLS.exportDone, { total: formatViNumber(count) }), { prefix: false });
@@ -121,18 +125,7 @@ export default function DeclarationsListTab({
   };
 
   const views = useMemo(
-    () =>
-      (data?.rows ?? []).map((row) => {
-        const view = declRowView(row);
-        const rules = rulesForRow({ date: view.date }, kpiContext);
-        let points = 0;
-        try {
-          points = resolveTeamMember(teamTimeline, view.staff, view.date).countOnly === true ? 0 : computeKPI(row, rules);
-        } catch {
-          points = 0;
-        }
-        return { ...view, points, raw: row };
-      }),
+    () => (data?.rows ?? []).map((row) => scoredView(row, kpiContext, teamTimeline)),
     [data, kpiContext, teamTimeline],
   );
 

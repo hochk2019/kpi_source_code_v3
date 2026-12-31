@@ -27,6 +27,8 @@ export default function CodeMultiSelect({
   emptyLabel = "Không tìm thấy mã phù hợp.",
   addLabel = "Thêm mã",
   triggerLabel = undefined,
+  triggerId = undefined,
+  wrapTriggerLabel = false,
   showChips = true,
   tooltipTitle = undefined,
 }) {
@@ -101,12 +103,13 @@ export default function CodeMultiSelect({
   const trigger = (
     <PopoverTrigger asChild>
       <Button
+        id={triggerId}
         type="button"
         variant="outline"
-        className="w-full justify-between disabled:pointer-events-none"
+        className={cn("w-full min-w-0 justify-between disabled:pointer-events-none", wrapTriggerLabel && "h-auto min-h-9 py-1.5")}
         disabled={disabled}
       >
-        <span className="truncate text-left">
+        <span className={cn("min-w-0 text-left", wrapTriggerLabel ? "whitespace-normal break-words" : "truncate")}>
           {triggerLabel != null ? triggerLabel : selected.length ? `${selected.length} mã đã chọn` : placeholder}
         </span>
         <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />

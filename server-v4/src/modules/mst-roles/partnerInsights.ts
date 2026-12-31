@@ -50,6 +50,7 @@ export async function readPartnerInsights(pool: PgTransactionPool, permissions: 
   const loaded = agency && rules ? await rules.load() : null;
   const label = profile.originalName || profile.agencyName;
   const exclusions = loaded ? buildRulesForDate(loaded)(today).ruleSet.license.exclude.agencies
-    .filter(entry => normalizeAgencyKey(entry.agency) === normalizeAgencyKey(label)).flatMap(entry => entry.codes) : null;
+    .filter(entry => entry.taxCode ? entry.taxCode.replace(/-/g, '') === taxCode.replace(/-/g, '')
+      : normalizeAgencyKey(entry.agency) === normalizeAgencyKey(label)).flatMap(entry => entry.codes) : null;
   return { ...rows[0], machines: rows[0].machines ?? [], slips, agency, exclusions };
 }

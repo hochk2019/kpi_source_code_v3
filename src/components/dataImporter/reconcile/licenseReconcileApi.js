@@ -23,10 +23,11 @@ export function createLicenseReconcileApi({ request = requestV4Json } = {}) {
       });
     },
     /** Áp dụng đối chiếu: expectedWillChange khớp đúng lượt xem trước đang hiện. */
-    applyReconcile({ from, to, keys, expectedWillChange, includeManual } = {}) {
+    applyReconcile({ from, to, keys, expectedWillChange, includeManual, previewToken } = {}) {
       return request("POST", API_V4_ROUTES.declarations.reconcile, {
         ...scopeBody({ from, to, keys }),
         expectedWillChange,
+        ...(previewToken ? { previewToken } : {}),
         ...(includeManual ? { includeManual: true } : {}),
       });
     },

@@ -110,7 +110,8 @@ describe("applyLicenseReconcileToRecord", () => {
     expect(result.licenses).toBe(1);
     expect(result.license_count).toBe(1);
     expect(result.so_luong_gp).toBe(1);
-    expect(result.licenseManualCount).toBe(1);
+    expect(result.licenseManualCount).toBeUndefined();
+    expect(result.licenseReconciled).toBe(true);
     expect(result.licenseCodes).toEqual(["B"]);
     expect(result.licenseExcludedCodes).toEqual(["A"]);
     expect(result.licenseSourceCodes).toEqual(["A", "B"]);

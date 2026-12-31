@@ -216,6 +216,12 @@ function DeclRow({ row, canSelect, selected, onToggleRow, onOpenDecl }) {
       </td>
       <td className="px-2 py-1.5 text-right tabular-nums font-semibold">{fmtPoints(row.points)}</td>
       <td className="px-2 py-1.5">
+        {row.pendingLicenseCodes?.length > 0 && (
+          <span className="mr-1 inline-flex rounded-full bg-ds-warning-soft px-2 py-0.5 text-xs font-medium text-ds-warning-text"
+            title={"Chờ xác nhận bên thuê cho mã " + row.pendingLicenseCodes.join(", ")}>
+            KPI tạm tính
+          </span>
+        )}
         {(row.badges ?? []).map((badge) => (
           <span
             key={badge}

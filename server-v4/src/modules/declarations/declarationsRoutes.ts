@@ -197,7 +197,7 @@ export function buildDeclarationsRouter(
   // Đối chiếu giấy phép trên máy chủ chỉ có ở chế độ PostgreSQL (T5); thiếu store thì không nối vào nhập liệu.
   const licenseReconcileService =
     options.licenseReconcileStore && options.kpiRulesReader
-      ? new LicenseReconcileService(options.licenseReconcileStore, createImportLicenseRules(options.kpiRulesReader))
+      ? new LicenseReconcileService(options.licenseReconcileStore, createImportLicenseRules(options.kpiRulesReader), undefined, options.teamsReader)
       : undefined;
   // design 5.4: ghi nhan may truyen tu ECUS sau moi commit lay tu ECUS — chi che do PostgreSQL,
   // va chi khi runner that su co fetchOperators (runner gia trong test co the thieu).
@@ -238,7 +238,7 @@ export function buildDeclarationsRouter(
     options.autoSyncServiceOut.current = autoSyncService;
   }
   const fileImportService = new DeclarationsFileImportService(importService, store, importJobService, mstDiscovery, licenseReconcileService, importLicenseRules);
-  const alertsService = new DeclarationsAlertsService(repository, store);
+  const alertsService = new DeclarationsAlertsService(repository, store, importLicenseRules);
   const coCodeCatalogCache = new EcusCoCodeCatalogCache();
   const onSourceChanged = () => {
     importService.clearPreviewSnapshots();

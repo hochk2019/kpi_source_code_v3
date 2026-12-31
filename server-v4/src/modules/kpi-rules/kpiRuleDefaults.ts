@@ -21,11 +21,13 @@ export type KpiLicenseCodePoint = {
 
 export type KpiLicenseAgencyExclusion = {
   agency: string;
+  taxCode?: string;
   codes: string[];
 };
 
 export type KpiRuleLicense = {
   defaultPoints: number;
+  exceptions?: import('../../../../packages/domain/src/licensePolicy.js').LicenseException[];
   codePoints: KpiLicenseCodePoint[];
   exclude: {
     codes: string[];

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { explainKPI } from '../../../../packages/domain/src/kpiExplain.js';
 import { normalizeRuleTimeline, resolveRuleForDate, vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import { buildTeamTimeline, resolveTeamMember } from '../../../../packages/domain/src/teamTimeline.js';
+import { evaluateStoredLicenses } from '../../../../packages/domain/src/licensePolicy.js';
 import { reconcileLicenseCodes } from '../../../../packages/domain/src/licenseReconcile.js';
 import type { RuntimePersistence } from '../../persistence/runtimePersistence.js';
 import type { PgTransactionPool } from '../../persistence/postgresTransaction.js';
@@ -75,7 +76,7 @@ export function declarationFacts(
       '.',
     'Bên thuê trên tờ — ' +
       (pending
-        ? 'Chờ xác nhận. Điểm giấy phép tạm tính.'
+        ? 'Chờ xác nhận.'
         : row.payerState === 'direct'
           ? 'Trực tiếp'
           : str(row.agency) || 'chưa có thông tin'),
@@ -95,28 +96,14 @@ export function declarationFacts(
         result.parts.map((p) => p.label + ' ' + fmt(p.points)).join(', ') +
         '.',
     );
-    const excluded = Array.isArray(row.licenseExcludedCodes) ? row.licenseExcludedCodes : [];
-    if (excluded.length) {
-      const global = new Set(reconcileLicenseCodes({ sourceCodes: excluded, agencyText: '' }, rule).excludedCodes);
-      const byAgency = new Set(
-        reconcileLicenseCodes({ sourceCodes: excluded, agencyText: row.agency }, rule).excludedCodes,
-      );
-      lines.push(
-        'Mã loại trừ — ' +
-          excluded
-            .map(
-              (code) =>
-                code +
-                (global.has(code)
-                  ? ' (quy tắc chung)'
-                  : byAgency.has(code)
-                    ? ' (theo đại lý)'
-                    : ' (đã lưu, cần đối chiếu)'),
-            )
-            .join(', '),
-      );
-    }
     if (row.licenseRuleStamp === 'manual') lines.push('Số giấy phép đã sửa tay.');
+    else {
+      for (const decision of evaluateStoredLicenses(row, rule).decisions) {
+        const label = decision.status === 'pending' ? 'tạm giữ điểm' :
+          decision.status === 'exclude' ? 'loại trừ' : fmt(decision.points) + ' điểm';
+        lines.push(decision.code + ' · ' + label + ' · ' + decision.reason);
+      }
+    }
   }
   if (!showOperators) return lines;
   if (op) {
@@ -242,7 +229,8 @@ export function createEvidenceReader(pool: PgTransactionPool, p: RuntimePersiste
             (exclusions.codes.join(', ') || 'không có') +
             '.',
           ...exclusions.agencies.map((a) => a.agency + ' loại trừ ' + a.codes.join(', ')),
-          'Loại trừ theo đại lý căn cứ vào tên đại lý trên tờ khai. Vai trò MST không tự thay đổi điểm.',
+          'Loại trừ chung luôn ưu tiên. Sau đó xét từng tờ, khách và bên thuê, MST, đại lý rồi mức mặc định.',
+          'Ngoại lệ theo ngày khai trong bộ này — ' + (rule.license.exceptions?.length ?? 0) + ' mục.',
         ],
       };
     }
@@ -343,7 +331,7 @@ export function createEvidenceReader(pool: PgTransactionPool, p: RuntimePersiste
       const selected = candidates.find((c) => c.taxCode === agency);
       if (!selected || !isAdmin(actor)) return deny();
       const pending = await pool.query(
-        `SELECT d.declaration_no AS no, d.branch_code AS branch, to_char(d.declared_at,'YYYY-MM-DD') AS day,
+        `SELECT d.declaration_no AS no, d.declaration_no_raw AS raw_no, d.branch_code AS branch, to_char(d.declared_at,'YYYY-MM-DD') AS day,
        d.license_rule_stamp AS stamp, ARRAY(SELECT code FROM declaration_license_codes WHERE declaration_id=d.id) AS codes
        FROM declarations d WHERE d.tax_code=$1 AND d.deleted_at IS NULL AND NOT d.reviewed AND coalesce(d.agency_text,'')=''
        AND d.declared_at BETWEEN DATE '2026-12-01' AND $2::date AND d.payer_decision->>'state'='pending'
@@ -361,7 +349,8 @@ export function createEvidenceReader(pool: PgTransactionPool, p: RuntimePersiste
       );
       for (const r of pending.rows.slice(0, 20)) {
         const excluded = reconcileLicenseCodes(
-          { sourceCodes: r.codes, agencyText: selected.name },
+          { sourceCodes: r.codes, agencyText: selected.name, payerTaxCode: agency, mst: id,
+            date: r.day, so_tk_full: r.raw_no, so_tk: r.no },
           ruleAt(rules, r.day),
         ).excludedCodes;
         lines.push(

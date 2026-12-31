@@ -217,6 +217,7 @@ function normalizeLicense(input: unknown, fallback: KpiRuleLicense): KpiRuleLice
 
   return {
     defaultPoints: normalizeNumber(raw.defaultPoints ?? raw.default_points, fallback.defaultPoints),
+    ...(Array.isArray(raw.exceptions) ? { exceptions: structuredClone(raw.exceptions) } : {}),
     codePoints: normalizeCodePoints(raw.codePoints ?? raw.code_points),
     exclude: {
       codes: normalizeStringArray((raw.exclude as Record<string, unknown> | undefined)?.codes),
@@ -275,6 +276,7 @@ function normalizeLicenseAgency(input: unknown): KpiLicenseAgencyExclusion | nul
 
   return {
     agency,
+    ...(raw.taxCode ? { taxCode: normalizeStr(raw.taxCode) } : {}),
     codes: normalizeStringArray(raw.codes).map((entry) => entry.toUpperCase()),
   };
 }

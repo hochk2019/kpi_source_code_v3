@@ -1,4 +1,5 @@
-import { computeLicenseSnapshot, normalizeLicenseCode } from './licenseSummary.js';
+import { evaluateLicensePolicy } from './licensePolicy.js';
+import { extractAgencyKeys } from './licenseSummary.js';
 
 /**
  * Dấu đặc biệt: số lượng giấy phép do người dùng nhập tay,
@@ -22,45 +23,17 @@ export function ruleStampOf(ruleSet) {
   return `${id}@${updatedAt}`;
 }
 
-function uniqueLicenseCodes(list) {
-  const result = [];
-  const seen = new Set();
-  if (!Array.isArray(list)) {
-    return result;
-  }
-  for (const item of list) {
-    const normalized = normalizeLicenseCode(item);
-    if (!normalized || seen.has(normalized)) {
-      continue;
-    }
-    seen.add(normalized);
-    result.push(normalized);
-  }
-  return result;
-}
-
-/**
- * Đối chiếu một tập mã giấy phép gốc với bộ quy tắc.
- * Thuần túy: không đọc đồng hồ, không đọc lưu trữ.
- *
- * @param {{ sourceCodes?: unknown, agencyText?: unknown }} input
- * @param {Record<string, unknown> | null | undefined} ruleSet
- * @returns {{ sourceCodes: string[], includedCodes: string[], excludedCodes: string[] }}
- */
+/** Pending codes are temporarily held out of the payable set. */
 export function reconcileLicenseCodes(input, ruleSet) {
-  const codes = uniqueLicenseCodes(input && input.sourceCodes);
-  if (!codes.length) {
-    return { sourceCodes: [], includedCodes: [], excludedCodes: [] };
-  }
-  const agencyText = input && typeof input.agencyText === 'string' ? input.agencyText : '';
-  const snapshot = computeLicenseSnapshot(
-    { licenseSourceCodes: codes, agency: agencyText },
-    ruleSet,
-  );
+  const agency = input?.agencyText ?? input?.agency ?? '';
+  const outcome = evaluateLicensePolicy({
+    ...input, sourceCodes: input?.sourceCodes, agencyKeys:extractAgencyKeys({ agency }),
+  }, ruleSet);
+  const { sourceCodes, includedCodes, excludedCodes, pendingCodes } = outcome;
   return {
-    sourceCodes: snapshot.sourceCodes,
-    includedCodes: snapshot.includedCodes,
-    excludedCodes: snapshot.excludedCodes,
+    sourceCodes, includedCodes,
+    excludedCodes: [...excludedCodes,...pendingCodes].sort(),
+    ...(pendingCodes.length && { pendingCodes }),
   };
 }
 
@@ -129,6 +102,8 @@ export function applyLicenseReconcileToRecord(record, result) {
     license_count: count,
     licenses: count,
     so_luong_gp: count,
-    licenseManualCount: count,
+    licenseReconciled: true,
+    licenseManualCount: undefined,
+    manual_license_count: undefined,
   };
 }

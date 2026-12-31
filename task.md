@@ -1,5 +1,68 @@
 ## Handoff
 
+Goal — Phát hành phần ngoại lệ giấy phép và cải tiến Quy tắc KPI đã nghiệm thu.
+Done when — Commit và push nhánh hiện tại. Cập nhật API và giao diện Docker. Đối chiếu KPI và mốc vai trò của bốn MST.
+Open decisions — Mốc chuyển cho tờ khai từ 01/01/2027. Giữ lịch sử và các tờ cũ theo kỳ đã chốt.
+Done — Đã đối chiếu bốn MST trên Docker và sao lưu cơ sở dữ liệu trước phát hành.
+Verify — Docker có cấu trúc phiên bản 40. Rule v2 phiên bản 9 trước cập nhật. Kỳ 01–30/12/2026 có 2.629 tờ, 42 giấy phép và 6.201,1 điểm.
+Risk — Ba tờ ZK02 cũ chưa có bên thuê nằm ngoài mốc chuyển. Nhãn cũ được giữ làm căn cứ lịch sử.
+Decision — SOOSAN, YOUSTELL và BSSTELL là khách trực tiếp. AK SPECIALTY qua G&B và được tính các mã Golden xin.
+Next — Hoàn tất kiểm thử, phát hành và xác nhận không lệch dữ liệu sau khi lưu phiên bản mới.
+
+Goal — cng-fnr0. Gom Giấy phép và Ngoại lệ giấy phép trong Bộ quy tắc KPI.
+Done when — Cùng một khối ở chế độ xem và sửa. Thấy mã của từng đại lý ngay trên dòng cấu hình. Thêm và sửa ngoại lệ tại chỗ.
+Open decisions — Không có.
+Done — Thống nhất bố cục, hiện điểm mặc định và loại trừ chung trên cùng, chia phần điểm theo mã và đại lý thành hai cột ở màn rộng. Đặt ngoại lệ phía dưới trong cùng khối. Màn hẹp trình bày ngoại lệ theo từng mục với các nút còn nhìn thấy.
+Verify — 54 ca kiểm thử đạt. Chrome trên 4180 đã kiểm tra khách chỉ xem và quản trị thêm, mở lại ngoại lệ trong bản nháp. Đo khối ở 390, 768, 1024 và 1440 px trong giao diện sáng và tối, không tràn ngang. Không có yêu cầu ghi bộ quy tắc hay lỗi trang.
+Risk — Ảnh chỉnh sửa có một ngoại lệ minh họa chưa lưu.
+Decision — Thay đổi bố cục và tên hiển thị của trường, giữ các bộ điều khiển và quyền hiện có.
+Next — Bản thử trên 4180. Ảnh xem và sửa ở .tmp/test-runs/license-layout-view.png và .tmp/test-runs/license-layout-edit.png.
+
+Goal — cng-q3aa. Tra cứu tờ khai trên toàn bộ dữ liệu trong tab Thử tính điểm.
+Done when — Tìm số 11 hoặc 12 chữ số, MST hoặc tên không dấu trên Chrome. Tờ đã chọn vẫn hiện khi đổi từ khóa.
+Open decisions — Không có.
+Done — Chuyển lọc sang máy chủ trước khi giới hạn 50 kết quả. Giữ gợi ý 50 tờ mới nhất khi chưa gõ. Phân biệt tờ theo định danh gốc và giữ đúng tờ đã chọn.
+Verify — Chrome đăng nhập quản trị tìm được 10894717633, 108947176330 và MST 0104498189. Tên không dấu cũng tìm được. Điểm hiện tại của tờ mẫu là 2,9. 75 ca kiểm thử đạt, kiểm tra kiểu dữ liệu và biên dịch đạt.
+Risk — Mỗi lượt trả tối đa 50 kết quả. Khi MST có nhiều tờ, nhập số tờ để đến đúng bản cần thử.
+Decision — Dùng ngày khai của tờ đã lưu để xem điểm. Không ghi dữ liệu trong phiên kiểm thử.
+Next — Bản mới trên kho thử 4180. Ảnh đối chiếu tại .tmp/test-runs/rule-declaration-search-ak.png.
+
+Goal — cng-5sie. Tái hiện lỗi tra MST trên trình duyệt đăng nhập quản trị và sửa cách giao diện đọc danh mục.
+Done when — Chrome trên 4180 gõ sa, sanchine và 2300646077 đều có kết quả. Có thể chọn doanh nghiệp và ZK02 vào bản nháp.
+Open decisions — Không có.
+Done — Giải mã phản hồi HTTP của danh mục bằng hàm đọc JSON chuẩn. Dùng cùng cách đọc cho tờ khai thử và xem trước KPI.
+Verify — Chrome xác nhận lúc lỗi máy chủ trả 558 MST nhưng giao diện báo không tìm thấy. Sau sửa, sa hiện 7 gợi ý, chọn được SANCHINE 2300782217 và ENSHU SANKO 2300646077. Xem trước KPI và danh sách 50 tờ thử tải được. 73 ca kiểm thử đạt.
+Risk — Kiểm thử chỉ mở bản nháp và xem trước. Các yêu cầu ghi quy tắc bị chặn trong phiên Chrome kiểm thử.
+Decision — Giữ nguyên API phía máy chủ và cách tính KPI. Sửa phần đọc dữ liệu trên trang Quy tắc KPI.
+Next — Bản sửa đã nạp trên 4180. Ảnh xác nhận tại .tmp/test-runs/license-company-sanchine.png.
+
+Goal — cng-5sie. Làm rõ kết quả tìm doanh nghiệp trong hộp thoại ngoại lệ.
+Done when — Gõ đủ 2300646077 hoặc tên sanchine thấy ngay tên và MST. Kết quả vẫn chọn được khi rời ô tìm kiếm.
+Open decisions — Không có.
+Done — Hiện kết quả ngay dưới ô tìm kiếm, kể cả MST trùng chính xác. Giữ kết quả cho đến khi chọn, sửa nội dung hoặc đóng danh sách bằng Escape.
+Verify — API qua cổng 4180 trả ENSHU SANKO 2300646077 và SANCHINE 2300782217. Giao diện thử đã nạp bản sửa. 37 ca kiểm thử đạt.
+Risk — Công cụ trình duyệt không khởi động được Chrome. Đã kiểm tra bằng API kho thử và kiểm thử hộp thoại với hai giá trị thực tế.
+Decision — Chỉ sửa cách hiện và chọn kết quả trong hộp thoại.
+Next — Thử lại trên 4180.
+
+Goal — cng-5sie. Tìm doanh nghiệp và làm mới danh mục khi mở ngoại lệ giấy phép.
+Done when — Gõ tên hoặc MST để chọn đúng doanh nghiệp, mở lại hộp thoại để tìm mã giấy phép mới đã lưu trên tờ khai.
+Open decisions — Không có quyết định nghiệp vụ phát sinh.
+Done — Ô tìm MST hỗ trợ tên không dấu, tên viết tắt và MST chi nhánh. Danh mục mã giấy phép nạp lại khi mở hộp thoại.
+Verify — 44 ca kiểm thử trọng tâm đạt. API kho thử trả 558 MST và 31 mã giấy phép. Khách chỉ xem không nhận danh mục chọn doanh nghiệp của quản trị viên.
+Risk — Khi kho chưa có tên hoặc mất kết nối, vẫn nhập tay MST và mã giấy phép như trước.
+Decision — Giữ nguồn mã gốc từ tờ khai kể cả mã đã loại, cộng thêm mã đã khai báo trong bộ quy tắc.
+Next — Bản thử sẵn trên cổng 4180. Chưa commit, push hay cập nhật Docker.
+
+Goal — cng-xjbr. Ngoại lệ giấy phép theo MST, bên thuê và từng tờ.
+Done when — Đối chiếu cùng kết quả giữa nhập, sửa, báo cáo và giải thích trên kho thử.
+Open decisions — Đã duyệt 1B, 2A, 3A, 4B. Chưa duyệt hồi tố hệ thống vận hành.
+Done — Đã nghiệm thu cng-xjbr trên kho thử. Dùng cùng cách xét từng mã khi nhập, đối chiếu, sửa bên thuê, báo cáo và giải thích. Quản trị viên thêm ngoại lệ và xem trước ở Bộ quy tắc.
+Verify — 807 tệp đạt, 8.937 ca đạt và 2 ca bỏ qua theo cấu hình. Kiểm tra kiểu dữ liệu hai phía và biên dịch máy chủ đạt. Lint không lỗi, còn 8 cảnh báo cũ. Kho thử giữ 76.221,6 điểm năm 2026 và 6.225 điểm tháng 12.
+Risk — Trên bản sao tạm 532 tờ, điểm giấy phép từ 47 còn 41 vì 3 mã ZK02 chờ xác nhận bên thuê. Những tờ này thuộc tháng 3 và tháng 5. Không ghi vào dữ liệu nghiệp vụ thật.
+Decision — Giữ nguyên quy tắc và tờ trên kho thử sau khi kiểm tra. Dùng ngày 01/01/2026 chỉ để mô phỏng. Dự báo và ghi thử cùng đổi 3 tờ, chạy lại không đổi thêm.
+Next — Xem .kiro/specs/license-exceptions/progress.md để thử. Chờ Lan quyết định mốc áp dụng thực tế và xác nhận ba tờ trước khi hồi tố. Chưa commit, push hay cập nhật Docker.
+
 Goal — cng-hpcd. Triển khai tab Bộ quy tắc và mẫu Excel một sheet đã duyệt.
 Done when — Xem được bản đã lưu, xuất đúng bộ được chọn và chỉ quản trị viên có quyền được sửa.
 Open decisions — Không có. Lan đã chốt bố cục, quyền sửa và kho thử.

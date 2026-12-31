@@ -134,6 +134,9 @@ export default function useRulesConfigState({
     (licenseConfig.exclude?.agencies || []).forEach((entry) => {
       (entry?.codes || []).forEach((code) => pushCode(code));
     });
+    (licenseConfig.exceptions || []).forEach((entry) => {
+      (entry?.codes || []).forEach((code) => pushCode(code, 0));
+    });
 
     return Array.from(counter.values()).sort((a, b) => {
       if (b.count !== a.count) return b.count - a.count;
@@ -198,6 +201,11 @@ export default function useRulesConfigState({
         entry?.fullName || "Danh mục đại lý",
         [entry?.fullName, entry?.shortName, entry?.taxCode].filter(Boolean)
       );
+      const option = counter.get(String(entry?.label || "").trim());
+      if (option && entry.taxCode) {
+        const id = String(entry.taxCode).replace("-", "");
+        option.taxCode = option.taxCode === undefined || option.taxCode === id ? id : "";
+      }
     });
 
     (licenseConfig.exclude?.agencies || []).forEach((entry) => record(entry?.agency));
@@ -209,6 +217,7 @@ export default function useRulesConfigState({
         hint: item.hint,
         count: item.count,
         keywords: item.keywords,
+        ...(item.taxCode ? { taxCode: item.taxCode } : {}),
       }))
       .sort((a, b) => {
         if (b.count !== a.count) return b.count - a.count;

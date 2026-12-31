@@ -117,6 +117,25 @@ describe("useRulesTestWorkspace", () => {
     expect(state.breakdownPicked.draft.licenses).toBeGreaterThan(0);
   });
 
+  it("giữ đúng tờ đã chọn khi danh sách đổi và phân biệt các bản cùng số hiển thị", () => {
+    const first = { ...DATA[0], declaration_id: "first" };
+    const second = { ...DATA[0], declaration_id: "second", date: "2025-01-02" };
+    function SearchResults({ data }) {
+      const workspace = useRulesTestWorkspace({ data, rule: DEFAULT_RULES });
+      return <>
+        {workspace.declarationOptions.map(option => (
+          <button key={option.value} onClick={() => workspace.handlePickDeclaration(option.value)}>{option.value}</button>
+        ))}
+        <output>{workspace.pickedRow?.date}</output>
+      </>;
+    }
+    const { rerender } = render(<SearchResults data={[first, second]} />);
+    fireEvent.click(screen.getByRole("button", { name: "second" }));
+    expect(screen.getByRole("status")).toHaveTextContent("2025-01-02");
+    rerender(<SearchResults data={[]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("2025-01-02");
+  });
+
   it("khong truyen savedRule: hai cot bang nhau", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: "pick-tk002" }));

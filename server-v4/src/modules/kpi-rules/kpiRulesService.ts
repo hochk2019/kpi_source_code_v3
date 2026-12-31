@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { validateLicenseExceptions, hasLicenseHistory } from '../../../../packages/domain/src/licensePolicy.js';
 
 import { ADMIN_ROLE } from '../../../../packages/domain/src/accountRoles.js';
 import type { ReconcileSummary } from '../declarations/licenseReconcileService.js';
@@ -59,6 +60,18 @@ export type AfterActiveRuleChange = (input: { actor: string }) => Promise<Reconc
 
 // design 5.3: hai khả năng mà tầng nối dây (build-v4-app) cấp cho module kpi-rules khi chạy PostgreSQL.
 export type LicenseReconcilePreviewResult = { summary: ReconcileSummary; sample: unknown[]; willChange: number };
+type Confirmation = { confirmLicenseHistory?: boolean; historyToken?: string };
+const previewKey = randomBytes(32);
+
+function checkLicense(license: unknown) {
+  const errors = validateLicenseExceptions(license);
+  if (errors.length) throw new KpiRulesHttpError(400, 'invalid_license_exception', errors[0]);
+}
+
+function usesExceptions(rule?: StoredRuleSet) {
+  return Boolean((rule?.license as KpiRuleLicense | undefined)?.exceptions?.length);
+}
+
 export type KpiRulesLicenseReconcileDeps = {
   afterActiveRuleChange: AfterActiveRuleChange;
   previewDraftRuleSet: (draft: KpiRuleSet) => Promise<LicenseReconcilePreviewResult>;
@@ -91,7 +104,36 @@ export class KpiRulesService {
     private readonly store: KpiRulesStore,
     private readonly afterActiveRuleChange?: AfterActiveRuleChange,
     private readonly clock: () => Date = () => new Date(),
+    private readonly previewDraft?: KpiRulesLicenseReconcileDeps['previewDraftRuleSet'],
   ) {}
+
+  async previewLicenses(actor: KpiRulesActor, draft: KpiRuleSet, preview: KpiRulesLicenseReconcileDeps['previewDraftRuleSet']) {
+    this.requireRulesManage(actor);
+    checkLicense(draft.license);
+    const result = await preview(draft);
+    // Bind the acknowledgement to the dates, rules and previewed records. Ignore version metadata.
+    const input = [actor.username, draft.id, draft.applyFrom, draft.license, draft.groups, draft.bonuses, result];
+    const canonical = JSON.stringify(input, (_key, v) =>
+      v && typeof v === 'object' && !Array.isArray(v)
+        ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
+    const historyToken = createHmac('sha256', previewKey).update(canonical).digest('hex');
+    return { ...result, historyToken };
+  }
+
+  private async checkActivation(actor: KpiRulesActor, uow: KpiRulesUnitOfWork, target: StoredRuleSet,
+    effectiveFrom: string, request: Confirmation) {
+    checkLicense(target.license);
+    if (effectiveFrom >= vietnamYmd(this.clock())) return;
+    const active = uow.collection.sets.find(s => s.id === uow.collection.activeId);
+    if (!usesExceptions(target) && !usesExceptions(active) && !hasLicenseHistory(await uow.readTimeline(), effectiveFrom)) return;
+    if (request.confirmLicenseHistory === true && request.historyToken && this.previewDraft) {
+      const draft = { ...target, applyFrom: effectiveFrom } as unknown as KpiRuleSet;
+      const latest = await this.previewLicenses(actor, draft, this.previewDraft);
+      if (latest.historyToken === request.historyToken) return;
+    }
+    throw new KpiRulesHttpError(409, 'license_history_confirmation',
+      'Vui lòng xem lại tác động giấy phép và xác nhận đúng kỳ trước khi áp dụng cho dữ liệu cũ.');
+  }
 
   // spec kpi-date-effective-scoring T7: ngày áp dụng từ body; trống thì hôm nay theo giờ Việt Nam;
   // sai ngày thật (2026-02-30) thì 400 trước khi mở giao dịch.
@@ -180,6 +222,7 @@ export class KpiRulesService {
     const collection = await this.repository.getRuleCollection();
     const activeRuleSet = collection.sets.find((entry) => entry.id === collection.activeId) ?? collection.sets[0];
     const nextRuleSet = buildRuleSetDraft(activeRuleSet ?? createDefaultKpiRuleSet(), payload);
+    checkLicense(nextRuleSet.license);
 
     // Chỉ chèn một dòng cho bản nháp, không ghi lại các bộ khác.
     return this.store.runInTransaction(async (uow) => {
@@ -192,7 +235,7 @@ export class KpiRulesService {
   async activateRuleSet(
     actor: KpiRulesActor,
     ruleSetId: string,
-    input: { effectiveFrom?: string; expectedVersion?: number } = {},
+    input: Confirmation & { effectiveFrom?: string; expectedVersion?: number } = {},
   ): Promise<KpiRulesListResponse & { collection: StoredRuleCollection; licenseReconcile?: ReconcileSummary | null }> {
     this.requireRulesManage(actor);
     const normalizedId = `${ruleSetId ?? ''}`.trim();
@@ -217,6 +260,7 @@ export class KpiRulesService {
           'Bộ quy tắc đã được cập nhật. Vui lòng xem lại tác động trước khi xác nhận.',
         );
       }
+      await this.checkActivation(actor, uow, stored, effectiveFrom, input);
       if (uow.collection.activeId !== normalizedId) {
         await uow.setActive(normalizedId);
       }
@@ -234,29 +278,34 @@ export class KpiRulesService {
   /** Nút "Thêm bộ mới": chèn một bộ, không ghi lịch sử. */
   async createRuleSet(
     actor: KpiRulesActor,
-    input: { ruleSet: StoredRuleSet; setAsDefault?: boolean; effectiveFrom?: string },
+    input: Confirmation & { ruleSet: StoredRuleSet; setAsDefault?: boolean; effectiveFrom?: string },
   ): Promise<KpiRulesWriteResponse> {
     this.requireRulesManage(actor);
     const now = new Date().toISOString();
     const effectiveFrom = this.resolveEffectiveFrom(input.effectiveFrom);
-    return this.store.runInTransaction(async (uow) => {
+    const result = await this.store.runInTransaction(async (uow) => {
       const plan = planCreate(uow.collection, input.ruleSet, now);
+      checkLicense(plan.ruleSet.license);
+      const reconcile = Boolean(input.setAsDefault && (usesExceptions(plan.ruleSet) ||
+        usesExceptions(uow.collection.sets.find(s => s.id === uow.collection.activeId))));
+      if (input.setAsDefault) await this.checkActivation(actor, uow, plan.ruleSet, effectiveFrom, input);
       const ruleSetToInsert = input.setAsDefault ? { ...plan.ruleSet, applyFrom: effectiveFrom } : plan.ruleSet;
       await uow.insertRuleSet(ruleSetToInsert);
       if (input.setAsDefault) {
         await uow.setActive(plan.ruleSet.id);
         await this.recordInForce(uow, { before: uow.collection, effectiveFrom, action: 'create', actor: actor.username });
       }
-      // design 5.3: thêm bộ mới không đối chiếu, kể cả khi setAsDefault — licenseReconcile luôn null.
-      return { collection: await uow.readCollection(), ruleSet: ruleSetToInsert, licenseReconcile: null };
+      return { collection: await uow.readCollection(), ruleSet: ruleSetToInsert, reconcile };
     });
+    const licenseReconcile = await this.runReconcileAfterSave(result.reconcile, actor);
+    return { collection: result.collection, ruleSet: result.ruleSet, licenseReconcile };
   }
 
   /** Lưu, import JSON vào bộ hiện tại, khôi phục phiên bản: mỗi lần ghi thêm một mục lịch sử (KT-13). */
   async saveRuleSet(
     actor: KpiRulesActor,
     ruleId: string,
-    body: { ruleSet: StoredRuleSet; expectedVersion?: number; setAsDefault?: boolean; action?: 'save' | 'import' | 'restore'; effectiveFrom?: string },
+    body: Confirmation & { ruleSet: StoredRuleSet; expectedVersion?: number; setAsDefault?: boolean; action?: 'save' | 'import' | 'restore'; effectiveFrom?: string },
   ): Promise<KpiRulesWriteResponse> {
     this.requireRulesManage(actor);
     const now = new Date().toISOString();
@@ -264,6 +313,8 @@ export class KpiRulesService {
     const result = await this.store.runInTransaction(async (uow) => {
       const plan = planSave(uow.collection, ruleId, body, now);
       const willBeInForce = Boolean(body.setAsDefault) || uow.collection.activeId === ruleId;
+      if (willBeInForce) await this.checkActivation(actor, uow, plan.ruleSet, effectiveFrom, body);
+      else checkLicense(plan.ruleSet.license);
       // T8: lưu bộ đang áp dụng thì ngày áp dụng do máy chủ đóng dấu, giá trị giao diện gửi bị ghi đè.
       const ruleSetToSave = willBeInForce ? { ...plan.ruleSet, applyFrom: effectiveFrom } : plan.ruleSet;
       await uow.updateRuleSet(ruleSetToSave);
@@ -306,12 +357,15 @@ export class KpiRulesService {
   /** Khôi phục toàn bộ từ file sao lưu: thay tập quy tắc, ghi lịch sử cho từng bộ. */
   async restoreCollection(
     actor: KpiRulesActor,
-    input: { collection: { activeId: string; sets: StoredRuleSet[] }; effectiveFrom?: string },
+    input: Confirmation & { collection: { activeId: string; sets: StoredRuleSet[] }; effectiveFrom?: string },
   ): Promise<KpiRulesWriteResponse> {
     this.requireRulesManage(actor);
     const effectiveFrom = this.resolveEffectiveFrom(input.effectiveFrom);
     const result = await this.store.runInTransaction(async (uow) => {
       const next = planRestore(input.collection);
+      for (const entry of next.sets) checkLicense(entry.license);
+      const active = next.sets.find(entry => entry.id === next.activeId);
+      if (active) await this.checkActivation(actor, uow, active, effectiveFrom, input);
       await uow.replaceAll(next);
       for (const entry of next.sets) {
         await uow.appendHistory({
@@ -436,6 +490,7 @@ function mergeLicense(baseLicense: KpiRuleLicense, patch: unknown): KpiRuleLicen
   }
 
   const patchRecord = patch as Record<string, unknown>;
+  if ('exceptions' in patchRecord) nextLicense.exceptions = structuredClone(patchRecord.exceptions) as KpiRuleLicense['exceptions'];
   nextLicense.defaultPoints = normalizeFiniteNumber(patchRecord.defaultPoints, nextLicense.defaultPoints);
   if (Array.isArray(patchRecord.codePoints)) {
     nextLicense.codePoints = normalizeCodePoints(patchRecord.codePoints);
@@ -493,11 +548,13 @@ function cloneTiers(tiers: readonly KpiRuleTier[]): KpiRuleTier[] {
 function cloneLicense(license: KpiRuleLicense): KpiRuleLicense {
   return {
     defaultPoints: license.defaultPoints,
+    ...(license.exceptions ? { exceptions: structuredClone(license.exceptions) } : {}),
     codePoints: license.codePoints.map((entry) => ({ ...entry })),
     exclude: {
       codes: license.exclude.codes.slice(),
       agencies: license.exclude.agencies.map((entry) => ({
         agency: entry.agency,
+        ...(entry.taxCode ? { taxCode: entry.taxCode } : {}),
         codes: entry.codes.slice(),
       })),
     },
@@ -575,6 +632,7 @@ function normalizeAgencyExclusion(input: unknown): KpiLicenseAgencyExclusion | n
 
   return {
     agency,
+    ...(record.taxCode ? { taxCode: normalizeText(record.taxCode) } : {}),
     codes: Array.isArray(record.codes)
       ? normalizeStringArray(record.codes).map((entry) => entry.toUpperCase())
       : [],

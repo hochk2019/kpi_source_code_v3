@@ -1,3 +1,5 @@
+import { evaluateLicensePolicy } from '../../../../packages/domain/src/licensePolicy.js';
+import { buildRulesForDate, type LicenseReconcileRules } from './licenseReconcileService.js';
 import type { DeclarationsRepository } from './DeclarationsRepository.js';
 import {
   buildDeclarationAlertsPayload,
@@ -22,6 +24,7 @@ export class DeclarationsAlertsService {
   constructor(
     private readonly repository: DeclarationsRepository,
     private readonly store: DeclarationsStore,
+    private readonly rules?: LicenseReconcileRules,
   ) {}
 
   async listAlerts(actor: DeclarationActor): Promise<DeclarationAlertsPayload> {
@@ -79,6 +82,19 @@ export class DeclarationsAlertsService {
   ): Promise<DeclarationsAlertMutationResponse> {
     this.requireAlertsManager(actor);
     const normalizedKeys = normalizeAlertKeys(keys);
+    const active = await this.rules?.load();
+    if (active) {
+      const rulesOn = buildRulesForDate(active);
+      const rows = await this.repository.listDeclarationsByKeys(normalizedKeys);
+      for (const row of rows) {
+        if (row.reviewed || row.licenseRuleStamp === 'manual') continue;
+        const { pendingCodes } = evaluateLicensePolicy(row, rulesOn(String(row.date ?? row.declared_at ?? '')).ruleSet);
+        if (pendingCodes.length) {
+          throw new DeclarationsHttpError(409, 'license_pending',
+            `Tờ ${row.so_tk_full || row.so_tk} cần xác nhận bên thuê để tính giấy phép ${pendingCodes.join(', ')} trước khi đánh dấu đã rà soát.`);
+        }
+      }
+    }
     const updated = await this.store.markDeclarationsReviewed(normalizedKeys, actor.username);
     const { evaluation } = await this.evaluateAndPersist(actor.username, 'manual-review');
     return {

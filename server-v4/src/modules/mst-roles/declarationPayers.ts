@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { reconcileLicenseCodes } from '../../../../packages/domain/src/licenseReconcile.js';
 import { kpiPointsForDeclarationRow } from '../../../../packages/domain/src/slipDeclarationKpi.js';
+import { buildTeamTimeline, resolveTeamMember } from '../../../../packages/domain/src/teamTimeline.js';
 import { withPgTransaction, type PgTransactionPool } from '../../persistence/postgresTransaction.js';
 import { buildRulesForDate, type LicenseReconcileRules } from '../declarations/licenseReconcileService.js';
 import { buildCanonicalDeclaration, type CanonicalDeclarationRow } from '../declarations/postgresDeclarationAsyncReader.js';
@@ -119,6 +120,7 @@ const confirmInput = selection.extend({ token: z.string().length(64) });
 async function selectedRows(db: PgTransactionPool, ids: string[], mode: Mode, lock: boolean) {
   const result = await db.query<Locked>(`SELECT ${columns},
     d.license_count AS count,d.license_rule_stamp AS stamp,d.updated_at::text AS version,
+    d.declaration_no_raw,d.staff_name_snapshot,
     d.item_count,d.customs_type_code,d.co_line_count,d.is_export,d.customs_channel,
     ARRAY(SELECT code FROM declaration_license_codes WHERE declaration_id=d.id ORDER BY code) AS codes,
     ARRAY(SELECT code FROM declaration_license_codes WHERE declaration_id=d.id AND NOT is_excluded ORDER BY code) AS included
@@ -143,6 +145,7 @@ async function plan(db: PgTransactionPool, actor: Editor, input: z.infer<typeof 
   const active = await rules.load();
   if (!active) throw new MstRoleError(409, 'no_rules', 'Chưa đọc được quy tắc KPI để đối chiếu giấy phép.');
   const forDate = buildRulesForDate(active);
+  const teams = buildTeamTimeline(await rules.teams?.readTeamRoster());
   const changes = rows.map(row => {
     const decision = currentDecision(roles, row);
     if (!decision) stale();
@@ -159,14 +162,20 @@ async function plan(db: PgTransactionPool, actor: Editor, input: z.infer<typeof 
     const name = agency?.name ?? '';
     const { ruleSet, stamp: ruleStamp } = forDate(row.day);
     const result = row.codes.length && row.stamp !== 'manual'
-      ? reconcileLicenseCodes({ sourceCodes: row.codes, agencyText: name }, ruleSet) : null;
+      ? reconcileLicenseCodes({
+        sourceCodes: row.codes, agencyText: name, tax_code: row.mst, date: row.day,
+        so_tk_full: row.declaration_no_raw || row.number,
+        payerState: agency ? 'agency' : 'direct', payerTaxCode: agency?.taxCode,
+      }, ruleSet) : null;
     const count = result ? result.includedCodes.length : row.count;
     const stamp = result ? ruleStamp : row.stamp;
+    const countOnly = resolveTeamMember(teams, row.staff_name_snapshot, row.day).countOnly;
     const item = {
       id: row.id, beforeAgency: row.decision?.state === 'direct' ? 'Trực tiếp' : row.agency,
       afterAgency: name || 'Trực tiếp',
-      before: points(row, ruleSet, row.agency, row.count, row.stamp, row.included),
-      after: points(row, ruleSet, name, count, stamp, result?.includedCodes ?? row.included),
+      ...(result && { ...result, pendingCodes: result.pendingCodes ?? [] }),
+      before: countOnly ? 0 : points(row, ruleSet, row.agency, row.count, row.stamp, row.included),
+      after: countOnly ? 0 : points(row, ruleSet, name, count, stamp, result?.includedCodes ?? row.included),
     };
     return { row, decision, item, name, count, stamp, result, ruleStamp, agency };
   });

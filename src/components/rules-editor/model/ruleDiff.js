@@ -2,6 +2,8 @@
 // Mỗi dòng kết quả: { path, label, before, after } — before/after là chuỗi đã định dạng
 // sẵn để hiển thị (số dùng dấu phẩy thập phân, ngày dd/mm/yyyy). Thứ tự mã không tạo khác biệt.
 
+import { exceptionDiff } from "./licenseException.js";
+
 function formatNumber(value) {
   if (value == null || value === "") return "";
   return String(value).replace(".", ",");
@@ -31,7 +33,7 @@ function formatCodePoints(codePoints) {
 
 function formatAgencies(agencies) {
   return (agencies || [])
-    .map((entry) => `${entry.agency}: ${[...(entry.codes || [])].sort().join(", ")}`)
+    .map((entry) => `${[entry.agency, entry.taxCode].filter(Boolean).join(" · ")}: ${[...(entry.codes || [])].sort().join(", ")}`)
     .join("; ");
 }
 
@@ -130,6 +132,7 @@ export function diffRuleSets(before, after) {
     formatAgencies(licenseB.exclude?.agencies),
   );
 
+  pushIfChanged(out, "license.exceptions", "Ngoại lệ giấy phép", exceptionDiff(licenseA.exceptions), exceptionDiff(licenseB.exceptions));
   const coA = a.bonuses?.co || {};
   const coB = b.bonuses?.co || {};
   pushIfChanged(out, "bonuses.co.enabled", "Thưởng C/O · Bật", formatEnabled(coA.enabled), formatEnabled(coB.enabled));

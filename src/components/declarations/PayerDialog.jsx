@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { requestV4Json } from "@/lib/v4WriteRequest.js";
+import LicensePreviewCodes from "./LicensePreviewCodes.jsx";
 import { formatDisplayDate } from "../../../packages/domain/src/format.js";
 
 const field = "min-h-11 lg:min-h-10 min-w-0 rounded border border-ds-border-subtle bg-ds-surface-card px-2 text-sm text-ds-text-primary";
@@ -110,7 +111,7 @@ export default function PayerDialog({ onClose, onChanged }) {
         <DialogTitle>Xác nhận bên thuê</DialogTitle>
         <DialogDescription>{review
           ? "Từ 01/12/2026, rà soát tờ thiếu đại lý hoặc đã tự gán khác với quan hệ có hiệu lực ngày khai."
-          : "Tờ chờ xác nhận ở tất cả các kỳ. Điểm giấy phép tạm tính chưa áp dụng loại trừ theo đại lý."}</DialogDescription>
+          : "Tờ chờ xác nhận ở tất cả các kỳ. Nếu điểm giấy phép phụ thuộc vào bên thuê, hệ thống sẽ chờ xác nhận trước khi cộng điểm cho mã đó."}</DialogDescription>
       </DialogHeader>
       {!preview && <>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Danh sách bên thuê">
@@ -154,7 +155,9 @@ export default function PayerDialog({ onClose, onChanged }) {
               return <tr key={r.id} className="border-t border-ds-border-subtle">
                 <td className="whitespace-nowrap p-2">{r.number}{r.branch ? " / " + r.branch : ""}
                   <span className="block text-xs text-ds-text-secondary">{formatDisplayDate(r.day)}</span>
-                  <span className="block text-xs text-ds-text-secondary sm:hidden">MST {r.mst}</span></td>
+                  <span className="block text-xs text-ds-text-secondary sm:hidden">MST {r.mst}</span>
+                  <LicensePreviewCodes item={item} />
+                </td>
                 <td className="hidden p-2 sm:table-cell">{r.company}<span className="block text-xs text-ds-text-secondary">{r.mst}</span></td>
                 <td className="hidden p-2 sm:table-cell">{item.beforeAgency || "—"}</td><td className="hidden p-2 sm:table-cell">{item.afterAgency || "Trực tiếp"}</td>
                 <td className="hidden p-2 text-right tabular-nums sm:table-cell">{number.format(item.before)}</td>

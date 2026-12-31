@@ -1,7 +1,10 @@
 import React from "react";
 
 import { Button } from "@/components/ui/button";
+import { rulesForRow } from "@/lib/rules.js";
 import DeclChannelBadge from "./DeclChannelBadge.jsx";
+import { useKpiRuleContext } from "./useKpiRuleContext.js";
+import { declarationLicenses } from "./model/rowView.js";
 import { COLUMNS, FILTERS, PANEL, RECONCILE } from "./declarationsCopy.js";
 
 const numberFormat = new Intl.NumberFormat("vi-VN");
@@ -16,10 +19,9 @@ function Fact({ label, children, className }) {
 }
 
 function Licenses({ row }) {
-  const included = Array.isArray(row.licenseCodes) ? row.licenseCodes : [];
-  const excluded = Array.isArray(row.licenseExcludedCodes) ? row.licenseExcludedCodes : [];
-  const storedCount = row.license_count;
-  const count = storedCount == null || storedCount === "" ? included.length : Number(storedCount) || 0;
+  const context = useKpiRuleContext();
+  const rules = rulesForRow({ date: (row.date || row.declared_at || "").slice(0, 10) }, context);
+  const { includedCodes: included, excludedCodes: excluded, pendingCodes, count } = declarationLicenses(row, rules);
   const note = RECONCILE[row.licenseReconcileState];
   return (
     <>
@@ -36,7 +38,17 @@ function Licenses({ row }) {
             <s>{code}</s><span className="sr-only"> ({PANEL.excludedTitle})</span>
           </span>
         ))}
+        {pendingCodes.map((code) => (
+          <span key={code} className="rounded bg-ds-warning-soft px-1.5 py-0.5 text-xs text-ds-warning-text">
+            <span className="font-mono">{code}</span> · Chờ xác nhận
+          </span>
+        ))}
       </span>
+      {pendingCodes.length > 0 && (
+        <span className="mt-1 block text-xs font-normal text-ds-warning-text">
+          Chưa cộng điểm cho mã chờ xác nhận bên thuê. Xem chi tiết ở tab Điểm KPI.
+        </span>
+      )}
       {note && row.licenseReconcileState !== "none" && (
         <span className="mt-1 block text-xs font-normal text-ds-text-secondary">{note}</span>
       )}
@@ -89,7 +101,12 @@ export default function DeclDetailOverview({ row, onEditAgency, busy }) {
         </div>
         {pending && onEditAgency && (
           <p className="text-xs text-ds-text-secondary">
-            {row.reviewed ? "Bỏ đánh dấu đã rà soát trước khi xác nhận bên thuê." : "Có thể xác nhận bên thuê trong Công cụ ở danh sách tờ khai."}
+            {row.reviewed ? "Bỏ đánh dấu đã rà soát trước khi xác nhận bên thuê." : (
+              <a href={"?section=operations&tab=import&importTab=list&payers=1&payerNo=" + encodeURIComponent(row.so_tk || row.so_tk_full)}
+                className="font-medium text-ds-accent-strong underline focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+                Xác nhận bên thuê
+              </a>
+            )}
           </p>
         )}
       </section>

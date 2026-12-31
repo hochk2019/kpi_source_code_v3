@@ -58,6 +58,7 @@ const createRuleSetBodySchema = z.object({
   groups: z.record(z.string(), ruleGroupSchema).optional(),
   license: z
     .object({
+      exceptions: z.array(z.unknown()).optional(),
       defaultPoints: z.coerce.number().finite().optional(),
       codePoints: z
         .array(
@@ -74,6 +75,7 @@ const createRuleSetBodySchema = z.object({
             .array(
               z.object({
                 agency: z.string().trim().min(1),
+                taxCode: z.string().trim().optional(),
                 codes: z.array(z.string().trim()).optional(),
               }),
             )
@@ -129,11 +131,11 @@ export class KpiRulesController extends BaseController {
 
   async editorCatalog(req: Request, res: Response): Promise<void> {
     try {
-      await this.readActor(req);
+      const actor = await this.readActor(req);
       if (!this.ruleEditorCatalog) {
         throw new KpiRulesHttpError(501, 'not_supported', 'Danh mục gợi ý quy tắc chưa sẵn sàng trên máy chủ này.');
       }
-      this.handleSuccess(res, await this.ruleEditorCatalog.readCatalog());
+      this.handleSuccess(res, await this.ruleEditorCatalog.readCatalog(canManageKpiRules(actor)));
     } catch (error) {
       this.handleRulesError(error, res, 'read rule editor catalog');
     }
@@ -147,8 +149,9 @@ export class KpiRulesController extends BaseController {
       }
       const rawLimit = Array.isArray(req.query.limit) ? req.query.limit[0] : req.query.limit;
       const limit = rawLimit === undefined ? 50 : Number(rawLimit);
+      const search = typeof req.query.q === 'string' ? req.query.q : '';
       this.handleSuccess(res, {
-        rows: await this.ruleEditorCatalog.readTestDeclarations(limit),
+        rows: await this.ruleEditorCatalog.readTestDeclarations(limit, search),
       });
     } catch (error) {
       this.handleRulesError(error, res, 'read rule test declarations');
@@ -224,11 +227,13 @@ export class KpiRulesController extends BaseController {
   async activate(req: Request, res: Response): Promise<void> {
     try {
       const actor = await this.readActor(req);
-      const body = (req.body ?? {}) as { effectiveFrom?: unknown; expectedVersion?: unknown };
+      const body = (req.body ?? {}) as { effectiveFrom?: unknown; expectedVersion?: unknown; confirmLicenseHistory?: unknown; historyToken?: unknown };
       const expectedVersion = body.expectedVersion === undefined || body.expectedVersion === null || body.expectedVersion === ''
         ? undefined
         : Number(body.expectedVersion);
       const result = await this.kpiRulesService.activateRuleSet(actor, `${req.params.ruleSetId ?? ''}`, {
+        confirmLicenseHistory: body.confirmLicenseHistory === true,
+        historyToken: typeof body.historyToken === 'string' ? body.historyToken : undefined,
         effectiveFrom: typeof body.effectiveFrom === 'string' ? body.effectiveFrom : undefined,
         expectedVersion: Number.isFinite(expectedVersion) ? expectedVersion : undefined,
       });
@@ -290,7 +295,7 @@ export class KpiRulesController extends BaseController {
         throw new KpiRulesHttpError(501, 'not_supported', 'Chế độ lưu dự phòng (SQLite) chưa đối chiếu giấy phép trên máy chủ.');
       }
       const body = parseOrInvalidRequest(reconcilePreviewBodySchema, req.body ?? {});
-      this.handleSuccess(res, await this.licenseReconcile.previewDraftRuleSet(body.ruleSet as never));
+      this.handleSuccess(res, await this.kpiRulesService.previewLicenses(actor, body.ruleSet as never, this.licenseReconcile.previewDraftRuleSet));
     } catch (error) {
       this.handleRulesError(error, res, 'preview license reconcile');
     }

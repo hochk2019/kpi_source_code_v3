@@ -13,6 +13,11 @@ const candidateRow = (overrides = {}) => ({
   id: 'd-1',
   key: '999000000011_',
   declaration_no: '999000000011',
+  declaration_no_raw: '9990000000110',
+  payer_decision: { state: 'agency', payerTaxCode: '0103440965' },
+  staff_name_snapshot: 'An',
+  team_name_snapshot: 'Tổ 1',
+  row_version: '123',
   declared_at: '2026-11-05',
   tax_code: '0999000021',
   agency_text: 'Đại lý A',
@@ -31,6 +36,7 @@ const change = (overrides = {}) => ({
   declared_at: '2026-11-05',
   beforeExcluded: [],
   agencyText: 'Đại lý A',
+  rowVersion: '123',
   afterExcluded: ['ZZT1'],
   beforeCount: 2,
   afterCount: 1,
@@ -179,7 +185,8 @@ describe('PostgresLicenseReconcileStore.applyChanges', () => {
     expect(update.sql).toContain('license_rule_stamp = $3');
     expect(update.sql).toContain('license_reconciled_at = $4::timestamptz');
     expect(update.sql).toContain('RETURNING d.id::text AS id');
-    expect(update.params).toEqual([['d-1', 'd-2', 'd-3'], [1, 0, 1], STAMP, NOW, false, ['Đại lý A', 'Đại lý A', 'Đại lý A']]);
+    expect(update.sql).toContain('d.xmin::text = u.row_version');
+    expect(update.params).toEqual([['d-1', 'd-2', 'd-3'], [1, 0, 1], STAMP, NOW, false, ['Đại lý A', 'Đại lý A', 'Đại lý A'], ['123','123','123']]);
 
     // Bước ghi cờ loại trừ: chỉ các tờ đổi, mỗi id một mảng JSON mã loại trừ sau đối chiếu.
     const codes = find(pool, /^UPDATE declaration_license_codes c SET is_excluded/);

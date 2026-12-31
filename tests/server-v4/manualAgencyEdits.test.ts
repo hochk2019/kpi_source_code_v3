@@ -63,6 +63,17 @@ describe('đại lý trên tờ khai', () => {
     expect(query).toHaveBeenLastCalledWith('COMMIT');
   });
 
+  it('xác nhận khách trực tiếp cho tờ cũ bằng lựa chọn riêng, có lưu người xác nhận',async()=>{
+    const {db,query} = setup([{...row,day:'2026-04-01',agency:'Tên cũ'}]);
+    const direct = {...body,agencyKey:'direct'};
+    const preview = await previewAgencyEdit(db,actor,direct,context);
+    expect(preview.items[0].afterAgency).toBe('Trực tiếp');
+    await applyAgencyEdit(db,actor,{...direct,token:preview.token},context);
+    const update = query.mock.calls.find(([sql])=>sql.includes('UPDATE declarations'));
+    expect(update?.[1]?.[1]).toBe('');
+    expect(JSON.parse(String(update?.[1]?.[2]))).toMatchObject({state:'direct',payerTaxCode:null,decidedBy:'ops'});
+  });
+
   it('giữ số giấy phép sửa tay và lưu bỏ gán khác với trực tiếp', async () => {
     const { db, query } = setup([{ ...row, agency: 'JNB', decision: { state: 'agency' }, stamp: 'manual', license_count: 5 }]);
     const clear = { ...body, agencyKey: null };

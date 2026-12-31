@@ -10,9 +10,14 @@ export type ReconcileCandidate = {
   id: string;
   key: string;
   declaration_no: string;
+  declaration_no_raw?: string;
   declared_at: string;
   tax_code: string;
   agency_text: string;
+  payer_decision?: unknown;
+  staff_name_snapshot?: string;
+  team_name_snapshot?: string;
+  row_version?: string;
   reviewed: boolean;
   license_count: number;
   source_codes: string[];
@@ -37,10 +42,25 @@ export type ReconcileOptions = {
    * Không có thì mọi ứng viên dùng ruleSet/activeStamp như trước.
    */
   rulesForDate?: (ymd: string) => { ruleSet: KpiRuleSet; stamp: string };
+  /** Chỉ dùng khi xem trước. Tính cả tờ đã khớp để so điểm của cả phạm vi. */
+  observe?: (row: ReconcileCandidate, result: ReturnType<typeof reconcileLicenseCodes>, rules: KpiRuleSet) => LicensePreviewFields;
+};
+
+type LicensePreviewFields = {
+  declarationNo?: string;
+  taxCode: string;
+  staff: string;
+  team: string;
+  beforePoints: number;
+  afterPoints: number;
+  pendingCodes: string[];
+  sourceCodes: string[];
+  includedCodes: string[];
 };
 
 /** Một tờ khai sẽ đổi mã loại trừ/số giấy phép, hoặc chỉ cần ghi lại dấu đối chiếu (stampOnly). */
-export type ReconcileChange = {
+export type ReconcileChange = Partial<LicensePreviewFields> & {
+  rowVersion?: string;
   id: string;
   key: string;
   declaration_no: string;
@@ -85,6 +105,7 @@ function toChange(
 ): ReconcileChange {
   return {
     id: candidate.id,
+    ...(candidate.row_version && { rowVersion: candidate.row_version }),
     key: candidate.key,
     declaration_no: candidate.declaration_no,
     declared_at: candidate.declared_at,
@@ -151,9 +172,10 @@ export function classifyLicenseReconcile(
       stamp: options.activeStamp,
     };
     const result = reconcileLicenseCodes(
-      { sourceCodes: candidate.source_codes, agencyText: candidate.agency_text },
+      { ...candidate, sourceCodes: candidate.source_codes, agencyText: candidate.agency_text },
       applicable.ruleSet,
     );
+    const details = options.observe?.(candidate, result, applicable.ruleSet);
     const afterCount = result.includedCodes.length;
     const alreadyAligned =
       sameCodeSet(result.excludedCodes, candidate.excluded_codes) && candidate.license_count === afterCount;
@@ -167,7 +189,7 @@ export function classifyLicenseReconcile(
       continue;
     }
 
-    plan.willChange.push(toChange(candidate, result.excludedCodes, afterCount, false, applicable.stamp));
+    plan.willChange.push({ ...toChange(candidate, result.excludedCodes, afterCount, false, applicable.stamp), ...details });
   }
 
   return plan;

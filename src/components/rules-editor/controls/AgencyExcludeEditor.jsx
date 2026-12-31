@@ -31,6 +31,11 @@ export default function AgencyExcludeEditor({
           }
         : entry
     );
+    if (key === "agency") {
+      const matched = agencyOptions.find(item => item.value === next[index].agency);
+      if (matched?.taxCode) next[index].taxCode = matched.taxCode;
+      else delete next[index].taxCode;
+    }
     onChange(next);
   };
 
@@ -44,11 +49,11 @@ export default function AgencyExcludeEditor({
 
   return (
     <div className="space-y-2">
-      <div className="font-medium">Loại trừ theo đại lý</div>
+      <h3 className="text-sm font-semibold">Loại trừ theo đại lý</h3>
       {list.length === 0 && disabled ? (
         <div className="text-sm text-ds-text-secondary">Không có đại lý bị loại trừ.</div>
       ) : (
-        <table aria-label="Loại trừ theo đại lý" className="w-full border-collapse text-sm">
+        <table aria-label="Loại trừ theo đại lý" className="w-full table-fixed border-collapse text-sm">
           <thead>
             <tr className="border-b border-ds-border-subtle text-left text-xs text-ds-text-secondary">
               <th className="py-1.5 pr-3 font-medium">Đại lý</th>
@@ -68,6 +73,11 @@ export default function AgencyExcludeEditor({
                     placeholder="Ví dụ: G&B"
                     disabled={disabled}
                   />
+                  {entry.taxCode ? <p className="text-xs text-ds-text-secondary">MST {entry.taxCode}</p> :
+                    !disabled && agencyOptions.some(option => option.value === entry.agency && option.taxCode) &&
+                    <Button variant="link" size="sm" type="button" className="px-0" onClick={() => updateEntry(index, "agency", entry.agency)}>
+                      Gắn MST {agencyOptions.find(option => option.value === entry.agency)?.taxCode}
+                    </Button>}
                 </td>
                 <td className="py-1.5 pr-3">
                   <CodeMultiSelect
@@ -81,6 +91,8 @@ export default function AgencyExcludeEditor({
                     emptyLabel="Không tìm thấy mã giấy phép phù hợp."
                     addLabel="Thêm mã giấy phép"
                     showChips={false}
+                    triggerLabel={entry.codes?.join(", ") || undefined}
+                    wrapTriggerLabel
                     tooltipTitle={entry.agency || "Đại lý"}
                   />
                 </td>

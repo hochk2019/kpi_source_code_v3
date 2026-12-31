@@ -13,7 +13,7 @@ afterEach(cleanup);
 const baseAccess: ImportWorkspaceAccess = {
   canViewList: true, canEditRows: false, canHardDelete: false,
   canUploadFile: false, canSyncEcus: false, canViewHistory: false, canViewAllHistory: false,
-  canManageSources: false, canManageAlerts: false, canReviewRows: false, visibleTabs: ['list'],
+  canManageSources: false, canManageAlerts: false, canReviewRows: false, canEditKpiRules: false, visibleTabs: ['list'],
 };
 const fileOnly = { ...baseAccess, canUploadFile: true };
 const ecusOnly = { ...baseAccess, canSyncEcus: true };

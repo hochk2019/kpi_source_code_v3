@@ -1,4 +1,16 @@
 import { computeKPI } from '../../../../packages/domain/src/reportingKpiComputation.js';
+import { previewLicenseRow, validateLicenseExceptions } from '../../../../packages/domain/src/licensePolicy.js';
+import { KpiRulesHttpError } from './kpiRulesService.js';
+import { buildTeamTimeline, resolveTeamMember } from '../../../../packages/domain/src/teamTimeline.js';
+
+export function impactRows(rows: Array<Record<string, unknown>>, roster: unknown) {
+  if (!roster) return rows;
+  const timeline = buildTeamTimeline(roster);
+  return rows.map(row => {
+    const member = resolveTeamMember(timeline,row.nhan_vien || row.staff_name_snapshot,row.date);
+    return member.known ? {...row, team: member.team, nhan_vien: member.name, countOnly: member.countOnly} : row;
+  });
+}
 import { normalizeRuleTimeline, resolveRuleForDate, vietnamYmd } from '../../../../packages/domain/src/ruleTimeline.js';
 import type { DeclarationsRepository } from '../declarations/DeclarationsRepository.js';
 import type { KpiRulesRepository } from './KpiRulesRepository.js';
@@ -34,7 +46,7 @@ function summarize(
   let total = 0;
   for (const row of rows) {
     const rules = resolveRow(row);
-    if (!rules) continue;
+    if (!rules || row.countOnly) continue;
     total += computeKPI(row, rules as never);
   }
 
@@ -51,11 +63,13 @@ export async function simulateRuleImpact(
   declarationsRepository: DeclarationsRepository,
   rulesRepository: KpiRulesRepository,
   input: RuleImpactSimulateInput,
+  roster?: unknown,
 ): Promise<RuleImpactSimulateResult> {
-  const [rows, collection] = await Promise.all([
+  const [original, collection] = await Promise.all([
     declarationsRepository.listDeclarations(),
     rulesRepository.getRuleCollection(),
   ]);
+  const rows = impactRows(original,roster);
   const timeline = normalizeRuleTimeline(collection.timeline);
   const sets = Array.isArray(collection.sets) ? collection.sets : [];
   const activeId = typeof collection.activeId === 'string' ? collection.activeId : '';
@@ -68,7 +82,9 @@ export async function simulateRuleImpact(
   const savedRuleForRow = (row: Record<string, unknown>) =>
     resolveRuleForDate(timeline, typeof row.date === 'string' ? row.date : today, baselineRule);
 
-  const preview = summarize(input.draftRule, rows, () => input.draftRule);
+  const errors = validateLicenseExceptions(input.draftRule?.license);
+  if (errors.length) throw new KpiRulesHttpError(400, 'invalid_license_exception', errors[0]);
+  const preview = summarize(input.draftRule, rows.map(row => previewLicenseRow(row, input.draftRule)), () => input.draftRule);
   const baseline = baselineRule ? summarize(baselineRule, rows, savedRuleForRow) : null;
 
   return {

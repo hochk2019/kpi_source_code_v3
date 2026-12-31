@@ -9,7 +9,9 @@ afterEach(() => { cleanup(); requestV4Json.mockReset(); });
 const decision = { candidates: [{ name: "FCL", taxCode: "0110161401" }, { name: "JNB", taxCode: "0110161402" }], direct: true };
 const items = ["a", "b"].map(id => ({ id, number: id, decision, day: "2026-12-27", mst: "0999000021", company: "Khách mẫu" }));
 const preview = { token: "fresh", before: 6, after: 4, delta: -2,
-  items: items.map(r => ({ id: r.id, before: 3, after: 2, beforeAgency: "", afterAgency: "Trực tiếp" })) };
+  items: items.map(r => ({ id: r.id, before: 3, after: 2, beforeAgency: "", afterAgency: "Trực tiếp",
+    ...(r.id === "a" && { includedCodes: ["CZ02"], excludedCodes: ["ZK02"] }),
+  })) };
 
 it("mở đúng số tờ từ kinh nghiệm, không tự chọn đại lý đầu tiên", async () => {
   window.history.replaceState(null,"","/?payers=1&payerNo=100000000123");
@@ -40,6 +42,7 @@ it("confirms only on click, with one explicit choice for both rows", async () =>
   expect(screen.queryByRole("button", { name: "Xác nhận 2 tờ" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Xem trước KPI" }));
   expect(await screen.findByText(/6 → 4 điểm/)).toBeTruthy();
+  expect(screen.getByText("Loại trừ · ZK02")).toBeTruthy();
   expect(requestV4Json).toHaveBeenLastCalledWith("POST", "/api/v4/mst-roles/preview-payers", { ids: ["a", "b"], payerTaxCode: null, mode: "pending" });
   expect(changed).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận 2 tờ" }));

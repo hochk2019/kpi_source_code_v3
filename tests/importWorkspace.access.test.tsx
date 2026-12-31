@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { resolveImportWorkspaceAccess } from '@/components/importWorkspace/importWorkspaceAccess';
 
 describe('resolveImportWorkspaceAccess', () => {
+  it('chỉ quản trị viên có quyền chỉnh quy tắc mới được mở form ngoại lệ từ tờ khai', () => {
+    const permissions = { rulesEdit: true, importEdit: true };
+    expect(resolveImportWorkspaceAccess({ role: 'admin', permissions }).canEditKpiRules).toBe(true);
+    expect(resolveImportWorkspaceAccess({ role: 'admin', permissions: { importEdit: true } }).canEditKpiRules).toBe(false);
+    expect(resolveImportWorkspaceAccess({ role: 'staff', permissions }).canEditKpiRules).toBe(false);
+  });
+
   it('staff chỉ importUpload → list, import, history; không ECUS', () => {
     const a = resolveImportWorkspaceAccess({ role: 'staff', permissions: { importUpload: true } });
     expect(a.visibleTabs).toEqual(['list', 'import', 'history']);

@@ -41,11 +41,12 @@ export function buildKpiRulesRouter(
   typeCodeCounts?: TypeCodeCountsSource,
   ruleEditorCatalog?: RuleEditorCatalogSource,
   declarationsReader?: DeclarationAsyncReader,
+  teams?: Pick<import('../teams/teamRosterAsyncReader.js').TeamRosterAsyncReader,'readTeamRoster'>,
 ): Router {
   const router = express.Router();
   const repository = new KpiRulesRepository(reader);
   const declarationsRepository = declarationsReader ? new DeclarationsRepository(declarationsReader) : null;
-  const service = new KpiRulesService(repository, store ?? createNoopKpiRulesStore(), licenseReconcile?.afterActiveRuleChange);
+  const service = new KpiRulesService(repository, store ?? createNoopKpiRulesStore(), licenseReconcile?.afterActiveRuleChange, undefined, licenseReconcile?.previewDraftRuleSet);
   const controller = new KpiRulesController(
     service,
     authStore,
@@ -54,9 +55,10 @@ export function buildKpiRulesRouter(
     ruleEditorCatalog,
     declarationsRepository && repository
       ? {
-          impact: (input: RuleImpactSimulateInput) => simulateRuleImpact(declarationsRepository, repository, input),
-          timeline: (input: RuleTimelineImpactInput) =>
-            simulateRuleTimelineImpact(declarationsRepository, repository, input),
+          impact: async (input: RuleImpactSimulateInput) =>
+            simulateRuleImpact(declarationsRepository, repository, input, await teams?.readTeamRoster()),
+          timeline: async (input: RuleTimelineImpactInput) =>
+            simulateRuleTimelineImpact(declarationsRepository, repository, input, await teams?.readTeamRoster()),
         }
       : undefined,
   );

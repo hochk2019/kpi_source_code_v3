@@ -1,5 +1,6 @@
 import { triggerDownload } from "../../lib/reportExport/core.js";
 import { formatYmdDate } from "./rulesEditorCopy.js";
+import { exceptionLabels } from "./model/licenseException.js";
 
 const WIDTHS = [28, 15, 15, 14, 15, 13];
 const FULL_ROW = [[1, 6]];
@@ -100,8 +101,15 @@ function permitRows(sheet, license) {
     ["Điểm mặc định", "", "Mã đủ điều kiện", license.defaultPoints],
     ...(license.codePoints || []).map(row => ["Điểm riêng theo mã", "", row.code, row.points]),
     ["Loại trừ chung", "", codes.length ? codes.join(", ") : "Không có"],
-    ...agencies.map(row => ["Loại trừ theo đại lý", row.agency, row.codes.join(", ")]),
+    ...agencies.map(row => ["Loại trừ theo đại lý", [row.agency, row.taxCode].filter(Boolean).join("\n"), row.codes.join(", ")]),
   ]);
+  if (license.exceptions?.length) {
+    sectionHeading(sheet, "Ngoại lệ giấy phép", SCORE_COLUMNS, ["MST và phạm vi", "Hiệu lực và lý do", "Mã giấy phép", "Xử lý"]);
+    scoreRows(sheet, license.exceptions.map(row => {
+      const { scope, action, period, codes } = exceptionLabels(row);
+      return [row.taxCode + "\n" + scope, period + "\n" + row.reason, codes, action];
+    }));
+  }
 }
 
 function bonusRows(sheet, { co, channel }) {

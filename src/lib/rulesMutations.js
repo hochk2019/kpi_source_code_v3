@@ -41,10 +41,10 @@ function applyServerCollection(data) {
   if (activeRule) {
     updateCachedItem(LEGACY_KEY_ACTIVE, JSON.stringify(activeRule));
   }
-  return normalized;
+  return data.licenseReconcile?.failed ? { ...normalized, reconcileFailure: data.licenseReconcile.failed } : normalized;
 }
 
-async function writeRuleSet(normalizedRule, { setAsDefault, action = 'save', checkVersion = true, restoredFromVersion, returnResult = false, effectiveFrom }) {
+async function writeRuleSet(normalizedRule, { setAsDefault, action = 'save', checkVersion = true, restoredFromVersion, returnResult = false, effectiveFrom, confirmLicenseHistory, historyToken }) {
   const stored = loadRuleCollection().sets.find((entry) => entry.id === normalizedRule.id);
   const ruleSet = toWireRuleSet(normalizedRule);
   const data = stored
@@ -54,6 +54,8 @@ async function writeRuleSet(normalizedRule, { setAsDefault, action = 'save', che
       setAsDefault: setAsDefault ? true : undefined,
       action,
       restoredFromVersion,
+      confirmLicenseHistory,
+      historyToken,
       effectiveFrom: effectiveFrom || undefined,
     })
     : await rulesApi.createRuleSet({ ruleSet, setAsDefault: setAsDefault ? true : undefined });
@@ -70,7 +72,7 @@ async function writeRuleSet(normalizedRule, { setAsDefault, action = 'save', che
   if (returnResult) {
     return { ruleSet: clone(saved), licenseReconcile: data?.licenseReconcile ?? null };
   }
-  return clone(saved);
+  return clone(collection.reconcileFailure ? { ...saved, reconcileFailure: collection.reconcileFailure } : saved);
 }
 
 export async function saveRules(ruleInput, opts = {}) {
@@ -84,6 +86,8 @@ export async function saveRules(ruleInput, opts = {}) {
     detail: opts.detail,
     returnResult: opts.returnResult,
     effectiveFrom: opts.effectiveFrom,
+    confirmLicenseHistory: opts.confirmLicenseHistory,
+    historyToken: opts.historyToken,
   });
 }
 
@@ -113,12 +117,14 @@ export async function restoreRuleVersion(snapshotInput, opts = {}) {
     checkVersion: false,
     restoredFromVersion: normalizedSnapshot.version || 0,
     effectiveFrom: opts.effectiveFrom,
+    confirmLicenseHistory: opts.confirmLicenseHistory,
+    historyToken: opts.historyToken,
   });
 
   return restored;
 }
 
-export async function setDefaultRule(ruleId, { effectiveFrom, expectedVersion } = {}) {
+export async function setDefaultRule(ruleId, { effectiveFrom, expectedVersion, confirmLicenseHistory, historyToken } = {}) {
   const collection = loadRuleCollection();
   const normalizedId = normText(ruleId);
   const stored = collection.sets.find((rule) => rule.id === normalizedId);
@@ -129,6 +135,8 @@ export async function setDefaultRule(ruleId, { effectiveFrom, expectedVersion } 
   const persisted = applyServerCollection(await rulesApi.activateRuleSet(normalizedId, {
     effectiveFrom: effectiveFrom || undefined,
     expectedVersion: expectedVersion ?? stored.version,
+    confirmLicenseHistory,
+    historyToken,
   }));
   return clone(persisted);
 }
@@ -152,7 +160,7 @@ export async function deleteRule(ruleId) {
 }
 
 /** Khôi phục toàn bộ từ file sao lưu: thay tập quy tắc trên máy chủ bằng tập trong file. */
-export async function restoreRuleCollection(collectionInput, { effectiveFrom } = {}) {
+export async function restoreRuleCollection(collectionInput, { effectiveFrom, confirmLicenseHistory, historyToken } = {}) {
   const normalized = normalizeCollection(collectionInput);
   const persisted = applyServerCollection(
     await rulesApi.restoreRuleCollection(
@@ -161,7 +169,7 @@ export async function restoreRuleCollection(collectionInput, { effectiveFrom } =
         activeId: normalized.activeId,
         sets: normalized.sets.map(toWireRuleSet),
       },
-      { effectiveFrom: effectiveFrom || undefined },
+      { effectiveFrom: effectiveFrom || undefined, confirmLicenseHistory, historyToken },
     ),
   );
   return clone(persisted);

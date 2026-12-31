@@ -20,13 +20,20 @@ export const ruleSetPayloadSchema = z
   })
   .passthrough();
 
+const confirmation = {
+  confirmLicenseHistory: z.boolean().optional(),
+  historyToken: z.string().max(128).optional(),
+};
+
 export const createRuleSetBodySchema = z.object({
+  ...confirmation,
   ruleSet: ruleSetPayloadSchema,
   setAsDefault: z.boolean().optional(),
   effectiveFrom: z.string().trim().max(30).optional(),
 });
 
 export const saveRuleSetBodySchema = z.object({
+  ...confirmation,
   ruleSet: ruleSetPayloadSchema,
   expectedVersion: z.coerce.number().int().min(0).optional(),
   setAsDefault: z.boolean().optional(),
@@ -36,6 +43,7 @@ export const saveRuleSetBodySchema = z.object({
 });
 
 export const restoreCollectionBodySchema = z.object({
+  ...confirmation,
   collection: z.object({
     version: z.coerce.number().optional(),
     activeId: z.string().trim().min(1, 'File sao lưu thiếu bộ quy tắc mặc định.'),

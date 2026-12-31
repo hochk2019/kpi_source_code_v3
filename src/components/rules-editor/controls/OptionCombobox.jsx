@@ -17,7 +17,9 @@ import { Check, ChevronsUpDown, Plus } from "lucide-react";
 // Khác CodeMultiSelect: chọn một giá trị, không phải danh sách. Cho phép nhập giá trị mới.
 export default function OptionCombobox({
   value = "",
+  valueLabel,
   onChange,
+  onSearchChange,
   options = [],
   placeholder = "Chọn",
   searchPlaceholder = "Tìm",
@@ -47,7 +49,7 @@ export default function OptionCombobox({
     }
     return list;
   }, [options, excluded]);
-  const filtered = useMemo(() => filterOptions(visible, search), [visible, search]);
+  const filtered = useMemo(() => onSearchChange ? visible : filterOptions(visible, search), [visible, search, onSearchChange]);
 
   const trimmed = search.trim();
   const addText = trimmed ? `${addLabel} "${trimmed}"` : "";
@@ -57,30 +59,35 @@ export default function OptionCombobox({
     return !visible.some((item) => String(item?.value ?? "").trim().toUpperCase() === upper);
   }, [allowCustom, trimmed, visible]);
 
-  const pick = (nextValue) => {
-    onChange?.(nextValue);
-    setOpen(false);
+  const updateSearch = (nextSearch) => {
+    setSearch(nextSearch);
+    onSearchChange?.(nextSearch);
   };
 
   const handleOpenChange = (nextOpen) => {
     if (disabled) return;
     setOpen(nextOpen);
-    if (!nextOpen) setSearch("");
+    if (!nextOpen) updateSearch("");
+  };
+
+  const pick = (nextValue) => {
+    onChange?.(nextValue);
+    handleOpenChange(false);
   };
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" disabled={disabled} className="w-full justify-between">
-          <span className="truncate text-left">{value || placeholder}</span>
+          <span className="truncate text-left">{valueLabel || value || placeholder}</span>
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-full min-w-64 p-0">
         <Command shouldFilter={false}>
-          <CommandInput value={search} onValueChange={setSearch} placeholder={searchPlaceholder} />
+          <CommandInput value={search} onValueChange={updateSearch} placeholder={searchPlaceholder} />
           <CommandList className="max-h-64 overflow-y-auto">
-            <CommandEmpty>{emptyLabel}</CommandEmpty>
+            <CommandEmpty>{onSearchChange ? <span role="status">{emptyLabel}</span> : emptyLabel}</CommandEmpty>
             {canAdd ? (
               <CommandGroup heading="Thêm mới">
                 <CommandItem value="__custom__" onSelect={() => pick(transformCustom(trimmed))}>
@@ -97,7 +104,7 @@ export default function OptionCombobox({
                   <CommandItem key={text} value={text} onSelect={() => pick(text)}>
                     <Check className={`mr-2 size-4 ${isPicked ? "opacity-100" : "opacity-0"}`} />
                     <div className="flex flex-1 flex-col">
-                      <span className="font-medium">{text}</span>
+                      <span className="font-medium">{item.label || text}</span>
                       {item?.hint ? (
                         <span className="text-xs text-muted-foreground">{item.hint}</span>
                       ) : null}

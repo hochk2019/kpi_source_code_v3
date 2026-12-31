@@ -2,37 +2,41 @@ import { useEffect, useState } from "react";
 
 import { fetchRuleEditorTestDeclarations } from "@/lib/ruleEditorApi.js";
 
+const EMPTY_ROWS = [];
+
 export default function useRuleEditorTestDeclarations(enabled = false) {
-  const [state, setState] = useState({ loading: false, rows: [], error: "" });
+  const [search, setSearch] = useState("");
+  const query = search.trim();
+  const [result, setResult] = useState(null);
 
   useEffect(() => {
     if (!enabled) {
-      setState({ loading: false, rows: [], error: "" });
+      setSearch("");
+      setResult(null);
       return undefined;
     }
-
+    if (query.length === 1) return undefined;
     let cancelled = false;
-    setState((prev) => ({ ...prev, loading: true, error: "" }));
-    fetchRuleEditorTestDeclarations(50)
-      .then((rows) => {
-        if (!cancelled) {
-          setState({ loading: false, rows, error: "" });
-        }
+    const load = () => fetchRuleEditorTestDeclarations(50, query)
+      .then(rows => {
+        if (!cancelled) setResult({ query, rows, error: "" });
       })
-      .catch((error) => {
-        if (!cancelled) {
-          setState({
-            loading: false,
-            rows: [],
-            error: error?.message || "Không thể tải tờ khai thử quy tắc.",
-          });
-        }
+      .catch(error => {
+        if (!cancelled) setResult({ query, rows: [], error: error?.message || "Không thể tải tờ khai thử quy tắc." });
       });
-
+    const timer = window.setTimeout(load, query ? 275 : 0);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [enabled]);
+  }, [enabled, query]);
 
-  return state;
+  const current = enabled && result?.query === query ? result : null;
+  return {
+    rows: current?.rows ?? EMPTY_ROWS,
+    error: current?.error ?? "",
+    loading: enabled && query.length !== 1 && !current,
+    search: query,
+    setSearch,
+  };
 }

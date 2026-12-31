@@ -1,7 +1,7 @@
 import { DEFAULT_RULES } from "./defaultRules.js";
 import { coLineCount } from "./co.js";
 import { customsChannelBonusPoints } from "./customsChannel.js";
-import { splitAgencyList } from "./agencyLabel.js";
+import { evaluateLicensePolicy } from "./licensePolicy.js";
 
 const DIRECT_LICENSE_COUNT_FIELDS = [
   'Số lượng GP',
@@ -82,7 +82,7 @@ export function resolveLicenseSource(row) {
     }
 
     const manual = Number(manualCandidate);
-    if (Number.isFinite(manual) && manual >= 0) {
+    if (manualCandidate != null && manualCandidate !== '' && Number.isFinite(manual) && manual >= 0) {
       return {
         codes: [],
         directCount: Math.max(0, Math.round(manual)),
@@ -93,7 +93,7 @@ export function resolveLicenseSource(row) {
   // A stamped row whose codes were all reconciled away earns 0 licence points:
   // it must not fall through to the raw import or the stored count.
   if (
-    row?.licenseReconciled === true
+    (row?.licenseReconciled === true || row?.licenseRuleStamp || row?.license_rule_stamp)
     && Array.isArray(row.licenseSourceCodes)
     && row.licenseSourceCodes.length > 0
     && (!Array.isArray(row.licenseCodes) || row.licenseCodes.length === 0)
@@ -101,6 +101,9 @@ export function resolveLicenseSource(row) {
     return { codes: [], directCount: null };
   }
 
+  if (!row?.licenseReconciled && !row?.licenseRuleStamp && !row?.license_rule_stamp && row?.licenseSourceCodes?.length) {
+    return { codes: uniqueNormalized(row.licenseSourceCodes), directCount: null };
+  }
   if (Array.isArray(row?.licenseCodes) && row.licenseCodes.length) {
     return {
       codes: uniqueNormalized(row.licenseCodes),
@@ -205,6 +208,21 @@ export function hasCOFlag(row) {
 
 export { DEFAULT_RULES };
 
+export function scoreLicenses(row, rules, cachedMaps) {
+  const license = rules?.license || {};
+  const source = resolveLicenseSource(row);
+  if (source.codes.length) {
+    const codes = row?.licenseReconciled === true || row?.licenseRuleStamp || row?.license_rule_stamp
+      ? source.codes
+      : evaluateLicensePolicy({ ...row, sourceCodes:source.codes }, rules).includedCodes;
+    const { codePointMap } = cachedMaps || buildLicenseConfigMaps(license);
+    const points = codes.reduce((sum, code) => sum + (codePointMap.get(code) ?? Number(license.defaultPoints || 0)), 0);
+    return { points, counted:codes.length, kind:'codes' };
+  }
+  const counted = source.directCount > 0 ? source.directCount : 0;
+  return { points:counted * Number(license.defaultPoints || 0), counted, kind:counted ? 'directCount' : null };
+}
+
 export function computeKPI(row, rulesInput, cachedMaps) {
   const rules = rulesInput && rulesInput.groups ? rulesInput : DEFAULT_RULES;
   const code = norm(row?.loaiHinh || row?.loai_hinh);
@@ -217,30 +235,7 @@ export function computeKPI(row, rulesInput, cachedMaps) {
     point += computeGroupItemPoints(items, group);
   }
 
-  const licenseConfig = rules?.license || {};
-  const { excludeCodes, codePointMap, agencyMap } = cachedMaps || buildLicenseConfigMaps(licenseConfig);
-  const source = resolveLicenseSource(row);
-  const agencyText = row?.agency || row?.dai_ly || row?.hqAgency || row?.agent;
-  const agencyExcluded = new Set();
-  for (const agencyKey of [agencyText, ...splitAgencyList(agencyText)]) {
-    for (const codeValue of agencyMap.get(norm(agencyKey)) || []) agencyExcluded.add(codeValue);
-  }
-
-  let licensePoints = 0;
-  // Stamped rows are trusted: row.licenseCodes already holds the included codes only,
-  // so the current rule exclusions are not applied again.
-  const stampedRow = row?.licenseReconciled === true;
-  if (source.codes.length) {
-    for (const codeValue of source.codes) {
-      if (!stampedRow && (excludeCodes.has(codeValue) || agencyExcluded.has(codeValue))) continue;
-      const points = codePointMap.get(codeValue) ?? Number(licenseConfig.defaultPoints || 0);
-      licensePoints += Number(points || 0);
-    }
-  } else if (Number.isFinite(source.directCount) && source.directCount > 0) {
-    licensePoints += source.directCount * Number(licenseConfig.defaultPoints || 0);
-  }
-
-  point += licensePoints;
+  point += scoreLicenses(row, rules, cachedMaps).points;
 
   const coBonus = rules?.bonuses?.co;
   if (coBonus?.enabled) {

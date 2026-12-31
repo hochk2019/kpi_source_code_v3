@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { KpiRulesService } from '../../server-v4/src/modules/kpi-rules/kpiRulesService.ts';
 import { createMemoryKpiRulesStore } from '../helpers/kpiRulesMemoryStore.js';
+import { LicenseReconcileService } from '../../server-v4/src/modules/declarations/licenseReconcileService.ts';
 
 // v4-save-paths 6.7: thao tác ghi bộ quy tắc qua một giao dịch của store; không còn bản sao trong bộ nhớ của service.
 const actor = (username, role, permissions) => ({ username, role, name: username, permissions, memberId: null, memberName: null, teamId: null, teamName: null });
@@ -17,6 +18,43 @@ function setup(options) {
 }
 
 describe('KpiRulesService ghi bộ quy tắc', () => {
+  const exception = { taxCode:'2300284356', codes:['XJ02'], scope:'direct', action:'exclude', from:'2026-01-01', reason:'Khách tự xin' };
+  it('chặn ngoại lệ trùng ở mọi đường ghi, không tạo lịch sử', async () => {
+    const { service, store } = setup();
+    const invalid = set('rule-v2','Bộ lỗi',{ license:{ exceptions:[exception,exception] } });
+    for (const run of [
+      () => service.saveRuleSet(ADMIN,'rule-v2',{ruleSet:invalid,action:'import'}),
+      () => service.createRuleSet(ADMIN,{ruleSet:{...invalid,id:'new'}}),
+      () => service.restoreCollection(ADMIN,{collection:{activeId:invalid.id,sets:[invalid]}}),
+    ]) await expect(run()).rejects.toMatchObject({ statusCode:400, code:'invalid_license_exception' });
+    expect(store.state.collection).toEqual(seed());
+  });
+
+  it('đòi xem trước đúng kỳ, đúng người và đúng số liệu trước khi ghi hồi tố', async () => {
+    const { store } = setup();
+    const draft = set('rule-v2','Bộ mới',{license:{exceptions:[exception]},applyFrom:'2026-01-01'});
+    const body = {ruleSet:draft,effectiveFrom:draft.applyFrom,confirmLicenseHistory:true};
+    let previewToken = 'v1';
+    const preview = async ruleSet => new LicenseReconcileService({
+      readCandidates: async () => [{id:'t1',row_version:previewToken,tax_code:exception.taxCode,
+        source_codes:['XJ02'], excluded_codes:[],license_count:1,declared_at:'2026-01-15',payer_decision:{state:'direct'}}]
+    },{load:async()=>({ruleSet,stamp:'draft',applyFrom:ruleSet.applyFrom})})
+      .preview({kind:'from',from:ruleSet.applyFrom},{mode:'rule_change'});
+    const service = new KpiRulesService({},store,undefined,()=>new Date('2026-12-31T00:00:00Z'),preview);
+    const save = extras => service.saveRuleSet(ADMIN,'rule-v2',{...body,...extras});
+    const error = {statusCode:409,code:'license_history_confirmation'};
+    await expect(save({})).rejects.toMatchObject(error);
+    const {historyToken} = await service.previewLicenses(ADMIN,draft,preview);
+    await expect(save({historyToken,confirmLicenseHistory:false})).rejects.toMatchObject(error);
+    await expect(save({historyToken,effectiveFrom:'2026-01-02'})).rejects.toMatchObject(error);
+    previewToken = 'v2';
+    await expect(save({historyToken})).rejects.toMatchObject(error);
+    expect(store.state.history).toHaveLength(0);
+    const latest = await service.previewLicenses(ADMIN,draft,preview);
+    const result = await save({historyToken: latest.historyToken});
+    expect(result.ruleSet.license.exceptions).toEqual([exception]);
+    await expect(service.activateRuleSet(ADMIN,'rule-x',{effectiveFrom:draft.applyFrom})).rejects.toMatchObject(error);
+  });
   it('không có quyền: 403, không mở giao dịch', async () => {
     const { service, store } = setup();
     const forbidden = { statusCode: 403, code: 'forbidden', message: 'Bạn không có quyền quản lý bộ quy tắc KPI.' };

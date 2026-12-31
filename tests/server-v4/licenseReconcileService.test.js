@@ -80,6 +80,7 @@ describe('LicenseReconcileService.preview', () => {
       ruleStamp: 'r@2',
       ruleSetName: 'Bộ quy tắc thử',
       failed: null,
+      licenseImpact: expect.objectContaining({ pending: 0, after: 900 }),
     });
     expect(result.willChange).toBe(300);
     expect(result.sample).toHaveLength(200);

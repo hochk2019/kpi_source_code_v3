@@ -23,6 +23,7 @@ import { deriveCOStatus, parseCoLineCount } from "../../packages/domain/src/co.j
 import { excelSerialToIsoDate } from "../../packages/domain/src/excelSerialDate.js";
 
 import { splitAgencyList } from "../../packages/domain/src/agencyLabel.js";
+import { evaluateLicensePolicy } from "../../packages/domain/src/licensePolicy.js";
 
 
 
@@ -508,9 +509,11 @@ export function mapRow(row, opts = {}) {
 
 
 
-  const excludedCodes = uniqueCodes.filter((code) => combinedExcludeSet.has(code));
-
-  const effectiveCodes = uniqueCodes.filter((code) => !combinedExcludeSet.has(code));
+  const policy = evaluateLicensePolicy({
+    ...row, mst, date: dateISO, so_tk, so_tk_full, agency, sourceCodes: uniqueCodes,
+  }, { license: { ...ruleLicenseConfig, exclude: { codes: [...excludeSet], agencies: ruleAgencyExclude } } });
+  const excludedCodes = [...policy.excludedCodes, ...policy.pendingCodes];
+  const effectiveCodes = policy.includedCodes;
 
 
 
@@ -585,6 +588,7 @@ export function mapRow(row, opts = {}) {
     licenseSourceCodes: uniqueCodes,
 
     licenseExcludedCodes: excludedCodes,
+    ...(policy.pendingCodes.length ? { licensePendingCodes: policy.pendingCodes } : {}),
 
     co_line_count,
 

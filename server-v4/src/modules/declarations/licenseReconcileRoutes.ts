@@ -35,6 +35,7 @@ const reconcilePreviewBodySchema = z
     to: optionalDateSchema,
     keys: z.array(z.string().trim().min(1)).max(MAX_RECONCILE_KEYS).optional(),
     includeManual: z.boolean().optional(),
+    mode: z.enum(['period', 'backfill']).optional(),
   })
   // Hoặc khoảng ngày, hoặc danh sách khóa; khoảng ngày phải xuôi chiều.
   .refine((body) => !(body.keys?.length && (body.from || body.to)))
@@ -43,7 +44,7 @@ const reconcilePreviewBodySchema = z
 const reconcileApplyBodySchema = reconcilePreviewBodySchema.and(
   z.object({
     expectedWillChange: z.number().int().nonnegative(),
-    mode: z.enum(['period', 'backfill']).optional(),
+    previewToken: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   }),
 );
 
@@ -67,10 +68,13 @@ class LicenseReconcileController extends BaseController {
 
   async preview(req: Request, res: Response): Promise<void> {
     try {
-      await this.requireEditor(req);
+      const account = await this.requireEditor(req);
       const service = this.requireService();
       const body = this.parseBody(reconcilePreviewBodySchema, req.body);
-      const result = await service.preview(toScope(body), { mode: defaultMode(body), includeManual: body.includeManual });
+      if (body.mode === 'backfill' && !account.permissions.dataOverride && !account.permissions.accountManage) {
+        throw new DeclarationsHttpError(403, 'forbidden', 'Chỉ quản trị viên được đối chiếu toàn bộ dữ liệu.');
+      }
+      const result = await service.preview(toScope(body), { mode: body.mode ?? defaultMode(body), includeManual: body.includeManual });
       res.json({ ok: true, ...result });
     } catch (error) {
       this.handleReconcileError(error, res, 'preview license reconcile');
@@ -89,6 +93,7 @@ class LicenseReconcileController extends BaseController {
         mode: body.mode ?? defaultMode(body),
         includeManual: body.includeManual,
         expectedWillChange: body.expectedWillChange,
+        previewToken: body.previewToken,
         actor: account.username,
       });
       res.json({ ok: true, summary });

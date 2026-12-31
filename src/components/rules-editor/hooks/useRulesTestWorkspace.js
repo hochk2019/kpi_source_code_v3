@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 
 import { computeKPI } from "@/lib/rules.js";
+import { evaluateStoredLicenses, previewLicenseRow } from "../../../../packages/domain/src/licensePolicy.js";
+import { vietnamYmd } from "../../../../packages/domain/src/ruleTimeline.js";
 import { breakdownScore } from "@/components/rules-editor/model/ruleScoreBreakdown.js";
-import { RULE_TEST_WORKSPACE as COPY } from "@/components/rules-editor/rulesEditorCopy.js";
+import { formatYmdDate, RULE_TEST_WORKSPACE as COPY } from "@/components/rules-editor/rulesEditorCopy.js";
 
 const MAX_DECLARATION_OPTIONS = 50;
 
@@ -21,13 +23,14 @@ export default function useRulesTestWorkspace({
   const effectiveSavedRule = savedRule || rule;
 
   const testList = useMemo(() => {
-    return data.map((row, index) => {
-      const soTkRaw = row?.so_tk ?? row?.soToKhai ?? row?.soTK ?? row?.so_to_khai ?? "";
-      const soTk = soTkRaw ? String(soTkRaw).trim() : "";
-      const date = row?.date || row?.ngay || "";
+    return data.map((row) => {
+      const soTkRaw = row?.so_tk_full || row?.so_tk || row?.soToKhai || row?.soTK || row?.so_to_khai || "";
+      const number = String(soTkRaw).trim();
+      const branch = String(row?.branch_code ?? row?.nhanh ?? "");
+      const soTk = /^\d{11}$/.test(number) && /^\d$/.test(branch) ? number + branch : number;
 
       return {
-        key: `${index}-${soTk}-${date}`,
+        key: row?.declaration_id || soTk,
         soTk,
         row,
       };
@@ -42,38 +45,34 @@ export default function useRulesTestWorkspace({
       const row = item.row;
       const company = row?.cong_ty || row?.company || row?.customer || "";
       const loai = row?.loai_hinh || row?.loaiHinh || "";
-      const mst = row?.mst || "";
-      const hint = [company, loai].filter(Boolean).join(" · ");
+      const mst = row?.tax_code || row?.mst || "";
+      const date = row?.date || row?.ngay;
+      const hint = [company, mst, date && formatYmdDate(date), loai].filter(Boolean).join(" · ");
       options.push({
-        value: item.soTk,
+        value: item.key,
+        label: item.soTk,
         hint,
-        keywords: [item.soTk, company, loai, mst].filter(Boolean).join(" "),
+        keywords: [item.soTk, company, loai, mst].filter(Boolean),
       });
       if (options.length >= MAX_DECLARATION_OPTIONS) break;
     }
     return options;
   }, [testList]);
 
-  const [pickedKey, setPickedKey] = useState("");
-
-  const handlePickDeclaration = (soTk) => {
-    const entry = testList.find((item) => item.soTk === soTk);
-    setPickedKey(entry ? entry.key : "");
-  };
-
-  const pickedEntry = useMemo(
-    () => testList.find((item) => item.key === pickedKey) || null,
-    [testList, pickedKey]
-  );
+  const [pickedEntry, setPickedEntry] = useState(null);
+  const handlePickDeclaration = key => setPickedEntry(testList.find(item => item.key === key) || null);
 
   const pickedRow = pickedEntry?.row || null;
 
   const breakdownPicked = useMemo(() => {
     if (!pickedRow) return null;
     const savedForRow = resolveSavedRule ? resolveSavedRule(pickedRow) : effectiveSavedRule;
+    const draftRow = previewLicenseRow(pickedRow, rule);
+    const manual = pickedRow.licenseRuleStamp === "manual" || pickedRow.licenseManualCount != null;
     return {
       saved: breakdownScore(pickedRow, savedForRow, computeKPI),
-      draft: breakdownScore(pickedRow, rule, computeKPI),
+      draft: breakdownScore(draftRow, rule, computeKPI),
+      manual, licenseDecisions: manual ? [] : evaluateStoredLicenses(draftRow, rule).decisions,
     };
   }, [pickedRow, effectiveSavedRule, rule, resolveSavedRule]);
 
@@ -81,6 +80,19 @@ export default function useRulesTestWorkspace({
   const [manualItems, setManualItems] = useState(10);
   const [manualLicenses, setManualLicenses] = useState("ZB02,ZB03");
   const [manualAgency, setManualAgency] = useState("G&B");
+  const [identity, setIdentity] = useState(() => ({
+    tax_code: "", so_tk_full: "", date: vietnamYmd(new Date()), payerState: "agency", payerTaxCode: "",
+  }));
+  const changeIdentity = patch => setIdentity(previous => ({ ...previous, ...patch }));
+  const tryException = row => {
+    setManualAgency(row.agencyName || "");
+    setManualLicenses(row.codes.join(", "));
+    setIdentity({
+      tax_code: row.taxCode, so_tk_full: row.declarationNo || "", date: row.from,
+      payerState: row.scope === "agency" ? "agency" : row.scope === "direct" ? "direct" : "pending",
+      payerTaxCode: row.agencyTaxCode || "",
+    });
+  };
   const [manualHasCO, setManualHasCO] = useState(true);
   const [manualCoLines, setManualCoLines] = useState(0);
 
@@ -96,18 +108,22 @@ export default function useRulesTestWorkspace({
     return {
       loaiHinh: manualType,
       num_items: Number(manualItems || 0),
-      licenseCodes: codes,
-      agency: manualAgency,
+      ...identity,
+      licenseCodes: [...new Set(codes)],
+      licenseSourceCodes: [...new Set(codes)],
+      agency: identity.payerState === "agency" ? manualAgency : "",
+      payerTaxCode: identity.payerState === "agency" ? identity.payerTaxCode : "",
       has_co: hasCOFlag,
       co: hasCOFlag ? "Có" : "",
       co_line_count: coLines,
     };
-  }, [manualAgency, manualCoLines, manualHasCO, manualItems, manualLicenses, manualType]);
+  }, [identity, manualAgency, manualCoLines, manualHasCO, manualItems, manualLicenses, manualType]);
 
   const breakdownManual = useMemo(
     () => ({
       saved: breakdownScore(manualRow, resolveSavedRule ? resolveSavedRule(manualRow) : effectiveSavedRule, computeKPI),
       draft: breakdownScore(manualRow, rule, computeKPI),
+      licenseDecisions: evaluateStoredLicenses(manualRow, rule).decisions,
     }),
     [manualRow, effectiveSavedRule, rule, resolveSavedRule]
   );
@@ -119,6 +135,9 @@ export default function useRulesTestWorkspace({
 
   return {
     breakdownManual,
+    identity,
+    changeIdentity,
+    tryException,
     breakdownPicked,
     loading,
     loadError: error,
@@ -132,7 +151,8 @@ export default function useRulesTestWorkspace({
     manualLicenses,
     manualRow,
     manualType,
-    pickedKey,
+    pickedKey: pickedEntry?.key || "",
+    pickedLabel: pickedEntry?.soTk || "",
     pickedRow,
     setManualAgency,
     setManualCoLines,

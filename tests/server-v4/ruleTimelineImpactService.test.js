@@ -42,6 +42,15 @@ const ROW_AFTER = {
 };
 
 describe('simulateRuleTimelineImpact · setDefault (K04)', () => {
+  it('người chỉ đếm tờ không được cộng điểm khi xem trước ngoại lệ',async()=>{
+    const base = constantRule('a','A',1);
+    const draftRule = {...base,license:{defaultPoints:2,exceptions:[{taxCode:'0104498189',scope:'all',action:'include',codes:['CZ02'],from:'2026-01-01',reason:'Golden xin'}]}};
+    const repos=mockRepos({rows:[{...ROW_AFTER,mst:'0104498189',licenseSourceCodes:['CZ02'],licenseCodes:[],licenseReconciled:true}],
+      collection:{activeId:'a',sets:[base],timeline:[]}});
+    const result=await simulateRuleTimelineImpact(repos.declarationsRepository,repos.rulesRepository,
+      {draftRule,effectiveFrom:'2026-01-01'},{teams:[{id:'m',kind:'management',name:'Quản lý',members:[{id:'l',name:'Lan'}]}]});
+    expect(result.impact).toMatchObject({totalBefore:0,totalAfter:0,byTeam:[{team:'Quản lý',diff:0}]});
+  });
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'));

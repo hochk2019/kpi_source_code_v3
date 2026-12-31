@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import LicensePreviewCodes from "../LicensePreviewCodes.jsx";
 
 const UNSELECTED = "__unselected__";
 const pointFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
@@ -48,6 +49,7 @@ function AgencyPreview({ preview }) {
                         Giấy phép tính điểm {item.beforeLicenses} → {item.afterLicenses}
                       </p>
                     )}
+                    <LicensePreviewCodes item={item} />
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                     {points(item.before)} → {points(item.after)}
@@ -149,6 +151,7 @@ export default function AgencyEditDialog({ ids, mode, api, onClose, onApplied })
               {catalog === null ? (error ? "Chưa tải được danh mục" : "Đang tải đại lý…") : "Chọn đại lý…"}
             </option>
             <option value="">Bỏ gán đại lý</option>
+            <option value="direct">Khách trực tiếp thuê Golden</option>
             {(catalog ?? []).map((item) => (
               <option key={item.key} value={item.key}>{item.name} · {item.taxCode || "Chưa có MST"}</option>
             ))}

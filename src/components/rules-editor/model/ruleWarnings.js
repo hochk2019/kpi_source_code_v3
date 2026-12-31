@@ -5,6 +5,7 @@
 // không truyền thì không cảnh báo agency_unknown (tương thích D1).
 
 import { normalizeAgencyKey } from "../../../../packages/domain/src/licenseSummary.js";
+import { validateLicenseExceptions } from "../../../../packages/domain/src/licensePolicy.js";
 
 function joinVietnameseList(items) {
   if (items.length <= 2) return items.join(" và ");
@@ -43,6 +44,7 @@ export function findRuleWarnings(rule, systemAgencyKeys) {
   }
 
   const license = rule?.license || {};
+  for (const message of validateLicenseExceptions(license)) warnings.push({ kind: "license_exception", message });
   const excludedCodes = new Set(license.exclude?.codes || []);
   for (const entry of license.codePoints || []) {
     if (excludedCodes.has(entry.code)) {

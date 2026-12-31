@@ -42,8 +42,7 @@ describe("RuleLicenseSection", () => {
 
   it("đổi mã loại trừ gọi handleLicenseChange với danh sách mới và giữ đại lý", () => {
     const props = renderSection();
-    // Có hai CodeMultiSelect cùng nhãn "1 mã đã chọn" (mã loại trừ và mã của đại lý) — ô đầu là mã loại trừ.
-    fireEvent.click(screen.getAllByRole("button", { name: /1 mã đã chọn/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Mã loại trừ chung" }));
     const matches = screen.getAllByText("ZN02");
     fireEvent.click(matches[0]);
     expect(props.onLicenseChange).toHaveBeenCalled();
@@ -108,7 +107,8 @@ describe("RuleLicenseSection", () => {
         exclude: { codes: ["ZN02", "HDGC"], agencies: [{ agency: "G&B", codes: ["ZN02", "HDGC"] }] },
       },
     });
-    const [excludedTrigger, agencyTrigger] = screen.getAllByRole("button", { name: "2 mã đã chọn" });
+    const excludedTrigger = screen.getByRole("button", { name: "Mã loại trừ chung" });
+    const agencyTrigger = screen.getByRole("button", { name: "ZN02, HDGC" });
     act(() => excludedTrigger.focus());
     expect((await screen.findByRole("tooltip")).textContent).toBe("Mã bị loại trừ: ZN02, HDGC");
     act(() => agencyTrigger.focus());
@@ -117,7 +117,7 @@ describe("RuleLicenseSection", () => {
 
   it("D8b: chưa chọn mã nào thì không có tooltip danh sách", async () => {
     renderSection({ licenseConfig: { ...LICENSE_CONFIG, exclude: { codes: [], agencies: [] } } });
-    act(() => screen.getByRole("button", { name: "Chọn giấy phép" }).focus());
+    act(() => screen.getByRole("button", { name: "Mã loại trừ chung" }).focus());
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });

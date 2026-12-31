@@ -55,6 +55,7 @@ describe("server-v4 POST /declarations/reconcile/preview", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       ok: true,
+      previewToken: expect.stringMatching(/^[0-9a-f]{64}$/),
       summary: {
         checked: 2,
         changed: 1,
@@ -66,6 +67,11 @@ describe("server-v4 POST /declarations/reconcile/preview", () => {
         alreadyCurrent: 1,
         ruleStamp: STAMP,
         ruleSetName: "Bộ quy tắc thử",
+        licenseImpact: {
+          before: 2, after: 2, delta: 0, pending: 0,
+          byStaff: [{ name: "Chưa gán", before: 2, after: 2, delta: 0 }],
+          byTeam: [{ name: "Chưa gán", before: 2, after: 2, delta: 0 }],
+        },
         failed: null,
       },
       sample: [
@@ -73,7 +79,10 @@ describe("server-v4 POST /declarations/reconcile/preview", () => {
           id: "d-1",
           key: "999000000011_",
           declaration_no: "999000000011",
+          declarationNo: "999000000011",
           declared_at: "2026-11-05",
+          staff: "Chưa gán", team: "Chưa gán", taxCode: "0999000021",
+          beforePoints: 1, afterPoints: 1, sourceCodes: ["ZZT1", "ZZT2"], includedCodes: ["ZZT2"], pendingCodes: [],
           beforeExcluded: [],
           afterExcluded: ["ZZT1"],
           beforeCount: 2,
@@ -88,6 +97,19 @@ describe("server-v4 POST /declarations/reconcile/preview", () => {
     });
     expect(store.readCandidates.mock.calls[0][0]).toEqual({ kind: "range", from: "2026-11-01", to: "2026-11-30" });
     expect(store.applyChanges).not.toHaveBeenCalled();
+  });
+
+  it("xem trước theo quyền ghi tờ đã rà soát, từ chối dùng lại xác nhận cho phạm vi khác", async () => {
+    const { app, store } = createApp();
+    const body = { mode: "backfill" };
+    expect((await request(app).post(PREVIEW).set(headers("editor")).send(body)).status).toBe(403);
+    const preview = await request(app).post(PREVIEW).set(headers("admin")).send(body);
+    expect(preview.status).toBe(200);
+    const confirm = { ...body, expectedWillChange: preview.body.willChange, previewToken: preview.body.previewToken };
+    const stale = await request(app).post(APPLY).set(headers("admin")).send({ ...confirm, mode: "period" });
+    expect(stale.status).toBe(409);
+    expect(store.applyChanges).not.toHaveBeenCalled();
+    expect((await request(app).post(APPLY).set(headers("admin")).send(confirm)).status).toBe(200);
   });
 
   it("body rỗng: mọi tờ khai (from/to null); chuỗi ngày rỗng cũng coi như bỏ trống", async () => {

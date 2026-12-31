@@ -1,33 +1,24 @@
-import { fetchWithAuth } from "../auth/localAuth.js";
 import { API_V4_ROUTES } from "./apiRoutes.js";
-
-function readData(payload) {
-  if (!payload || typeof payload !== "object") {
-    return null;
-  }
-  return Object.prototype.hasOwnProperty.call(payload, "data") ? payload.data : payload;
-}
+import { requestV4Json } from "./v4WriteRequest.js";
 
 export async function fetchRuleEditorCatalog() {
-  const payload = await fetchWithAuth(API_V4_ROUTES.rules.editorCatalog);
-  return readData(payload) || {};
+  return (await requestV4Json("GET", API_V4_ROUTES.rules.editorCatalog)) || {};
 }
 
-export async function fetchRuleEditorTestDeclarations(limit = 50) {
-  const payload = await fetchWithAuth(
-    `${API_V4_ROUTES.rules.testDeclarations}?limit=${encodeURIComponent(limit)}`
+export async function fetchRuleEditorTestDeclarations(limit = 50, search = "") {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (search) query.set("q", search);
+  const data = await requestV4Json(
+    "GET",
+    `${API_V4_ROUTES.rules.testDeclarations}?${query}`
   );
-  const data = readData(payload);
   return Array.isArray(data?.rows) ? data.rows : [];
 }
 
 export async function simulateRuleImpactOnServer({ draftRule, baselineRuleId } = {}) {
-  const payload = await fetchWithAuth(API_V4_ROUTES.rules.ruleImpactSimulate, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ draftRule: draftRule ?? null, baselineRuleId }),
+  return requestV4Json("POST", API_V4_ROUTES.rules.ruleImpactSimulate, {
+    draftRule: draftRule ?? null, baselineRuleId,
   });
-  return readData(payload);
 }
 
 export async function simulateRuleTimelineImpactOnServer({
@@ -36,10 +27,7 @@ export async function simulateRuleTimelineImpactOnServer({
   draftRule,
   collectionActiveId,
 } = {}) {
-  const payload = await fetchWithAuth(API_V4_ROUTES.rules.ruleTimelineImpact, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ effectiveFrom, impactMode, draftRule, collectionActiveId }),
+  return requestV4Json("POST", API_V4_ROUTES.rules.ruleTimelineImpact, {
+    effectiveFrom, impactMode, draftRule, collectionActiveId,
   });
-  return readData(payload);
 }

@@ -47,11 +47,11 @@ export const RULE_GROUPS_TABLE = {
 export const RULE_LICENSE_SECTION = {
   title: "Giấy phép",
   defaultPoints: "Điểm mặc định",
-  excludedCodes: "Các mã giấy phép bị loại trừ",
+  excludedCodes: "Mã loại trừ chung",
   excludedCodesTooltip: "Mã bị loại trừ",
   hintDefaultPoints: "Điểm cho mỗi mã giấy phép được tính; không áp dụng cho mã có điểm riêng hoặc mã bị loại trừ.",
   hintCodePoints: "Điểm riêng của mã này, thay cho điểm mặc định.",
-  countLine: (n) => `${n} tờ khai đang có mã bị loại trừ`,
+  countLine: (n) => `${n.toLocaleString("vi-VN")} tờ khai đang có mã bị loại trừ`,
   viewLink: "Xem trong Tờ khai",
 };
 
@@ -216,7 +216,7 @@ export const RULE_TEST_WORKSPACE = {
   pickedTitle: "Thử với tờ khai đã lưu",
   manualTitle: "Thử nhập tay",
   pickPlaceholder: "Chọn tờ khai",
-  pickSearch: "Nhập số tờ khai hoặc công ty",
+  pickSearch: "Tìm số tờ khai, MST hoặc tên công ty",
   pickEmpty: "Không tìm thấy tờ khai.",
   pickHeading: "Tờ khai đã lưu",
   colSaved: "Bản đã lưu",

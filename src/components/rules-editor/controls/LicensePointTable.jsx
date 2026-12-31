@@ -46,7 +46,7 @@ export default function LicensePointTable({
 
   return (
     <div className="space-y-2">
-      <div className="font-medium">Điểm theo mã</div>
+      <h3 className="text-sm font-semibold">Điểm theo mã</h3>
       {entries.length === 0 && disabled ? (
         <div className="text-sm text-ds-text-secondary">
           Không có cấu hình riêng cho mã giấy phép.

@@ -8,10 +8,11 @@ export interface LicenseReconcileResult {
   sourceCodes: string[];
   includedCodes: string[];
   excludedCodes: string[];
+  pendingCodes?: string[];
 }
 
 export function reconcileLicenseCodes(
-  input: { sourceCodes?: unknown; agencyText?: unknown },
+  input: { sourceCodes?: unknown; agencyText?: unknown; [key: string]: unknown },
   ruleSet: Record<string, unknown> | null | undefined,
 ): LicenseReconcileResult;
 

@@ -3,6 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import { createLicenseReconcileApi } from "@/components/dataImporter/reconcile/licenseReconcileApi.js";
 
 describe("licenseReconcileApi", () => {
+  it("gửi mã xác nhận đúng lượt xem trước kể cả khi số tờ thay đổi bằng nhau", async () => {
+    const request = vi.fn().mockResolvedValue({ ok: true });
+    const api = createLicenseReconcileApi({ request });
+    const input = { keys: ["30933642290_"], expectedWillChange: 1, previewToken: "stored-preview" };
+    await api.applyReconcile(input);
+    expect(request).toHaveBeenCalledWith("POST", "/api/v4/declarations/reconcile", input);
+  });
+
   it("previewReconcile gọi POST đúng URL với khoảng ngày", async () => {
     const request = vi.fn().mockResolvedValue({ ok: true, willChange: 0 });
     const api = createLicenseReconcileApi({ request });

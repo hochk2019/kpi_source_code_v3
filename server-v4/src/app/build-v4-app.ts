@@ -492,14 +492,15 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
       let licenseReconcile;
       if (persistence.licenseReconcileStore) {
         const reconcileStore = persistence.licenseReconcileStore;
-        const reconcileService = new LicenseReconcileService(reconcileStore, createImportLicenseRules(persistence.kpiRulesReader));
+        const rules = createImportLicenseRules(persistence.kpiRulesReader);
+        const reconcileService = new LicenseReconcileService(reconcileStore, rules, undefined, persistence.teamsReader);
         licenseReconcile = {
           afterActiveRuleChange: (input: { actor: string }) => reconcileService.reconcileForRuleChange(input),
           previewDraftRuleSet: async (draft: KpiRuleSet) => {
             const applyFrom = typeof draft?.applyFrom === 'string' ? draft.applyFrom : '';
             const draftService = new LicenseReconcileService(reconcileStore, {
-              load: async () => ({ ruleSet: draft, stamp: 'draft', applyFrom }),
-            });
+              load: async () => ({ ruleSet: draft, stamp: 'draft', applyFrom, baseline: await rules.load() ?? undefined }),
+            }, undefined, persistence.teamsReader);
             return draftService.preview({ kind: 'from', from: applyFrom || null }, { mode: 'rule_change' });
           },
         };
@@ -514,6 +515,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
         persistence.typeCodeCountsSource,
         persistence.ruleEditorCatalogSource,
         persistence.declarationsReader,
+        persistence.teamsReader,
       );
       app.use(domainModule.basePath, kpiRulesRouter);
       // Legacy alias: frontend calls /api/v4/rules/history (basePath mismatch)
@@ -707,7 +709,7 @@ export function buildV4App(input?: readonly DomainModule[] | BuildV4AppOptions):
   }
 
   app.use('/api/v4/mst-roles', buildMstRolesRouter(
-    declarationsPagePool, persistence.authStore, createImportLicenseRules(persistence.kpiRulesReader), persistence.teamsReader,
+    declarationsPagePool, persistence.authStore, { ...createImportLicenseRules(persistence.kpiRulesReader), teams: persistence.teamsReader }, persistence.teamsReader,
   ));
 
   // --- API Contract: 404 catch-all and error formatter (must be last) ---

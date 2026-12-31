@@ -383,7 +383,7 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     expect(result.current.effectiveDateDialog.open).toBe(true);
     await act(async () => { await result.current.confirmEffectiveDateDialog("2026-12-20"); });
 
-    expect(toast.success).toHaveBeenCalledWith("Đã khôi phục phiên bản 7 của Rule v2.");
+    expect(toast.success).toHaveBeenCalledWith("Đã khôi phục phiên bản 7 của Rule v2.", { prefix: false });
     expect(String(toast.success.mock.calls[0][0])).not.toContain("undefined");
     expect(result.current.restoringId).toBe("");
   });
@@ -400,7 +400,7 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     // đổi có chủ đích (C3 design 6.3): import vào bộ đang áp dụng hỏi ngày áp dụng trước khi ghi.
     await waitFor(() => expect(result.current.effectiveDateDialog.open).toBe(true));
     await act(async () => { await result.current.confirmEffectiveDateDialog("2026-12-20"); });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã import và áp dụng dữ liệu cho bộ quy tắc hiện tại."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã import và áp dụng dữ liệu cho bộ quy tắc hiện tại.", { prefix: false }));
     expect(saveRules).toHaveBeenCalledWith(
       expect.objectContaining({ id: "rule-v2", name: "Tên trong file" }),
       expect.objectContaining({ actor: "admin", action: "import", effectiveFrom: "2026-12-20" })
@@ -436,7 +436,7 @@ describe("useRulesEditorWorkflow chờ máy chủ khi ghi (v4-save-paths 6.15)",
     act(() => result.current.importAllRules(fileEvent(JSON.stringify(restored))));
     await waitFor(() => expect(result.current.effectiveDateDialog.open).toBe(true));
     await act(async () => { await result.current.confirmEffectiveDateDialog("2026-12-20"); });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã khôi phục toàn bộ bộ quy tắc từ file sao lưu."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Đã khôi phục toàn bộ bộ quy tắc từ file sao lưu.", { prefix: false }));
     expect(result.current.collection.activeId).toBe("rule-x");
   });
 
