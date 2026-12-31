@@ -88,6 +88,15 @@ describe('D1 — AdminPage: muc theo quyen (design 2.1, 2.4)', () => {
     await waitFor(() => expect(viewParam()).toBe('log'));
     expect(screen.getByRole('tab', { name: 'Nhật ký' }).getAttribute('aria-selected')).toBe('true');
   });
+
+  it('chuyển sang Nhật ký bằng phím mũi tên và cập nhật địa chỉ', async () => {
+    render(<AdminPage currentUser={user({ auditView: true, dataHealthView: true })} authResolved />);
+    screen.getByRole('tab', { name: 'Tình trạng hệ thống' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(viewParam()).toBe('log'));
+    expect(screen.getByRole('tab', { name: 'Nhật ký', selected: true })).toHaveFocus();
+    expect(screen.getByRole('tabpanel', { name: 'Nhật ký' })).toBeVisible();
+  });
 });
 
 describe('D1 — AdminPage: mo link sau luc phien chua tai xong (design 2.3)', () => {

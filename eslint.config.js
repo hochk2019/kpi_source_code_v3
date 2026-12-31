@@ -16,12 +16,7 @@ const linebreakRule = "off";
 
 export default [
   {
-    ignores: [
-      "dist",
-      ".codex_tmp/**",
-      "vite.config.js.timestamp-*",
-      "*.timestamp-*.mjs",
-    ],
+    ignores: ["dist", ".codex_tmp/**", "vite.config.js.timestamp-*", "*.timestamp-*.mjs"],
   },
 
   {

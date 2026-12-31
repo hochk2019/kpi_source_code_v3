@@ -1,6 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { cn } from '@/lib/utils';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { AuthAccountView } from '@/types/index.js';
 import { resolveAdminView, resolveAdminViews } from './adminAccess.js';
 import { FRAME } from './adminCopy.js';
@@ -84,22 +85,26 @@ export default function AdminPage({
   }
 
   const ViewComponent = VIEW_COMPONENTS[view];
+  const content = (
+    <Suspense fallback={<p className="py-6 text-sm text-ds-text-muted" role="status">{FRAME.loading}</p>}>
+      <ViewComponent currentUser={currentUser} views={views} onOpenView={openView} />
+    </Suspense>
+  );
   return (
-    <div className="flex flex-col gap-4" data-testid="admin-page">
+    <div data-testid="admin-page">
       {views.length > 1 ? (
+        <Tabs value={view} onValueChange={openView} className="gap-4">
         <div className="border-b border-ds-border-subtle">
-          <div className="flex flex-wrap gap-1" role="tablist" aria-label={FRAME.tabListLabel}>
+          <TabsList unstyled className="flex flex-wrap gap-1" aria-label={FRAME.tabListLabel}>
             {views.map((id) => {
               const selected = id === view;
               return (
-                <button
+                <TabsTrigger
                   key={id}
-                  type="button"
-                  role="tab"
+                  value={id}
+                  unstyled
                   id={`admin-tab-${id}`}
-                  aria-selected={selected}
-                  aria-controls="admin-view-panel"
-                  onClick={() => openView(id)}
+                  aria-controls={`admin-view-panel-${id}`}
                   className={cn(
                     'min-h-9 border-b-2 px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ds-accent-ring',
                     selected
@@ -108,30 +113,19 @@ export default function AdminPage({
                   )}
                 >
                   {FRAME.tabs[id as keyof typeof FRAME.tabs]}
-                </button>
+                </TabsTrigger>
               );
             })}
-          </div>
+          </TabsList>
         </div>
-      ) : null}
-      <section
-        id="admin-view-panel"
-        role={views.length > 1 ? 'tabpanel' : undefined}
-        aria-labelledby={views.length > 1 ? `admin-tab-${view}` : undefined}
-        data-testid={`admin-view-${view}`}
-      >
-        {ViewComponent ? (
-          <Suspense
-            fallback={
-              <p className="py-6 text-sm text-ds-text-muted" role="status">
-                {FRAME.loading}
-              </p>
-            }
-          >
-            <ViewComponent currentUser={currentUser} views={views} onOpenView={openView} />
-          </Suspense>
-        ) : null}
-      </section>
+        {views.map(id => (
+          <TabsContent key={id} value={id} id={`admin-view-panel-${id}`} aria-labelledby={`admin-tab-${id}`}
+            data-testid={id === view ? `admin-view-${id}` : undefined} className="focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+            {id === view && content}
+          </TabsContent>
+        ))}
+        </Tabs>
+      ) : <section id="admin-view-panel" data-testid={`admin-view-${view}`}>{content}</section>}
     </div>
   );
 }

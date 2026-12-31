@@ -197,6 +197,58 @@ describe('commit bỏ tờ khai đã xóa khi không khôi phục (lô G)', () =
     expect(result.restored).toBe(0);
   });
 
+  it.each([['', '02'], ['02', '']])('Excel nhận diện bản đã xóa khi nhánh lưu %j và nhánh file %j', async (oldBranch, fileBranch) => {
+    const { fileImportService, repository, store } = createHarness();
+    const originalKey = `${DELETED_A}_${oldBranch}`;
+    repository.listDeletedDeclarationKeys.mockResolvedValue([originalKey]);
+    const rows = [{ ...rawRow(DELETED_A), nhanh: fileBranch }];
+    const preview = await fileImportService.previewFileImport(ACTOR, { rows });
+    expect(preview.summary.restored).toBe(1);
+    expect(preview.rows[0]).toMatchObject({ key: originalKey, nhanh: oldBranch, date: '2026-05-08' });
+    const request = { rows, previewHash: preview.previewHash };
+    expect(await fileImportService.commitFileImport(ACTOR, { ...request, restoreDeleted: false }))
+      .toMatchObject({ deletedSkipped: 1, restored: 0, imported: 0 });
+    expect(sentKeys(store)).toEqual([]);
+    store.commitImportedDeclarations.mockClear();
+    expect(await fileImportService.commitFileImport(ACTOR, { ...request, restoreDeleted: true }))
+      .toMatchObject({ restored: 1, imported: 1 });
+    expect(sentKeys(store)).toEqual([originalKey]);
+    expect(repository.listDeletedDeclarationKeys).not.toHaveBeenCalledWith(expect.anything(), true);
+  });
+
+  it.each([[['01', '02'], ''], [['01'], '02'], [['', '03'], '02']])(
+    'Excel báo đối chiếu khi có các nhánh đã xóa %j và file ghi %j', async (archiveBranches, branch) => {
+      const { fileImportService, repository, store } = createHarness();
+      repository.listDeletedDeclarationKeys.mockResolvedValue(archiveBranches.map(value => `${DELETED_A}_${value}`));
+      const rows = [{ ...rawRow(DELETED_A), nhanh: branch }];
+      const preview = await fileImportService.previewFileImport(ACTOR, { rows });
+      expect(preview.summary).toMatchObject({ invalid: 1, toInsert: 0, restored: 0 });
+      expect(preview.issues).toMatchObject([{ code: 'deleted_branch_conflict', severity: 'error', rowNumber: 1 }]);
+      await fileImportService.commitFileImport(ACTOR, { rows, previewHash: preview.previewHash, restoreDeleted: true });
+      expect(sentKeys(store)).toEqual([]);
+    },
+  );
+
+  it('Excel phải xem lại khi nhánh của bản cần khôi phục thay đổi sau bản xem trước', async () => {
+    const { fileImportService, repository, store } = createHarness();
+    repository.listDeletedDeclarationKeys.mockResolvedValueOnce([DELETED_A + '_']).mockResolvedValueOnce([KEY_A]);
+    const rows = [rawRow(DELETED_A)];
+    const preview = await fileImportService.previewFileImport(ACTOR, { rows });
+    await expect(fileImportService.commitFileImport(ACTOR, { rows, previewHash: preview.previewHash, restoreDeleted: true }))
+      .rejects.toMatchObject({ code: 'preview_stale' });
+    expect(store.commitImportedDeclarations).not.toHaveBeenCalled();
+  });
+
+  it('Excel không gộp hai nhánh nguồn khác nhau vào cùng một tờ đã xóa có nhánh trống', async () => {
+    const { fileImportService, repository, store } = createHarness();
+    repository.listDeletedDeclarationKeys.mockResolvedValue([DELETED_A + '_']);
+    const rows = ['01', '02'].map(nhanh => ({ ...rawRow(DELETED_A), nhanh }));
+    const preview = await fileImportService.previewFileImport(ACTOR, { rows });
+    expect(preview.summary).toMatchObject({ invalid: 2, toInsert: 0, restored: 0 });
+    await fileImportService.commitFileImport(ACTOR, { rows, previewHash: preview.previewHash, restoreDeleted: true });
+    expect(sentKeys(store)).toEqual([]);
+  });
+
   it('G10 — commit dùng ảnh chụp và restoreDeleted false vẫn dùng ảnh chụp, bỏ đúng 2 dòng', async () => {
     const { importService, store, getFetchCount } = createHarness({ withRunner: true });
     const range = { from: '2026-05-01', to: '2026-05-08' };

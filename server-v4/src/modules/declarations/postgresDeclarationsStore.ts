@@ -275,6 +275,7 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
     const restoreKeys = new Set(input.restoreDeletedKeys ?? []);
     await withPgTransaction(this.pool, async (client) => {
       const resolveTarget = await lockImportTargets(client, entries, restoreKeys);
+      const restoredIds = new Set<string>();
       for (const entry of entries) {
         const target = resolveTarget(entry);
         const row = cloneDeclarationRecord(target.record);
@@ -311,6 +312,19 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
         ]);
         if (writtenRow.rowCount === 0) {
           throw new Error('Tờ khai vừa bị xóa trong lúc nhập. Hãy kiểm tra lại dữ liệu trước khi nhập lại.');
+        }
+
+        if (restoreKeys.has(entry.key) && target.id && !restoredIds.has(target.id)) {
+          await client.query(INSERT_DECLARATION_EVENT_SQL, [declarationId, 'restore', JSON.stringify({
+            key: entry.key,
+            so_tk: normalizeImportedText(row.declaration_no ?? row.so_tk),
+            nhanh: normalizeImportedText(row.branch_code ?? row.nhanh ?? row.branch),
+            mst: normalizeImportedText(row.tax_code ?? row.mst),
+            ten_dn: normalizeImportedText(row.company_name ?? row.cong_ty),
+            type: 'restore',
+            reason: input.reason,
+          }), input.actor || 'system', new Date().toISOString()]);
+          restoredIds.add(target.id);
         }
 
         const officeCode = normalizeImportedText(row.customs_office_code ?? row.ma_hq);

@@ -13,8 +13,7 @@ import {
 } from './declarationsImportService.js';
 import type { DeclarationsImportJobService } from './declarationsImportJobService.js';
 import {
-  computeRawRowsHash,
-  readinessHash,
+  computeImportPreviewHash,
   toImportPreviewPayload,
   type ImportPreviewPayload,
 } from './declarationsImportPreviewPayload.js';
@@ -147,11 +146,11 @@ export class DeclarationsFileImportService {
       strictDeclarationNumber: true,
       autoAssignStaff: request.autoAssignStaff,
     });
-    if (request.previewHash && readinessHash(computeRawRowsHash(rows), plan) !== request.previewHash) {
+    if (request.previewHash && computeImportPreviewHash(rows, plan) !== request.previewHash) {
       throw new DeclarationsHttpError(
         409,
         'preview_stale',
-        'Dữ liệu file đã thay đổi kể từ lúc kiểm tra. Vui lòng kiểm tra lại trước khi nhập.',
+        'Dữ liệu file hoặc danh sách tờ cần khôi phục đã thay đổi. Vui lòng kiểm tra lại trước khi nhập.',
       );
     }
 

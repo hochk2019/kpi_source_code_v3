@@ -1,6 +1,7 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import RulesEditor from "@/components/RulesEditor.tsx";
 import * as rulesModule from "@/lib/rules.js";
@@ -179,7 +180,7 @@ describe("RulesEditor", () => {
     const elements = await screen.findAllByText(/Phiên bản \d+/i);
     expect(elements.length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole("button", { name: "Lịch sử phiên bản" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Lịch sử phiên bản" }));
     expect(await screen.findByText(/Bộ lịch sử test/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Làm mới" }));
@@ -239,7 +240,7 @@ describe("RulesEditor", () => {
     );
 
     await screen.findAllByText(/Quy tắc KPI/i);
-    fireEvent.click(screen.getByRole("button", { name: "Lịch sử phiên bản" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Lịch sử phiên bản" }));
 
     expect(await screen.findByText("Bản của bộ đang mở")).toBeInTheDocument();
     expect(screen.queryByText("Bộ khác xa lạ")).not.toBeInTheDocument();
@@ -253,9 +254,11 @@ describe("RulesEditor", () => {
     );
 
     await screen.findAllByText(/Quy tắc KPI/i);
-    expect(screen.getByRole("button", { name: /Bộ quy tắc/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Lịch sử phiên bản" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Thử tính điểm" })).toBeInTheDocument();
+    screen.getByRole("tab", { name: "Bộ quy tắc", selected: true }).focus();
+    expect(screen.getByRole("tab", { name: "Lịch sử phiên bản" })).toBeInTheDocument();
+    await userEvent.keyboard("{End}");
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Thử tính điểm", selected: true })).toHaveFocus());
+    expect(screen.getByRole("tabpanel", { name: "Thử tính điểm" })).toBeVisible();
   });
 
   it("hien ba canh bao cau hinh cua design 7.3 phia tren thanh luu (R6.8)", async () => {

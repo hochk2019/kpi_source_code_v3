@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Building2, FileSpreadsheet, Monitor, UsersRound } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PermissionBanner } from "@/components/designSystem/primitives";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { t } from "@/lib/i18n.js";
 import type { AuthAccountView } from "@/types";
 import {
@@ -90,19 +91,19 @@ export default function MstHqContainer({
       )}
 
       {/* Page Tabs */}
+      <Tabs value={activeTab} onValueChange={(value) => selectTab(value as MstHqTabId)} className="gap-0">
       <div className="border-b border-ds-border-subtle">
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Gán MST và Đại lý">
+        <TabsList unstyled className="flex flex-wrap gap-1" aria-label="Gán MST và Đại lý">
           {tabs.map((tab) => {
             if (tab.id === "signals" && !canSeeSignals) return null;
             const Icon = tab.icon;
             const selected = activeTab === tab.id;
             return (
-              <button
+              <TabsTrigger
                 key={tab.id}
-                role="tab"
-                aria-selected={selected}
-                onClick={() => selectTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 text-sm font-medium transition-colors border-b-2 ${
+                value={tab.id}
+                unstyled
+                className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ds-accent-ring ${
                   selected
                     ? "border-ds-accent text-ds-accent"
                     : "border-transparent text-ds-text-secondary hover:text-ds-text-primary"
@@ -110,33 +111,34 @@ export default function MstHqContainer({
               >
                 <Icon size={14} aria-hidden="true" />
                 {tab.label}
-              </button>
+              </TabsTrigger>
             );
           })}
-        </div>
+        </TabsList>
       </div>
 
       {/* Tab Content */}
-      <div>
-        {activeTab === "signals" && (canSeeSignals ? <OperatorSignalsTab /> :
-          <p className="text-sm text-ds-text-secondary">Cần quyền gán MST để xem cảnh báo phân công.</p>)}
-        {activeTab === "mst" && (
+      <TabsContent value="signals" className="focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+        {canSeeSignals ? <OperatorSignalsTab /> :
+          <p className="text-sm text-ds-text-secondary">Cần quyền gán MST để xem cảnh báo phân công.</p>}
+      </TabsContent>
+      <TabsContent value="mst" className="focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
           <MstPeriodsTab currentUser={currentUser} canEdit={canManageMst} />
-        )}
+      </TabsContent>
 
-        {activeTab === "hq" && (currentUser
+      <TabsContent value="hq" className="focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+        {currentUser
           ? <ServiceCustomersTab currentUser={currentUser} canEdit={canManageMst} canManageHq={canManageHq} />
-          : <HqAgencyCatalogTab currentUser={null} canEdit={false} />
-        )}
+          : <HqAgencyCatalogTab currentUser={null} canEdit={false} />}
+      </TabsContent>
 
-        {/* Spec ecus-operator-attribution design 6.1: người làm thực tế từ máy truyền ECUS. */}
-        {activeTab === "machines" && (
-          <MachinesTab
-            canEdit={Boolean(currentUser) && canManageMst}
-            canRefetch={Boolean(currentUser?.permissions?.accountManage)}
-          />
-        )}
-      </div>
+      <TabsContent value="machines" className="focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
+        <MachinesTab
+          canEdit={Boolean(currentUser) && canManageMst}
+          canRefetch={Boolean(currentUser?.permissions?.accountManage)}
+        />
+      </TabsContent>
+      </Tabs>
     </div>
     </PageLayout>
   );

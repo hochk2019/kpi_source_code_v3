@@ -1,9 +1,10 @@
 import type { PgTransactionClient } from '../../persistence/postgresTransaction.js';
+import { normalizeMst } from '../../legacy/legacy-normalizers.js';
 import type { DeclarationImportCommitEntry } from './declarationsStore.js';
 import { mergeDeclarationRows } from './declarationsImportService.js';
 import { buildCanonicalDeclaration, type CanonicalDeclarationRow } from './postgresDeclarationAsyncReader.js';
 
-type LockedRow = { key: string; id: string; deleted: boolean; reviewed_row?: CanonicalDeclarationRow;
+type LockedRow = { key: string; id: string; deleted: boolean; tax_code?: string; reviewed_row?: CanonicalDeclarationRow;
   payer_state?: string; payer_tax_code?: string; agency_text?: string; license_rule_stamp?: string };
 
 /** Kiểm tra lại định danh và trạng thái rà soát ngay trong giao dịch ghi. */
@@ -18,7 +19,7 @@ export async function lockImportTargets(
   const byKey = new Map<string, LockedRow[]>();
   if (targets.size) {
     const result = await client.query<LockedRow>(
-      "SELECT declaration_no || '_' || branch_code AS key, id, deleted_at IS NOT NULL AS deleted, " +
+      "SELECT declaration_no || '_' || branch_code AS key, id, tax_code, deleted_at IS NOT NULL AS deleted, " +
       "payer_decision->>'state' AS payer_state, payer_decision->>'payerTaxCode' AS payer_tax_code, " +
       "agency_text, license_rule_stamp, CASE WHEN reviewed THEN to_jsonb(d) END AS reviewed_row " +
       "FROM declarations d WHERE declaration_no = ANY($1::text[]) AND declaration_no || '_' || branch_code = ANY($2::text[]) " +
@@ -43,6 +44,13 @@ export async function lockImportTargets(
       throw new Error('Không xác định được duy nhất tờ khai cần ghi. Vui lòng kiểm tra lại trước khi nhập.');
     }
     const target = candidates[0];
+    if (restoring && target) {
+      const storedMst = normalizeMst(target.tax_code);
+      const importedMst = normalizeMst(entry.nextRecord.tax_code ?? entry.nextRecord.mst);
+      if (storedMst && importedMst && storedMst !== importedMst) {
+        throw new Error('Mã số thuế của nguồn khác tờ đã xóa. Hãy đối chiếu mã số thuế trước khi khôi phục.');
+      }
+    }
     if (target && !restoring && ((target.payer_state ?? '') !== (entry.current?.payerState ?? '') ||
         (target.payer_tax_code ?? '') !== (entry.current?.payerTaxCode ?? '') ||
         (target.license_rule_stamp ?? '') !== (entry.current?.licenseRuleStamp ?? '') ||

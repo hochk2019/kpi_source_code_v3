@@ -46,6 +46,7 @@ export type ImportPlanIssueCode =
   | 'invalid_date'
   | 'invalid_row'
   | 'invalid_so_tk'
+  | 'deleted_branch_conflict'
   | 'so_tk_normalized'
   | 'date_serial_converted'
   | 'duplicate_in_file'
@@ -133,6 +134,7 @@ const ISSUE_MESSAGES: Record<ImportPlanIssueCode, string> = {
   invalid_date: 'Ngày tờ khai trống hoặc sai định dạng (dd/mm/yyyy).',
   invalid_row: 'Dòng không đọc được.',
   invalid_so_tk: 'Số tờ khai không hợp lệ (cần 11 hoặc 12 chữ số).',
+  deleted_branch_conflict: 'Số tờ khai trùng với tờ đã xóa nhưng chưa xác định được nhánh. Hãy đối chiếu cột Nhánh với tờ đã lưu.',
   so_tk_normalized: 'Số tờ khai đã được chuẩn hóa.',
   date_serial_converted: 'Ô ngày dạng số đã được hiểu là ngày Excel.',
   duplicate_in_file: '',
@@ -241,8 +243,9 @@ export async function buildDeclarationImportPlan(
   const missingKeys = targetKeys.filter((key) => !workingByKey.has(key));
   const deletedKeys = new Set<string>();
   const deletedByNumber = new Map<string, Array<{ key: string; so_tk: string; nhanh: string }>>();
-  if (payload.includeHardDeleted && missingKeys.length && deps.repository.listDeletedDeclarationKeys) {
-    for (const key of await deps.repository.listDeletedDeclarationKeys(missingKeys, true)) {
+  const loadDeletedBranches = payload.includeHardDeleted === true || payload.strictDeclarationNumber === true;
+  if (loadDeletedBranches && missingKeys.length && deps.repository.listDeletedDeclarationKeys) {
+    for (const key of await deps.repository.listDeletedDeclarationKeys(missingKeys, payload.includeHardDeleted === true)) {
       if (workingByKey.has(key) || deletedKeys.has(key)) continue;
       deletedKeys.add(key);
       const separator = key.indexOf('_');
@@ -266,6 +269,17 @@ export async function buildDeclarationImportPlan(
       sourceId: payload.strictDeclarationNumber ? '' : normalizeStr(field('ecus_source_id')),
     };
   }), deps.readiness) : [];
+  const fileBranchesByNumber = new Map<string, Set<string>>();
+  if (payload.strictDeclarationNumber && deletedByNumber.size) {
+    mappedRows.forEach((row, index) => {
+      const check = readiness[index];
+      if (!row?.nhanh || !deletedByNumber.has(row.so_tk) || shouldSkipByTaxCode(row.mst, includeSet, excludeSet) ||
+          (check && !('channel' in check))) return;
+      const branches = fileBranchesByNumber.get(row.so_tk) ?? new Set<string>();
+      branches.add(row.nhanh);
+      fileBranchesByNumber.set(row.so_tk, branches);
+    });
+  }
   const roles = new Map<string, PayerRole[]>();
   const codes = new Set(mappedRows.filter(r => r && !workingByKey.has(r.key) && String(r.date) >= '2026-12-01')
     .map(r => String(r?.mst ?? '')).filter(Boolean));
@@ -276,7 +290,7 @@ export async function buildDeclarationImportPlan(
       roles.set(r.mst, group);
     }
   }
-  const restoreCandidates = roles.size && !payload.includeHardDeleted && missingKeys.length
+  const restoreCandidates = roles.size && !loadDeletedBranches && missingKeys.length
     ? new Set(await deps.repository.listDeletedDeclarationKeys?.(missingKeys) ?? []) : null;
   const autoAssignStaff = payload.autoAssignStaff !== false;
   // Tắt gán theo MST vẫn tra tổ theo ngày nếu Excel đã có nhân viên.
@@ -431,7 +445,18 @@ export async function buildDeclarationImportPlan(
     }
 
     const originalBranch = normalizeStr(mapped.nhanh);
+    const mappedNumber = mapped.so_tk;
     let existing = workingByKey.get(mapped.key) ?? null;
+    const deleted = deletedByNumber.get(mappedNumber) ?? [];
+    const deletedAlias = findBranchAliasCandidate(mapped, deleted);
+    if (payload.strictDeclarationNumber && !existing && !deletedKeys.has(mapped.key) && deleted.length &&
+        (!deletedAlias || deleted.length > 1 || (fileBranchesByNumber.get(mappedNumber)?.size ?? 0) > 1 ||
+          [...workingByKey.values()].some(row => row.so_tk === mappedNumber && row.key !== deletedAlias.key))) {
+      invalid += 1;
+      issues.push({ rowNumber: resolveRowNumber(rawRow, index), code: 'deleted_branch_conflict', severity: 'error',
+        message: ISSUE_MESSAGES.deleted_branch_conflict });
+      continue;
+    }
     const alias = existing || deletedKeys.has(mapped.key) ? null : findBranchAliasCandidate(mapped, workingByKey.values());
     if (alias) {
       // Gộp như hàng cùng khóa: giữ khóa, nhánh, id, declaration_id của ứng viên (QĐ-1).
@@ -439,10 +464,8 @@ export async function buildDeclarationImportPlan(
       existing = alias;
     }
     if (!existing && !deletedKeys.has(mapped.key)) {
-      const deleted = deletedByNumber.get(mapped.so_tk) ?? [];
-      const candidate = findBranchAliasCandidate(mapped, deleted);
-      if (candidate) {
-        mapped = rebindToCandidate(mapped, candidate);
+      if (deletedAlias) {
+        mapped = rebindToCandidate(mapped, deletedAlias);
         existing = workingByKey.get(mapped.key) ?? null;
       } else if (!mapped.nhanh && deleted.length > 1) {
         // Không tự chọn một nhánh khi nguồn thiếu nhánh. Yêu cầu xác nhận nhập lại từ nguồn.
@@ -524,9 +547,9 @@ export async function buildDeclarationImportPlan(
   }
 
   const insertKeys = commitEntries.filter((entry) => entry.kind === 'insert').map((entry) => entry.key);
-  const restoredKeys = restoreCandidates ? insertKeys.filter(key => restoreCandidates.has(key)) : payload.includeHardDeleted
+  const restoredKeys = restoreCandidates ? insertKeys.filter(key => restoreCandidates.has(key)) : loadDeletedBranches
     ? insertKeys.filter((key) => deletedKeys.has(key))
-    : (await deps.repository.listDeletedDeclarationKeys?.(insertKeys)) ?? [];
+    : (await deps.repository.listDeletedDeclarationKeys?.(insertKeys) ?? []).filter(key => insertKeys.includes(key));
   const restored = restoredKeys.length;
 
   return {

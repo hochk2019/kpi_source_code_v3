@@ -17,8 +17,7 @@ import {
   type ImportPlan,
 } from './declarationsImportPlan.js';
 import {
-  computeEcusPreviewHash,
-  readinessHash,
+  computeImportPreviewHash,
   toImportPreviewPayload,
   type ImportPreviewAction,
   type ImportPreviewPayload,
@@ -375,7 +374,7 @@ export class DeclarationsImportService {
       useEcusPreferMonthFirst: true,
       includeHardDeleted: true,
     });
-    if (payload.previewHash && payload.previewHash !== readinessHash(computeEcusPreviewHash(source.rawRows, plan.restoredKeys), plan)) {
+    if (payload.previewHash && payload.previewHash !== computeImportPreviewHash(source.rawRows, plan)) {
       throw new DeclarationsHttpError(
         409,
         'preview_stale',

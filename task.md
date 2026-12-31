@@ -1,13 +1,32 @@
 ## Handoff
 
+Goal — Khép lỗi Excel khác nhánh `cng-t7rm`, dọn tệp thừa và phát hành theo yêu cầu của Lan.
+Done — Tra tờ xóa mềm theo số gốc, giữ đúng bản ghi khi một bên thiếu nhánh và chỉ có một ứng viên. Bản xem trước báo dòng cần đối chiếu khi nhánh mâu thuẫn. Đã dọn 787 tệp tạm cục bộ và ba ảnh logo cũ khỏi mã nguồn.
+Verify — 9.005 ca đạt trên 812 tệp, hai ca PostgreSQL riêng không nằm trong lượt chính. Build, kiểm tra kiểu và định dạng đạt. PostgreSQL thử xác nhận khôi phục đúng kỳ KPI, đúng một bản ghi và không sửa dữ liệu khi có xung đột.
+Risk — Tờ thiếu luồng lịch sử và danh sách chờ nhiều người gửi theo dõi riêng qua `cng-f76k`, `cng-5bos`. Công cụ đối chiếu đường dẫn API còn cảnh báo đã ghi ở `cng-wc1i`.
+Decision — Dùng lại bản ghi đã lưu khi khôi phục. Giữ bản sao lưu, cấu hình, tài liệu vận hành và logo đang dùng.
+Next — Commit, push nhánh hiện tại, hợp nhất `main` rồi phát hành Docker và đối chiếu chỉ đọc.
+
+Goal — Rà soát cuối backend, frontend, PostgreSQL và giao diện theo các trang và luồng nghiệp vụ. [Kết quả](docs/ra-soat-he-thong-2026-12-31.md).
+Done — Chặn khôi phục tờ xóa mềm khi khác MST, ghi nhật ký khôi phục, đồng bộ thao tác bàn phím ở Gán MST và Đại lý, Quy tắc KPI và Quản trị.
+Verify — 812 tệp kiểm thử, 8.998 ca đạt ở lượt chính và 2 ca PostgreSQL đạt riêng. Build, hai kiểm tra kiểu, 27 API đọc, 39 kiểm tra quyền khách, 14 kiểm tra báo cáo và 11 thao tác UI đạt. Lint 0 lỗi và 8 cảnh báo cũ.
+Risk — cng-t7rm còn trường hợp Excel khác nhánh. cng-5bos khắc phục mất người theo dõi trong hàng chờ. cng-f76k cần đối chiếu lịch sử. cng-wc1i và cng-lbyz là sai lệch công cụ kiểm tra.
+Decision — Kiểm tra trên kho thử, hoàn tác mẫu ghi. Chưa commit, push hoặc phát hành bản sửa.
+Next — Chốt cách hiển thị và xử lý ca khác nhánh, sau đó nghiệm thu lại hàng chờ và báo cáo kỳ.
+
 Goal — cng-0452. Chặn tờ chưa khai chính thức hoặc thiếu luồng trước khi nhận từ ECUS, Excel và đối chiếu năm 2026.
 Done when — Tờ chờ hiện lý do và không phát sinh KPI mới. Nhận lại tờ đủ bằng chứng, giữ bản chính thức trong lúc chờ bản sửa.
-Open decisions — Chưa duyệt cập nhật lịch sử hoặc triển khai Docker.
+Open decisions — Không có cho lượt kiểm tra. Nhập lại từ ECUS cần xác nhận khôi phục tờ đã xóa.
 Done — Xác minh từng bản trên máy chủ, lưu chờ cùng giao dịch, tự tra lại ECUS theo số, cho xem lý do khi nhập và ở lịch sử. [Quyết định và kết quả](.kiro/specs/declaration-readiness/investigation.md).
 Verify — 31/12/2026, 11 giờ 40. Kho thử có 31.741 tờ năm 2026. Mô phỏng 24 tờ chỉ khai trước giảm 85,6 điểm, bổ sung luồng 301 tờ tăng 27,3 điểm. Riêng tháng 12 có 5 tờ chỉ khai trước, 15,2 điểm.
 Risk — 55 tờ chưa đủ bằng chứng và 53 tờ hủy cần giữ riêng. Không dùng số liệu kho thử để tự trừ điểm trên hệ thống đang vận hành.
 Decision — 1B và 2B. Tin XML do ECUS đánh dấu và file có luồng của người được phép khi thiếu riêng nhật ký. Không thay đổi nhận diện nhãn đại lý.
-Next — Lan xem báo cáo và thử giao diện. Chỉ xử lý lịch sử theo phạm vi được duyệt riêng.
+Next — cng-t7rm theo dõi trường hợp khác MST, khác nhánh và trạng thái danh sách tờ đã xóa sau khi nhập lại.
+
+Done — Bản ed61f418 đã lên Docker. Đã lưu 24 tờ khai tạm ở trạng thái có thể khôi phục, bổ sung luồng 301 tờ và giữ nguyên 55 tờ. KPI năm 2026 giảm 58,3 điểm trên báo cáo Docker.
+Verify — Đọc Docker xác nhận cả 24 tờ vẫn trong trạng thái đã xóa mềm, khóa duy nhất và nhánh trống. Mô phỏng trên PostgreSQL thử cho thấy ECUS cùng số gốc, nhánh và MST khôi phục đúng ID kể cả bản sửa chính thức, chuyển từ kỳ 12/2026 sang kỳ 01/2027 và nhập lặp không thêm tờ. 49 ca hồi quy đạt.
+Risk — File Excel khác nhánh có thể tạo bản ghi mới. Cùng số và nhánh nhưng ECUS báo MST khác có thể ghi đè MST cũ. Danh sách đã xóa có thể còn hiển thị tờ đã nhập lại.
+Decision — Kiểm tra chỉ đọc trên Docker và hoàn tác dữ liệu mô phỏng trên kho thử.
 
 Goal — Xử lý cng-tjjz, gắn danh sách tờ Phoenix và hiển thị tên viết tắt đại lý theo MST.
 Done when — Tờ Phoenix đúng số, ngày, MST và điểm. Bốn nhãn cũ nhận đúng vai trò từ 01/01/2027 và không còn trong danh sách Chưa phân loại. Trang Tờ khai hiện tên ngắn trong bảng và khung chi tiết.

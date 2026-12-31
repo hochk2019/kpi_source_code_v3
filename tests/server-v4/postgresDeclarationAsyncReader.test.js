@@ -15,18 +15,19 @@ describe("server-v4 postgres declaration async reader", () => {
     await expect(reader.readDeletedDeclarationKeys(["10512345678_"], true)).rejects.toThrow("db down");
   });
 
-  it("reads soft-deleted keys among the wanted keys, and returns [] when the query fails (QĐ-03)", async () => {
+  it("Excel tra tờ xóa mềm theo số gốc ở mọi nhánh và dừng nếu kho dữ liệu lỗi", async () => {
     const pool = { query: vi.fn(async () => ({ rows: [{ key: "10512345678_1" }] })) };
     const reader = new PostgresDeclarationAsyncReader({ readDeclarationRows: async () => [] }, pool);
     expect(await reader.readDeletedDeclarationKeys(["10512345678_1", "10512345678_1", "10512345679_1"])).toEqual(["10512345678_1"]);
     const [sql, params] = pool.query.mock.calls[0];
     expect(sql).toContain("deleted_at IS NOT NULL");
-    expect(params).toEqual([["10512345678_1", "10512345679_1"]]);
+    expect(sql).not.toContain("delete.hard");
+    expect(params).toEqual([["10512345678", "10512345679"]]);
     expect(await reader.readDeletedDeclarationKeys([])).toEqual([]);
     expect(pool.query).toHaveBeenCalledTimes(1);
 
     const failing = new PostgresDeclarationAsyncReader({ readDeclarationRows: async () => [] }, { query: vi.fn(async () => { throw new Error("db down"); }) });
-    expect(await failing.readDeletedDeclarationKeys(["10512345678_1"])).toEqual([]);
+    await expect(failing.readDeletedDeclarationKeys(["10512345678_1"])).rejects.toThrow("db down");
   });
 
   it("reads canonical declarations rows from postgres before falling back to typed snapshots", async () => {

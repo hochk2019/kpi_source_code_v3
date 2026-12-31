@@ -23,4 +23,12 @@ describe('đối chiếu bản cũ trong giao dịch nhập', () => {
     expect(resolve(entry).id).toBe('a');
     expect(() => resolve({ ...entry, current: null })).toThrow('duy nhất');
   });
+
+  it('chặn khôi phục tờ đã xóa khi mã số thuế nguồn khác mã đã lưu', async () => {
+    const input = { ...entry, kind: 'insert' as const, current: null, nextRecord: { mst: '0100000002' } };
+    const db = { query: async () => ({ rows: [{ id: 'a', key: entry.key, deleted: true, tax_code: '0100000001' }] }) };
+    const resolve = await lockImportTargets(db as never, [input], new Set([entry.key]));
+    expect(() => resolve(input)).toThrow(/mã số thuế/i);
+    expect(resolve({ ...input, nextRecord: { mst: '0100000001' } }).id).toBe('a');
+  });
 });

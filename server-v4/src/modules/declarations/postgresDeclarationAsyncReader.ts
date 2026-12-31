@@ -102,7 +102,7 @@ const READ_DECLARATION_ROWS_IN_RANGE_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.r
 
 const READ_DELETED_DECLARATION_KEYS_SQL =
   "SELECT DISTINCT declaration_no || '_' || branch_code AS key FROM declarations " +
-  "WHERE deleted_at IS NOT NULL AND declaration_no || '_' || branch_code = ANY($1::text[])";
+  'WHERE deleted_at IS NOT NULL AND declaration_no = ANY($1::text[])';
 
 // Nhật ký cũ có thể chỉ còn id dạng decl-<số> hoặc decl-<số>-<nhánh>.
 const READ_ECUS_DELETED_KEYS_SQL = `
@@ -258,17 +258,10 @@ export class PostgresDeclarationAsyncReader implements DeclarationAsyncReader {
     if (!wanted.length) {
       return [];
     }
-    if (includeHardDeleted) {
-      // Không được coi lỗi đọc nhật ký là không có tờ đã xóa.
-      const result = await this.pool.query<{ key: string }>(READ_ECUS_DELETED_KEYS_SQL, [soTksFromKeys(wanted)]);
-      return result.rows.map((row) => row.key);
-    }
-    try {
-      const result = await this.pool.query<{ key: string }>(READ_DELETED_DECLARATION_KEYS_SQL, [wanted]);
-      return Array.isArray(result.rows) ? result.rows.map((row) => String(row.key)) : [];
-    } catch {
-      return [];
-    }
+    // Cả Excel và ECUS cần thấy tờ xóa mềm ở nhánh khác. Chỉ ECUS tra thêm nhật ký xóa vĩnh viễn.
+    const sql = includeHardDeleted ? READ_ECUS_DELETED_KEYS_SQL : READ_DELETED_DECLARATION_KEYS_SQL;
+    const result = await this.pool.query<{ key: string }>(sql, [soTksFromKeys(wanted)]);
+    return result.rows.map((row) => row.key);
   }
 
   /** `declaration_no` lưu Số 11 (khóa `${declaration_no}_${branch_code}`); truy vấn theo lô ≤ 500 số. */

@@ -17,6 +17,7 @@ import RuleSetOverview, { RuleSetHeading } from "@/components/rules-editor/RuleS
 import RuleSetExportDialog from "@/components/rules-editor/RuleSetExportDialog.jsx";
 import { savedRuleEdition } from "@/components/rules-editor/model/savedRuleEdition.js";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { canEditKpiRules } from "@/hooks/useKpiPermissions.js";
 
 import { getHQAgencies } from "@/lib/store.js";
@@ -162,7 +163,7 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
 
   return (
     <PageLayout title="Quy tắc KPI">
-    <div className="space-y-4">
+    <Tabs value={mainTab} onValueChange={(value) => setMainTab(value as typeof mainTab)} className="block space-y-4">
       {/* Page Header */}
       {/* Permission Banner — chỉ hiện khi thật sự không có quyền */}
       {!canEdit && (
@@ -176,25 +177,26 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
       {/* Main Tabs + nút chuyển chế độ xem/chỉnh sửa */}
       <div className="border-b border-ds-border-subtle">
         <div className="flex items-end justify-between gap-3">
-          <div className="flex gap-1">
+          <TabsList unstyled aria-label="Các mục quy tắc KPI" className="flex flex-wrap gap-1">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               return (
-                <button
+                <TabsTrigger
                   key={tab.id}
-                  onClick={() => setMainTab(tab.id as typeof mainTab)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors border-b-2 ${
+                  value={tab.id}
+                  unstyled
+                  className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ds-accent-ring ${
                     mainTab === tab.id
                       ? 'border-ds-accent text-ds-accent'
                       : 'border-transparent text-ds-text-secondary hover:text-ds-text-primary'
                   }`}
                 >
-                  <Icon size={14} />
+                  <Icon size={14} aria-hidden="true" />
                   {tab.label}
-                </button>
+                </TabsTrigger>
               );
             })}
-          </div>
+          </TabsList>
           {mainTab === "history" && editAction && <div className="shrink-0 pb-1.5">{editAction}</div>}
         </div>
       </div>
@@ -225,7 +227,7 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
           onClose={closeEffectiveDateDialog}
         />
         {exportOpen && <RuleSetExportDialog collection={collection} initialId={activeTab} onClose={() => setExportOpen(false)} />}
-        {mainTab === "active" && (
+        <TabsContent value="active" className="focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
           <div className="grid items-start gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
             <aside className="min-w-0 rounded-lg border border-ds-border-subtle bg-ds-surface-card p-3">
             <RuleSetList
@@ -334,9 +336,9 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
               />
             </div>
           </div>
-        )}
+        </TabsContent>
 
-        {mainTab === "history" && (
+        <TabsContent value="history" className="focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
           <Card className="border-ds-border-subtle">
             <CardContent>
               <RulesHistoryPanel
@@ -353,18 +355,18 @@ export default function RulesEditor({ canEdit: editAllowed = true, currentUser =
               />
             </CardContent>
           </Card>
-        )}
+        </TabsContent>
 
-        {mainTab === "test" && (
+        <TabsContent value="test" className="focus-visible:outline-2 focus-visible:outline-ds-accent-ring">
           <Card className="border-ds-border-subtle">
             <CardContent>
             <RulesTestWorkspacePanel workspace={testWorkspace} agencyOptions={agencyOptions}
               declarationSearch={testDeclarations.search} onDeclarationSearch={testDeclarations.setSearch} />
             </CardContent>
           </Card>
-        )}
+        </TabsContent>
       </div>
-    </div>
+    </Tabs>
     </PageLayout>
   );
 }

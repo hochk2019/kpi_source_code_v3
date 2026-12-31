@@ -119,6 +119,25 @@ describe('PostgresDeclarationsStore transactions (RV-28)', () => {
     expect(clientFull.find(({ sql }) => sql.startsWith('INSERT INTO declarations ')).params[0]).toBe('old-id');
   });
 
+  it('ghi đúng một sự kiện khôi phục cùng giao dịch kể cả khi nguồn lặp tờ', async () => {
+    const { pool, clientFull } = createFakePool();
+    const client = await pool.connect();
+    const originalQuery = client.query;
+    client.query = async (sql, params) => {
+      const result = await originalQuery(sql, params);
+      return sql.includes('FOR UPDATE') ? { rows: [{ key: '1000_N1', id: 'old-id', deleted: true }] } : result;
+    };
+    const [entry] = makeEntries(1);
+    await new PostgresDeclarationsStore(pool).commitImportedDeclarations({
+      entries: [entry, { ...entry, kind: 'update' }], restoreDeletedKeys: [entry.key], ...commitMeta,
+    });
+    const events = clientFull.filter(({ sql }) => sql.startsWith('INSERT INTO declaration_events '));
+    expect(events).toHaveLength(1);
+    expect(events[0].params.slice(0, 2)).toEqual(['old-id', 'restore']);
+    expect(JSON.parse(events[0].params[2])).toMatchObject({ key: '1000_N1', so_tk: '1000', nhanh: 'N1', type: 'restore' });
+    expect(clientFull.at(-1).sql).toBe('COMMIT');
+  });
+
   it('commitImportedDeclarations: lỗi ở hàng thứ 3 → BEGIN…ROLLBACK, không COMMIT, release, pool không nhận ghi', async () => {
     // query 1 = BEGIN; mỗi hàng 1 UPSERT + 1 DELETE (không có license) → hàng 3 UPSERT là query thứ 6
     const { pool, clientLog, poolLog, state } = createFakePool({ failOnClientQuery: 6 });

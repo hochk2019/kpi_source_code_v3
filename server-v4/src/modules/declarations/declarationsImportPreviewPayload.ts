@@ -150,21 +150,22 @@ function fairActionQuotas(counts: ImportPreviewRowsByAction, limit: number): Imp
   return quotas;
 }
 
-export function readinessHash(hash: string, plan: ImportPlan): string {
-  return plan.pendingRows?.length || plan.channelFills?.length
-    ? computeRawRowsHash([hash, plan.pendingRows, plan.channelFills])
-    : hash;
-}
-
 export function computeRawRowsHash(rawRows: unknown[]): string {
   const normalized = JSON.stringify(rawRows ?? []);
   return createHash('sha256').update(normalized).digest('hex').slice(0, 32);
 }
 
-/** Hai lần xem cùng nguồn nhưng có tập tờ đã xóa khác nhau cần xác nhận riêng. */
-export function computeEcusPreviewHash(rawRows: unknown[], restoredKeys: string[] = []): string {
-  if (!restoredKeys.length) return computeRawRowsHash(rawRows);
-  return computeRawRowsHash([{ sourceHash: computeRawRowsHash(rawRows), restoredKeys: [...restoredKeys].sort() }]);
+/** Yêu cầu xem lại khi danh sách khôi phục hoặc quyết định nhận dòng thay đổi. */
+export function computeImportPreviewHash(rawRows: unknown[], plan: ImportPlan): string {
+  const sourceHash = computeRawRowsHash(rawRows);
+  const hash = plan.restoredKeys?.length
+    ? computeRawRowsHash([{ sourceHash, restoredKeys: [...plan.restoredKeys].sort() }])
+    : sourceHash;
+  const conflicts = plan.issues.filter(issue => issue.code === 'deleted_branch_conflict');
+  if (conflicts.length) return computeRawRowsHash([hash, plan.pendingRows, plan.channelFills, conflicts]);
+  return plan.pendingRows?.length || plan.channelFills?.length
+    ? computeRawRowsHash([hash, plan.pendingRows, plan.channelFills])
+    : hash;
 }
 
 /**
@@ -234,9 +235,7 @@ export function toImportPreviewPayload(
     issuesTruncated: orderedIssues.length > PREVIEW_ISSUES_LIMIT,
     fetched: options.fetched,
     range: options.range,
-    previewHash: readinessHash(options.source === 'ecus'
-      ? computeEcusPreviewHash(options.rawRows, plan.restoredKeys)
-      : computeRawRowsHash(options.rawRows), plan),
+    previewHash: computeImportPreviewHash(options.rawRows, plan),
     newTaxCodeSamples: plan.assignment.newTaxCodes.slice(0, 50),
   };
 }

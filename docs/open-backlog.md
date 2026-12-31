@@ -2,7 +2,18 @@
 
 ## Nhập tờ khai
 
-Đã đóng cng-0452 trên môi trường thử. [Đối chiếu khai chính thức, phân luồng và ảnh hưởng KPI năm 2026](../.kiro/specs/declaration-readiness/investigation.md). Chưa triển khai Docker hoặc sửa lịch sử.
+Đã phát hành cng-0452 trên Docker cùng commit `ed61f418`. Đã đối chiếu và lưu phạm vi năm 2026 được duyệt. [Kết quả kiểm tra và hướng xử lý](../task.md#handoff).
+
+Đã đóng `cng-t7rm`. Excel nhận đúng bản xóa mềm khi một bên thiếu nhánh và chỉ có một ứng viên. Đã kiểm tra chặn nhánh mâu thuẫn, chặn khác MST và ghi nhật ký khôi phục trên PostgreSQL thử.
+- cng-5bos — Giữ quyền xem khi nhiều người nhập cùng một tờ chờ từ Excel.
+- cng-f76k — Đối chiếu hàng chờ ECUS với bản lịch sử đang tính KPI và xác minh nguồn cho các tờ thiếu luồng.
+
+## Rà soát hệ thống ngày 31/12/2026
+
+[Kết quả theo trang, luồng nghiệp vụ và PostgreSQL](ra-soat-he-thong-2026-12-31.md).
+
+- cng-wc1i — Kiểm tra lại tín hiệu báo thiếu đường dẫn từ công cụ đối chiếu API.
+- cng-lbyz — Thống nhất cảnh báo sức khỏe API và trạng thái trên trang Quản trị.
 
 ## Quy tắc KPI
 
