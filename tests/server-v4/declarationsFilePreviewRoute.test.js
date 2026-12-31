@@ -328,10 +328,13 @@ function createAccount(username, permissionOverrides) {
 }
 
 function createAuthStore(accounts) {
+  const createdAt = Date.now();
+  // Keep the simulated session valid for the full 120-second property test.
+  const expiresAt = createdAt + 5 * 60_000;
   const sessions = new Map(
     accounts.map((account) => [
       `session-${account.username}`,
-      { token: `session-${account.username}`, username: account.username, createdAt: Date.now(), expiresAt: Date.now() + 60_000 },
+      { token: `session-${account.username}`, username: account.username, createdAt, expiresAt },
     ]),
   );
   return {

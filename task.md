@@ -2,10 +2,10 @@
 
 Goal — Khép lỗi Excel khác nhánh `cng-t7rm`, dọn tệp thừa và phát hành theo yêu cầu của Lan.
 Done — Tra tờ xóa mềm theo số gốc, giữ đúng bản ghi khi một bên thiếu nhánh và chỉ có một ứng viên. Bản xem trước báo dòng cần đối chiếu khi nhánh mâu thuẫn. Đã dọn 787 tệp tạm cục bộ và ba ảnh logo cũ khỏi mã nguồn.
-Verify — 9.005 ca đạt trên 812 tệp, hai ca PostgreSQL riêng không nằm trong lượt chính. Build, kiểm tra kiểu và định dạng đạt. PostgreSQL thử xác nhận khôi phục đúng kỳ KPI, đúng một bản ghi và không sửa dữ liệu khi có xung đột.
+Verify — 9.005 ca đạt trên 812 tệp, hai ca PostgreSQL riêng không nằm trong lượt chính. Build, kiểm tra kiểu và định dạng đạt. PostgreSQL thử xác nhận khôi phục đúng kỳ KPI, đúng một bản ghi và không sửa dữ liệu khi có xung đột. Hai image Docker dựng thành công trên Linux sau khi sửa cách viết hoa đường dẫn của bộ điều khiển báo cáo.
 Risk — Tờ thiếu luồng lịch sử và danh sách chờ nhiều người gửi theo dõi riêng qua `cng-f76k`, `cng-5bos`. Công cụ đối chiếu đường dẫn API còn cảnh báo đã ghi ở `cng-wc1i`.
 Decision — Dùng lại bản ghi đã lưu khi khôi phục. Giữ bản sao lưu, cấu hình, tài liệu vận hành và logo đang dùng.
-Next — Commit, push nhánh hiện tại, hợp nhất `main` rồi phát hành Docker và đối chiếu chỉ đọc.
+Next — Bản sửa `862d5a0f` đã được hợp nhất lên `main`. Phát hành hai image Docker và đối chiếu chỉ đọc.
 
 Goal — Rà soát cuối backend, frontend, PostgreSQL và giao diện theo các trang và luồng nghiệp vụ. [Kết quả](docs/ra-soat-he-thong-2026-12-31.md).
 Done — Chặn khôi phục tờ xóa mềm khi khác MST, ghi nhật ký khôi phục, đồng bộ thao tác bàn phím ở Gán MST và Đại lý, Quy tắc KPI và Quản trị.

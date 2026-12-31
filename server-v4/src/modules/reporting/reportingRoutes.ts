@@ -4,7 +4,7 @@ import type { DomainModule } from '../../app/domain-module.js';
 import type { ReportingProjectionPersistence } from '../../persistence/reportingProjectionPersistence.js';
 import type { AuthStore } from '../auth/authStore.js';
 import { allowPublicViewer } from '../auth/publicViewer.js';
-import { ReportingController } from './reportingController.js';
+import { ReportingController } from './ReportingController.js';
 import { ReportingRepository, type ReportingRepositoryReaders } from './ReportingRepository.js';
 import { ReportingService, type ReportingServiceOptions } from './reportingService.js';
 import type { ReportDeliveryRuntime } from '../report-delivery/reportDeliveryRuntime.js';
