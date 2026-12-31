@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DeclarationsFileImportService } from '../../server-v4/src/modules/declarations/declarationsFileImportService.ts';
@@ -18,7 +19,7 @@ const ACTOR = {
 
 const row = { so_tk: '10512345671', date: '05/07/2026', mst: '0999000012', cong_ty: 'Công ty thử', loai_hinh: 'A11' };
 
-function createHarness() {
+function createHarness(date) {
   const store = {
     readEcusSyncConfig: vi.fn(async () => ({ preferMonthFirst: true })),
     commitImportedDeclarations: vi.fn(async () => {}),
@@ -30,6 +31,7 @@ function createHarness() {
     coerceDeclarationRecord: vi.fn((value) => value),
   };
   const ecusImportRunner = {
+    ...officialEcus(date, row.mst),
     fetchRows: vi.fn(async () => ({ rows: [row], fetched: 1, limited: false })),
   };
   const importService = new DeclarationsImportService(repository, store, ecusImportRunner);
@@ -39,7 +41,7 @@ function createHarness() {
 
 describe('thứ tự ngày khi nhập tờ khai (cng-uiz)', () => {
   it('nhập file: 05/07/2026 là ngày 5 tháng 7 dù cấu hình ECUS bật tháng-trước', async () => {
-    const { fileImportService } = createHarness();
+    const { fileImportService } = createHarness('2026-07-05');
 
     const preview = await fileImportService.previewFileImport(ACTOR, { rows: [row], fileName: 'tk.xlsx' });
 
@@ -47,7 +49,7 @@ describe('thứ tự ngày khi nhập tờ khai (cng-uiz)', () => {
   });
 
   it('đồng bộ ECUS: vẫn theo cấu hình tháng-trước (05/07/2026 là ngày 7 tháng 5)', async () => {
-    const { importService } = createHarness();
+    const { importService } = createHarness('2026-05-07');
 
     const plan = await importService.buildImportPlan({ rawRows: [row], useEcusPreferMonthFirst: true });
 

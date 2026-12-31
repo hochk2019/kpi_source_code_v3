@@ -20,6 +20,10 @@ import {
   type EcusSyncConfigDocument,
 } from './ecusSyncConfig.js';
 import type { DeclarationsImportJobRecord } from './declarationsImportJobService.js';
+import { normalizeMst } from '../../legacy/legacy-normalizers.js';
+import { checkReadiness } from './declarationReadiness.js';
+import type { PendingDeclaration, PostgresDeclarationPending } from './declarationPending.js';
+import type { EcusEvidence } from './ecusReadinessQuery.js';
 
 /**
  * Bộ đồng bộ ECUS tự động (design 6.5): ghép các bước window job → inventory/backfill →
@@ -51,10 +55,12 @@ export type EcusAutoSyncJobServicePort = {
 
 export type EcusAutoSyncRunnerPort = {
   fetchInventory: (range: { from: string; to: string }) => Promise<unknown[]>;
+  fetchReadiness?: (numbers: string[]) => Promise<EcusEvidence[]>;
 };
 
 export type EcusAutoSyncServiceDeps = {
   store: EcusAutoSyncStorePort;
+  pendingDeclarations?: Pick<PostgresDeclarationPending, 'list'>;
   jobService: EcusAutoSyncJobServicePort;
   runner: EcusAutoSyncRunnerPort;
   readConfig: () => Promise<EcusSyncConfigDocument | null>;
@@ -93,6 +99,7 @@ function dayWindow(config: EcusSyncConfigDocument, nowIso: string): { from: stri
 
 export class EcusAutoSyncService {
   private readonly store: EcusAutoSyncStorePort;
+  private readonly pendingDeclarations: EcusAutoSyncServiceDeps['pendingDeclarations'];
   private readonly jobService: EcusAutoSyncJobServicePort;
   private readonly runner: EcusAutoSyncRunnerPort;
   private readonly readConfig: () => Promise<EcusSyncConfigDocument | null>;
@@ -104,6 +111,7 @@ export class EcusAutoSyncService {
 
   constructor(deps: EcusAutoSyncServiceDeps) {
     this.store = deps.store;
+    this.pendingDeclarations = deps.pendingDeclarations;
     this.jobService = deps.jobService;
     this.runner = deps.runner;
     this.readConfig = deps.readConfig;
@@ -231,7 +239,14 @@ export class EcusAutoSyncService {
         known,
         { include: config.includeTaxCodes, exclude: config.excludeTaxCodes },
       );
-      const missing = missingAll.filter((entry) => (state.unresolved[entry.soTk] ?? 0) < 2);
+      // Tờ chờ có thể đổi ngày đăng ký hoặc đã có phiên bản trước trong kho.
+      // Tra theo số, độc lập với cửa sổ đồng bộ và giới hạn hai lượt tìm số thiếu.
+      const pending = (await this.pendingDeclarations?.list() ?? []).filter(row => row.source === 'ecus');
+      const waiting = new Set(pending.map(row => row.number.slice(0, 11)));
+      for (const number of waiting) delete state.unresolved[number];
+      const retries = await this.readyPending(pending, config, window, new Set(missingAll.map(entry => entry.soTk)));
+      const missing = missingAll.filter((entry) => !waiting.has(entry.soTk) && (state.unresolved[entry.soTk] ?? 0) < 2);
+      missing.push(...retries);
       const { ranges, deferred } = planBackfillRanges(missing.map((entry) => entry.date));
 
       for (const range of ranges) {
@@ -246,8 +261,14 @@ export class EcusAutoSyncService {
       }
 
       const knownAfter = await this.store.readKnownNumbers(invRange.from);
+      const stillWaiting = new Set((await this.pendingDeclarations?.list() ?? [])
+        .filter(row => row.source === 'ecus').map(row => row.number.slice(0, 11)));
       let backfilled = 0;
       for (const entry of missing) {
+        if (stillWaiting.has(entry.soTk)) {
+          delete state.unresolved[entry.soTk];
+          continue;
+        }
         const insideFetchedRange = ranges.some((range) => entry.date >= range.from && entry.date <= range.to);
         if (!insideFetchedRange) {
           continue;
@@ -255,7 +276,7 @@ export class EcusAutoSyncService {
         if (knownAfter.has(entry.soTk)) {
           backfilled += 1;
           delete state.unresolved[entry.soTk];
-        } else {
+        } else if (!waiting.has(entry.soTk)) {
           state.unresolved[entry.soTk] = (state.unresolved[entry.soTk] ?? 0) + 1;
         }
       }
@@ -288,6 +309,43 @@ export class EcusAutoSyncService {
       }
       return { status: 'failed' };
     }
+  }
+
+  private async readyPending(
+    rows: PendingDeclaration[],
+    config: EcusSyncConfigDocument,
+    window: { from: string; to: string },
+    missing: ReadonlySet<string>,
+  ): Promise<Array<{ soTk: string; date: string }>> {
+    if (!rows.length || !this.runner.fetchReadiness) return [];
+    const wanted = new Map<string, string>();
+    for (const row of rows) {
+      const no = row.number.slice(0, 11);
+      const key = no + ':' + row.mst;
+      if (config.excludeTaxCodes.includes(row.mst) ||
+        (config.includeTaxCodes.length && !config.includeTaxCodes.includes(row.mst))) continue;
+      const first = missing.has(no) ? no : row.number;
+      if (!wanted.has(key) || first < wanted.get(key)!) wanted.set(key, first);
+    }
+    if (!wanted.size) return [];
+    const numbers = [...new Set([...wanted.values()].map(num => num.slice(0, 11)))];
+    const facts = await this.runner.fetchReadiness(numbers);
+    const candidates = facts.flatMap(fact => {
+      const mst = normalizeMst(fact.mst);
+      const first = wanted.get(fact.number.slice(0, 11) + ':' + mst);
+      if (!first || fact.number < first || !fact.date || (fact.date >= window.from && fact.date <= window.to)) return [];
+      return [{ number: fact.number, mst, date: fact.date, sourceId: fact.id, rawChannel: fact.channel,
+        branch: '', rowNumber: 0 }];
+    });
+    const checks = await checkReadiness(candidates, { source: 'ecus', lookup: async () => facts });
+    const latest = new Map<string, typeof candidates[number]>();
+    candidates.forEach((candidate, i) => {
+      const check = checks[i];
+      if (!check || !('channel' in check)) return;
+      const number = candidate.number.slice(0, 11);
+      if ((latest.get(number)?.number ?? '') < candidate.number) latest.set(number, candidate);
+    });
+    return [...latest].map(([soTk, row]) => ({ soTk, date: row.date }));
   }
 
   private async markLateInsideLock(

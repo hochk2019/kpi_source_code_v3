@@ -4,6 +4,7 @@ import type { DeclarationAsyncReader } from './declarationAsyncReader.js';
 import type { CoCodeConfigDocument } from './declarationCoMonitoring.js';
 import type { DeclarationImportRange } from './declarationsStore.js';
 import { ECUS_CO_CODE_CATALOG_QUERY } from './ecusCoCodeCatalogQuery.js';
+import { readEcusEvidence, type EcusEvidence } from './ecusReadinessQuery.js';
 import { DeclarationsHttpError } from './declarationsService.js';
 import {
   buildDefaultEcusQuery,
@@ -92,6 +93,7 @@ export type EcusFetchOptions = {
 };
 
 export interface CoDiscrepancyRunner {
+  fetchReadiness?(numbers: string[]): Promise<EcusEvidence[]>;
   fetch(range: DeclarationImportRange, options?: EcusFetchOptions): Promise<CoDiscrepancyRunnerResult>;
   fetchInventory(range: DeclarationImportRange): Promise<unknown[]>;
   fetchOperators(range: DeclarationImportRange, options?: { requestTimeout?: number }): Promise<unknown[]>;
@@ -142,6 +144,19 @@ export function createDefaultCoDiscrepancyRunner(
   });
 
   return {
+    fetchReadiness(numbers) {
+      return readEcusEvidence(numbers, async () => {
+        const config = openRunnerConnection(await resolveRunnerConfig(reader, options));
+        const connectionConfig = buildSqlConnectionConfig({
+          ...config,
+          connection: { ...config.connection, requestTimeout: requestTimeoutToMs(config.connection.requestTimeout) },
+        });
+        if (!connectionConfig.server || !connectionConfig.database) {
+          throw new DeclarationsHttpError(400, 'bad_request', 'Chưa cấu hình kết nối ECUS để xác minh tờ khai.');
+        }
+        return sqlPoolManager.getPool(connectionConfig);
+      });
+    },
     async fetchInventory(range) {
       currentConfig = openRunnerConnection(await resolveRunnerConfig(reader, options));
       const timeoutMs = requestTimeoutToMs(currentConfig.connection?.requestTimeout);

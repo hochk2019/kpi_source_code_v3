@@ -8,6 +8,7 @@ export type ImportPreviewAction = 'insert' | 'update' | 'unchanged' | 'locked';
 export type ImportPreviewSource = 'file' | 'ecus';
 
 export type ImportPreviewSummary = {
+  pending?: number;
   received: number;
   toInsert: number;
   toUpdate: number;
@@ -33,6 +34,7 @@ export type ImportPreviewPayloadRow = DeclarationsImportPreviewRow & { action: I
 export type ImportPreviewRowsByAction = Record<ImportPreviewAction, number>;
 
 export type ImportPreviewPayload = {
+  pendingRows?: ImportPlan['pendingRows'];
   source: ImportPreviewSource;
   summary: ImportPreviewSummary;
   rows: ImportPreviewPayloadRow[];
@@ -148,6 +150,12 @@ function fairActionQuotas(counts: ImportPreviewRowsByAction, limit: number): Imp
   return quotas;
 }
 
+export function readinessHash(hash: string, plan: ImportPlan): string {
+  return plan.pendingRows?.length || plan.channelFills?.length
+    ? computeRawRowsHash([hash, plan.pendingRows, plan.channelFills])
+    : hash;
+}
+
 export function computeRawRowsHash(rawRows: unknown[]): string {
   const normalized = JSON.stringify(rawRows ?? []);
   return createHash('sha256').update(normalized).digest('hex').slice(0, 32);
@@ -201,7 +209,9 @@ export function toImportPreviewPayload(
 
   return {
     source: options.source,
+    ...(plan.pendingRows?.length ? { pendingRows: plan.pendingRows.slice(0, PREVIEW_ISSUES_LIMIT) } : {}),
     summary: {
+      ...(plan.pendingRows?.length ? { pending: plan.pendingRows.length } : {}),
       received: Array.isArray(options.rawRows) ? options.rawRows.length : plan.fetched,
       toInsert: plan.imported,
       toUpdate: plan.updated,
@@ -224,9 +234,9 @@ export function toImportPreviewPayload(
     issuesTruncated: orderedIssues.length > PREVIEW_ISSUES_LIMIT,
     fetched: options.fetched,
     range: options.range,
-    previewHash: options.source === 'ecus'
+    previewHash: readinessHash(options.source === 'ecus'
       ? computeEcusPreviewHash(options.rawRows, plan.restoredKeys)
-      : computeRawRowsHash(options.rawRows),
+      : computeRawRowsHash(options.rawRows), plan),
     newTaxCodeSamples: plan.assignment.newTaxCodes.slice(0, 50),
   };
 }

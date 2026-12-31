@@ -225,6 +225,14 @@ describe('recordRange + chia theo nguoi truyen (C4, design 5.3)', () => {
   const runner = { fetchOperators: async () => [ROW] };
   const roster = async () => ({ members: [], names: [], memberTeams: [], teamOn: () => 'Tổ 3' });
 
+  it('chỉ ghi nhận máy và chia tờ đã được nhận trong lô hỗn hợp',async()=>{
+    applyCalls=[];
+    const service=createEcusOperatorsService({store:splitStore(),runner,split:{readRoster:roster}});
+    const result=await service.recordRange({from:'2026-12-01',to:'2026-12-02'},'auto-sync',['10890577634_']);
+    expect(result.stored).toBe(0);
+    expect(result.split.changed).toBe(0);
+  });
+
   it('sau khi ghi facts: chia to cua MST chia trong khoang, su kien operator_auto, tra split.changed', async () => {
     splitCalls = [];
     applyCalls = [];

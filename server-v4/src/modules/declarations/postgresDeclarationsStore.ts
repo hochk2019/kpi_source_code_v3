@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { normalizeStr, slugify } from '../../legacy/legacy-normalizers.js';
 import { withPgTransaction } from '../../persistence/postgresTransaction.js';
 import { lockImportTargets } from './postgresDeclarationImportTargets.js';
+import { PostgresDeclarationPending } from './declarationPending.js';
 import { readPayerRoles } from '../mst-roles/declarationPayers.js';
 import { normalizeCoCodeConfig, type CoCodeConfigDocument } from './declarationCoMonitoring.js';
 import {
@@ -188,7 +189,11 @@ const UPSERT_CONFIG_DOCUMENT_SQL =
 export class PostgresDeclarationsStore implements DeclarationsStore {
   private initializationPromise: Promise<void> | null = null;
 
-  constructor(private readonly pool: PoolLike) {}
+  readonly pendingDeclarations: PostgresDeclarationPending;
+
+  constructor(private readonly pool: PoolLike) {
+    this.pendingDeclarations = new PostgresDeclarationPending(pool);
+  }
 
   readPayerRoles(codes: string[]) {
     return readPayerRoles(this.pool, codes);
@@ -251,7 +256,7 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
   async commitImportedDeclarations(input: DeclarationImportCommitInput): Promise<void> {
     await this.ensureInitialized();
     const entries = Array.isArray(input.entries) ? input.entries : [];
-    if (entries.length === 0) {
+    if (entries.length === 0 && !input.recordPending) {
       return;
     }
 
@@ -343,6 +348,7 @@ export class PostgresDeclarationsStore implements DeclarationsStore {
           new Date().toISOString(),
         ]);
       }
+      await input.recordPending?.(new PostgresDeclarationPending(client));
     });
   }
 

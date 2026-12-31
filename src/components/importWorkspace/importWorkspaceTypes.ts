@@ -2,7 +2,20 @@
 
 export type ImportRowAction = 'insert' | 'update' | 'unchanged' | 'locked';
 
+export interface PendingDeclaration {
+  number: string;
+  mst: string;
+  branch: string;
+  date: string;
+  source: 'ecus' | 'file';
+  reason: 'official' | 'channel' | 'verify';
+  rowNumber: number;
+  message: string;
+  sourceId: string;
+}
+
 export interface ImportPreviewSummary {
+  pending?: number;
   /** Số dòng nhận (file: rows.length; ECUS: số dòng lấy được). */
   received: number;
   toInsert: number;
@@ -71,6 +84,7 @@ export interface ImportPreviewIssue {
 }
 
 export interface ImportPreview {
+  pendingRows?: PendingDeclaration[];
   source: 'file' | 'ecus';
   summary: ImportPreviewSummary;
   rows: ImportPreviewRow[];
@@ -86,6 +100,8 @@ export interface ImportPreview {
 }
 
 export interface ImportCommitResult {
+  /** Số dòng đã chuyển sang danh sách chờ, nằm trong skipped. */
+  pending?: number;
   fetched: number;
   imported: number;
   updated: number;

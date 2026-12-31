@@ -1,4 +1,23 @@
 export const REVIEW_COPY = {
+  pending: {
+    title: 'Danh sách tờ khai chờ',
+    count: '{count} dòng chờ',
+    hint: 'Các dòng chờ chưa được tính vào sản lượng và điểm KPI.',
+    preview: '{count} dòng sẽ đưa vào danh sách chờ, chưa tính KPI.',
+    save: 'Lưu danh sách chờ',
+    loading: 'Đang tải danh sách chờ…',
+    refresh: 'Tải lại danh sách',
+    error: 'Không tải được tờ khai chờ. Kiểm tra kết nối rồi tải lại danh sách.',
+    empty: 'Không có tờ khai nào đang chờ.',
+    source: 'Nguồn',
+    file: 'Excel, dòng {row}',
+    ecus: 'ECUS',
+    reason: 'Lý do',
+    official: 'Chờ khai chính thức',
+    channel: 'Chờ phân luồng',
+    verify: 'Cần xác minh',
+    truncated: 'Đang hiển thị {shown}/{total} dòng chờ.',
+  },
   review: {
     title: 'Kết quả kiểm tra',
     stats: {

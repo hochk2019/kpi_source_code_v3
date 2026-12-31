@@ -93,6 +93,7 @@ const LEGACY_DEFAULT_ECUS_QUERY_AT_HEAD = [
 ].join('\n');
 
 const EXPECTED_ALIASES = [
+  'ecus_source_id',
   'so_tk',
   'ngay_dang_ky',
   'loai_hinh',
@@ -126,7 +127,7 @@ describe('DEFAULT_ECUS_QUERY shape (S1)', () => {
     expect(DEFAULT_ECUS_QUERY.trimEnd().endsWith('ORDER BY src.ngay_dang_ky, src.so_tk')).toBe(true);
   });
 
-  it('4 — SELECT ngoài giữ đủ 12 alias (thêm phan_luong, lô I)', () => {
+  it('4 — SELECT ngoài giữ đủ 13 alias, gồm ID bản nguồn ECUS', () => {
     const fromBaseIndex = DEFAULT_ECUS_QUERY.indexOf('FROM base AS src');
     const selectIndex = DEFAULT_ECUS_QUERY.lastIndexOf('SELECT', fromBaseIndex);
     const outerSelect = DEFAULT_ECUS_QUERY.slice(selectIndex, fromBaseIndex);
@@ -153,6 +154,17 @@ describe('DEFAULT_ECUS_QUERY shape (S1)', () => {
 
   it('6 — query mới không phải legacy', () => {
     expect(isLegacyDefaultEcusQuery(DEFAULT_ECUS_QUERY)).toBe(false);
+  });
+
+  it('nâng đúng mặc định ngay trước khi thêm ID nguồn, giữ truy vấn tự viết', () => {
+    const sourceId = '  md._DToKhaiMDID AS ecus_source_id,\n';
+    expect(DEFAULT_ECUS_QUERY).toContain(sourceId);
+    const previous = DEFAULT_ECUS_QUERY.replace(sourceId, '');
+    expect(isLegacyDefaultEcusQuery(previous)).toBe(true);
+    expect(normalizeEcusSyncConfig({ query: previous }).query).toBe(DEFAULT_ECUS_QUERY);
+    const custom = previous.replace('src.so_tk,', 'src.so_tk AS custom_no,');
+    expect(normalizeEcusSyncConfig({ query: custom }).query).toBe(custom);
+    expect(buildDefaultEcusQuery({ whitelist: ['B05'] })).toContain(sourceId);
   });
 
   it('7 — truy vấn tùy biện', () => {

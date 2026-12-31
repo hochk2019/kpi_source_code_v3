@@ -203,7 +203,7 @@ export function stepOf(s: Pick<ImportWizardState, 'status' | 'revalidateTarget'>
 }
 
 export function hasWork(p: ImportPreview | null): boolean {
-  return p !== null && p.summary.toInsert + p.summary.toUpdate > 0;
+  return p !== null && p.summary.toInsert + p.summary.toUpdate + (p.summary.pending ?? 0) > 0;
 }
 
 /** `today` mặc định là hôm nay theo giờ địa phương; truyền vào khi cần xác định (test). */

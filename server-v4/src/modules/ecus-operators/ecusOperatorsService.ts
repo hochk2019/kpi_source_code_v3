@@ -161,10 +161,14 @@ async function walkRange(
   result: RecordRangeResult,
   addedNames: string[] = [],
   freshNumbers?: Set<string>,
+  scope?: { allowed: Set<string>; pending: Set<string> },
 ): Promise<void> {
   for (const step of splitRangeSteps(range?.from, range?.to)) {
     const rawRows = await runner.fetchOperators({ from: step.from, to: step.to });
-    const rows = mapOperatorRows((Array.isArray(rawRows) ? rawRows : []) as RawOperatorRow[]);
+    const raw = (Array.isArray(rawRows) ? rawRows : []) as RawOperatorRow[];
+    const rows = mapOperatorRows(scope ? raw.filter(row =>
+      scope.allowed.has(normalizeDeclarationNumber(row?.so_tk)) &&
+      !scope.pending.has(String(row?.so_tk ?? '').trim().padEnd(12, '0'))) : raw);
     result.fetched += Array.isArray(rawRows) ? rawRows.length : 0;
     if (rows.length) {
       result.stored += await store.upsertFacts(rows, nowIso());
@@ -207,12 +211,16 @@ export function createEcusOperatorsService({
   const nowIso = () => (typeof now === 'function' ? now() : new Date().toISOString());
 
   return {
-    async recordRange(range: { from: string; to: string }, actor: string, keys: readonly string[] = []): Promise<RecordRangeResult> {
+    async recordRange(range: { from: string; to: string }, actor: string, keys?: readonly string[], pending: readonly string[] = []): Promise<RecordRangeResult> {
       const result: RecordRangeResult = { fetched: 0, stored: 0, machinesAdded: 0, failed: '' };
       const addedNames: string[] = [];
-      const numbers = onReview && keys.length ? new Set<string>() : undefined;
+      const numbers = onReview && keys?.length ? new Set<string>() : undefined;
+      const scope = keys && {
+        allowed: new Set(keys.map(key => key.split('_')[0])),
+        pending: new Set(pending.map(number => number.padEnd(12, '0'))),
+      };
       try {
-        await walkRange(store, runner, range, actor, nowIso, result, addedNames, numbers);
+        await walkRange(store, runner, range, actor, nowIso, result, addedNames, numbers, scope);
       } catch (err) {
         result.failed = `Chưa lấy được thông tin máy từ ECUS: ${errorReason(err)}`;
         return result;
@@ -229,7 +237,7 @@ export function createEcusOperatorsService({
       if (split && isSplitStore(store)) {
         // Design 5.3: chia tu dong cho to cua MST chia trong khoang vua dong bo; loi chi ghi vao failed.
         try {
-          const plan = await planSplit(store, await split.readRoster(), { from: range.from, to: range.to });
+          const plan = await planSplit(store, await split.readRoster(), { from: range.from, to: range.to }, keys && new Set(keys));
           const changed = await store.applySettlement({
             changes: plan.willChange,
             actor,
@@ -241,7 +249,7 @@ export function createEcusOperatorsService({
           result.failed = `Chưa tự chia được tờ khai theo người truyền: ${errorReason(err)}`;
         }
       }
-      if (onReview && numbers?.size && !result.failed) {
+      if (onReview && keys && numbers?.size && !result.failed) {
         try {
           const fresh = keys.filter(key => numbers.has(key.split('_')[0]));
           if (fresh.length) result.review = { changed: await onReview(fresh) };
@@ -275,9 +283,10 @@ async function planSplit(
   store: SplitStoreLike,
   roster: MachinesRoster,
   input: { mst?: string; from?: string; to?: string },
+  allowed?: ReadonlySet<string>,
 ): Promise<SplitPlan> {
   const [candidates, { machines, owners }] = await Promise.all([store.readSplitCandidates(input), store.readMachines()]);
-  return classifySplit(candidates, {
+  return classifySplit(allowed ? candidates.filter(row => allowed.has(row.key)) : candidates, {
     machines: new Map(machines.map((machine) => [machine.pcName, machine.kind])),
     owners: toPeriods(owners),
     teamOn: roster.teamOn ?? (() => ''),

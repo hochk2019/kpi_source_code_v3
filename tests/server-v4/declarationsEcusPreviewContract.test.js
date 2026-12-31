@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 
@@ -14,7 +15,7 @@ function makeRawRows(count) {
   return Array.from({ length: count }, (_, i) => ({
     so_tk: `1051234${String(i).padStart(4, "0")}`,
     nhanh: "1",
-    mst: "0101234567",
+    mst: "0101234567", phan_luong: "Xanh",
     date: "2026-02-14",
     loai_hinh: "A11",
     num_items: 1,
@@ -48,7 +49,7 @@ function createApp({ rawRows }) {
       authStore: createAuthStore([createAccount("manager", { syncManage: true })]),
       dispose: async () => {},
     },
-    declarations: { ecusImportRunner: { fetch } },
+    declarations: { ecusImportRunner: { fetch, ...officialEcus('2026-02-14', '0101234567') } },
   });
   return { app, fetch };
 }
@@ -167,7 +168,7 @@ describe("import range validation (Q5)", () => {
         authStore: createAuthStore([createAccount("manager", { syncManage: true })]),
         dispose: async () => {},
       },
-      declarations: { ecusImportRunner: { fetch } },
+      declarations: { ecusImportRunner: { fetch, ...officialEcus('2026-02-14', '0101234567') } },
     });
 
     const res = await request(app)

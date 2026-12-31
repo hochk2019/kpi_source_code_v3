@@ -8,7 +8,7 @@ import {
   normalizeStr,
 } from '../../legacy/legacy-normalizers.js';
 import type { KpiRuleSet } from '../kpi-rules/kpiRuleDefaults.js';
-import { payerKey, resolvePayer, type PayerRole } from '../mst-roles/payerResolution.js';
+import { payerKey, resolvePayer, type Decision, type PayerRole } from '../mst-roles/payerResolution.js';
 import { resolveRuleEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 import type { RuleTimelineEntry } from '../../../../packages/domain/src/ruleTimeline.js';
 import { isRegistrableTaxCode, type Assignee } from '../mst-assignments/mstPeriodRules.js';
@@ -33,6 +33,8 @@ import {
   type ImportPayload,
 } from './declarationsImportService.js';
 import { supersededInBatch } from './declarationsImportQuiet.js';
+import { checkReadiness, type ReadinessSource } from './declarationReadiness.js';
+import type { PendingDeclaration } from './declarationPending.js';
 import type {
   DeclarationImportCommitEntry,
   DeclarationImportRange,
@@ -60,12 +62,15 @@ export type ImportPlanIssue = {
 };
 
 export type ImportPlan = {
+  pendingRows?: PendingDeclaration[];
+  channelFills?: [number, string][];
+  reboundSources?: Array<{ key: string; number: string; mst: string; branch: string }>;
   previewRows: DeclarationsImportPreviewRow[];
   commitEntries: DeclarationImportCommitEntry[];
   fetched: number;
   imported: number;
   updated: number;
-  /** Always `invalid + filteredByTaxCode + unchanged`. */
+  /** Invalid, filtered, unchanged and pending rows. */
   skipped: number;
   reviewLocked: number;
   /** Tờ đã rà soát được bổ sung trường còn trống (đã nằm trong `updated`). */
@@ -113,6 +118,7 @@ export type ImportLicenseRulesLookup = {
 };
 
 export type DeclarationImportPlanDeps = {
+  readiness?: ReadinessSource;
   store: Pick<DeclarationsStore, 'readEcusSyncConfig' | 'readPayerRoles'>;
   repository: Pick<
     DeclarationsRepository,
@@ -182,6 +188,32 @@ function resolveRowNumber(rawRow: unknown, index: number): number {
   return index + 1;
 }
 
+function resolveImportedPayer(
+  role: PayerRole | undefined, rawAgency: string, day: string, ruleSet: KpiRuleSet | undefined,
+): Decision | null {
+  const decision = resolvePayer(role, rawAgency);
+  const label = rawAgency.trim().toUpperCase();
+  if (decision?.state !== 'pending' || decision.source !== 'role' || role?.needsReview || !label) return decision;
+
+  // Nhãn cũ chỉ có nghĩa với MST và giai đoạn khai báo trong ngoại lệ đã lưu.
+  const aliases = new Set<string | null>();
+  for (const exception of ruleSet?.license?.exceptions ?? []) {
+    if (normalizeMst(exception.taxCode) !== role?.mst || exception.legacyAgency?.trim().toUpperCase() !== label ||
+        exception.from > day || (exception.to && exception.to < day)) continue;
+    if (exception.scope === 'direct') aliases.add(null);
+    if (exception.scope === 'agency' && exception.agencyTaxCode) aliases.add(normalizeMst(exception.agencyTaxCode));
+  }
+  if (aliases.size !== 1) return decision;
+  const [payerTaxCode] = aliases;
+  if (payerTaxCode === null && decision.direct && !decision.candidates.length) {
+    return { ...decision, state: 'direct' };
+  }
+  if (payerTaxCode && decision.candidates.some(agency => agency.taxCode === payerTaxCode)) {
+    return { ...decision, state: 'agency', payerTaxCode };
+  }
+  return decision;
+}
+
 export async function buildDeclarationImportPlan(
   deps: DeclarationImportPlanDeps,
   payload: ImportPayload,
@@ -221,6 +253,19 @@ export async function buildDeclarationImportPlan(
     }
   }
   const mappedRows = rawRows.map((rawRow) => mapImportedDeclaration(rawRow, mapOptions));
+  const pendingRows: PendingDeclaration[] = [];
+  const reboundSources: NonNullable<ImportPlan['reboundSources']> = [];
+  const channelFills: [number, string][] = [];
+  const readiness = deps.readiness ? await checkReadiness(mappedRows.map((row, index) => {
+    if (!row || shouldSkipByTaxCode(row.mst, includeSet, excludeSet)) return null;
+    const field = createFieldReader(rawRows[index] as Record<string, unknown>);
+    return {
+      number: normalizeStr(row.so_tk_full).replace(/\D/g, ''), date: normalizeStr(row.date),
+      branch: normalizeStr(row.nhanh), mst: normalizeMst(row.mst),
+      rawChannel: normalizeStr(field('customs_channel')), rowNumber: resolveRowNumber(rawRows[index], index),
+      sourceId: payload.strictDeclarationNumber ? '' : normalizeStr(field('ecus_source_id')),
+    };
+  }), deps.readiness) : [];
   const roles = new Map<string, PayerRole[]>();
   const codes = new Set(mappedRows.filter(r => r && !workingByKey.has(r.key) && String(r.date) >= '2026-12-01')
     .map(r => String(r?.mst ?? '')).filter(Boolean));
@@ -242,9 +287,11 @@ export async function buildDeclarationImportPlan(
     ? await deps.licenseRules.load().catch(() => null)
     : null;
   const timeline = licenseRules?.timeline?.map(r => r.entry) ?? [];
-  const withLicensePolicy = (record: DeclarationRecord): DeclarationRecord => {
-    const hit = timeline.length ? resolveRuleEntry(timeline, String(record.date ?? '')) : null;
-    const ruleSet = (hit && licenseRules?.timeline?.find(r => r.entry === hit)?.ruleSet) ?? licenseRules?.ruleSet;
+  const ruleSetOn = (day: string) => {
+    const hit = timeline.length ? resolveRuleEntry(timeline, day) : null;
+    return (hit && licenseRules?.timeline?.find(r => r.entry === hit)?.ruleSet) ?? licenseRules?.ruleSet;
+  };
+  const withLicensePolicy = (record: DeclarationRecord, ruleSet = ruleSetOn(String(record.date ?? ''))): DeclarationRecord => {
     if (!ruleSet || record.reviewed || record.licenseRuleStamp === 'manual') return record;
     const result = reconcileLicenseCodes({
       ...record, sourceCodes: record.licenseSourceCodes, agencyText: record.agency_text ?? record.agency,
@@ -269,7 +316,7 @@ export async function buildDeclarationImportPlan(
   // Q3: map truoc mot lan de tinh cac dong bi thay the trong chinh batch nay;
   // dong do khong bao gio duoc merge, dem vao unchanged.
   const superseded = supersededInBatch(
-    mappedRows as Array<{ key: string; so_tk_full?: unknown; so_tk?: unknown }>,
+    mappedRows.map((row, i) => !row || (readiness[i] && !('channel' in readiness[i])) ? { key: '' } : row),
   );
   const firstRowNumberByKey = new Map<string, number>();
 
@@ -292,6 +339,19 @@ export async function buildDeclarationImportPlan(
       continue;
     }
 
+    const check = readiness[index];
+    if (check && 'pending' in check) {
+      pendingRows.push(check.pending);
+      continue;
+    }
+    if (check && 'superseded' in check) {
+      unchanged += 1;
+      continue;
+    }
+    if (check && check.channel !== mapped.customs_channel) {
+      mapped.customs_channel = check.channel;
+      channelFills.push([index, check.channel]);
+    }
     if (mapOptions.strictDeclarationNumber) {
       // Nguồn Excel: cảnh báo không bỏ dòng; `warnings` đếm số dòng, không đếm số cảnh báo.
       const rowNumber = resolveRowNumber(rawRow, index);
@@ -370,6 +430,7 @@ export async function buildDeclarationImportPlan(
       continue;
     }
 
+    const originalBranch = normalizeStr(mapped.nhanh);
     let existing = workingByKey.get(mapped.key) ?? null;
     const alias = existing || deletedKeys.has(mapped.key) ? null : findBranchAliasCandidate(mapped, workingByKey.values());
     if (alias) {
@@ -388,11 +449,15 @@ export async function buildDeclarationImportPlan(
         deletedKeys.add(mapped.key);
       }
     }
+    if (originalBranch !== normalizeStr(mapped.nhanh)) {
+      reboundSources.push({ key: mapped.key, number: normalizeStr(mapped.so_tk_full), mst: mappedMst, branch: originalBranch });
+    }
     if (!existing) {
       const day = String(mapped.date ?? '');
       const role = day >= '2026-12-01' && !deletedKeys.has(mapped.key) && !restoreCandidates?.has(mapped.key)
         ? roles.get(mappedMst)?.find(r => r.day <= day) : undefined;
-      const decision = resolvePayer(role, String(mapped.agency_text ?? ''));
+      const ruleSet = ruleSetOn(day);
+      const decision = resolveImportedPayer(role, String(mapped.agency_text ?? ''), day, ruleSet);
       if (decision) {
         const key = decision.payerTaxCode ?? decision.payerLegacyKey;
         const agency = decision.candidates.find(a => payerKey(a) === key)?.name ?? '';
@@ -404,7 +469,7 @@ export async function buildDeclarationImportPlan(
         mapped.allowDirect = decision.direct;
         mapped.payerSuggestion = decision.state === 'pending' ? decision.candidates[0]?.name : '';
       }
-      mapped = withLicensePolicy(mapped);
+      mapped = withLicensePolicy(mapped, ruleSet);
       const previewRow = {
         ...cloneRecord(mapped),
         status: 'new' as const,
@@ -470,7 +535,10 @@ export async function buildDeclarationImportPlan(
     fetched: previewRows.length,
     imported,
     updated,
-    skipped: invalid + filteredByTaxCode + unchanged,
+    skipped: invalid + filteredByTaxCode + unchanged + pendingRows.length,
+    pendingRows,
+    reboundSources,
+    channelFills,
     reviewLocked,
     reviewedFilled,
     restored,

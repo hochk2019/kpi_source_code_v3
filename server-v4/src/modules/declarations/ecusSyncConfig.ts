@@ -192,6 +192,7 @@ function buildEcusCoCountNumSql(coCodes?: { whitelist?: unknown; blacklist?: unk
 
 type BuildDefaultEcusQueryOptions = {
   includePhanLuong?: boolean;
+  includeSourceId?: boolean;
 };
 
 export function buildDefaultEcusQuery(
@@ -248,6 +249,7 @@ export function buildDefaultEcusQuery(
     '  GROUP BY h._DToKhaiMDID',
     ')',
     'SELECT',
+    ...(options.includeSourceId !== false ? ['  md._DToKhaiMDID AS ecus_source_id,'] : []),
     '  src.so_tk,',
     '  src.ngay_dang_ky,',
     '  src.loai_hinh,',
@@ -301,8 +303,10 @@ export function buildDefaultEcusQuery(
 /** Mặc định ngay trước cột phân luồng (lô I); dùng để nâng cấp cấu hình đã lưu. */
 export const DEFAULT_ECUS_QUERY_BEFORE_CUSTOMS_CHANNEL = buildDefaultEcusQuery(null, {
   includePhanLuong: false,
+  includeSourceId: false,
 });
 
+const DEFAULT_ECUS_QUERY_BEFORE_SOURCE_ID = buildDefaultEcusQuery(null, { includeSourceId: false });
 export const DEFAULT_ECUS_QUERY = buildDefaultEcusQuery(null);
 
 function collapseEcusQueryText(query: string): string {
@@ -311,7 +315,8 @@ function collapseEcusQueryText(query: string): string {
 
 export function isLegacyDefaultEcusQuery(query: string): boolean {
   const collapsed = collapseEcusQueryText(query);
-  if (collapsed === collapseEcusQueryText(DEFAULT_ECUS_QUERY_BEFORE_CUSTOMS_CHANNEL)) {
+  if (collapsed === collapseEcusQueryText(DEFAULT_ECUS_QUERY_BEFORE_CUSTOMS_CHANNEL)
+    || collapsed === collapseEcusQueryText(DEFAULT_ECUS_QUERY_BEFORE_SOURCE_ID)) {
     return true;
   }
   return (

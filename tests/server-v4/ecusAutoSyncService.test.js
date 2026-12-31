@@ -65,6 +65,7 @@ function createHarness(options = {}) {
   };
 
   const runner = {
+    fetchReadiness: options.fetchReadiness,
     fetchInventory: vi.fn(async (range) => {
       inventoryCalls.push({ ...range });
       if (options.inventoryError) {
@@ -81,6 +82,7 @@ function createHarness(options = {}) {
   });
 
   const service = new EcusAutoSyncService({
+    pendingDeclarations: options.pendingDeclarations,
     store,
     jobService,
     runner,
@@ -96,6 +98,41 @@ const FREQUENT_SLOT = '2026-10-25#21';
 const FREQUENT_WINDOW = { from: '2026-10-24', to: '2026-10-25' };
 
 describe('EcusAutoSyncService.run (design 6.5)', () => {
+  it('nhập bù bản gốc chưa có trong kho dù bản sửa đang chờ',async()=>{
+    const pending={number:'301000000111',mst:'0300000001',branch:'',date:'2026-09-30',source:'ecus',sourceId:'71',reason:'official'};
+    const {service,jobCalls}=createHarness({pendingDeclarations:{list:async()=>[pending]},
+      inventory:[{so_tk:'301000000110',ngay_dang_ky:pending.date,mst:pending.mst}],
+      fetchReadiness:async()=>[{...pending,number:'301000000110',id:'70',official:'EDC',channel:'Vang'}]});
+    expect(await service.run('frequent',FREQUENT_SLOT,FREQUENT_WINDOW)).toEqual({status:'ok'});
+    expect(jobCalls[1]?.payload.rangeInput).toEqual({from:pending.date,to:pending.date});
+  });
+  it('tìm lại tờ chờ theo ngày mới, kể cả qua tháng, đã có số hoặc đã hết lượt nhập bù', async () => {
+    const pending = {number:'301000000110', mst:'0300000001', branch:'', date:'2026-09-30', source:'ecus', sourceId:'71', reason:'official'};
+    const ready = { ...pending, id:'71', date:'2026-10-02', official:'EDC', channel:'Xanh' };
+    const pendingDeclarations = { list: async () => [pending, { ...pending, number:'301000000120', mst:'0300000002' }] };
+    const fetchReadiness = vi.fn(async () => [ready, {...ready, number:'301000000120', mst:'0300000002', date:'2026-10-03'}]);
+    const {service,jobCalls,store} = createHarness({pendingDeclarations, fetchReadiness,
+      initialState:{unresolved:{'30100000011':2}},known:['30100000011'],
+      config:testConfig({excludeTaxCodes:['0300000002']})});
+    expect(await service.run('frequent',FREQUENT_SLOT,FREQUENT_WINDOW)).toEqual({status:'ok'});
+    expect(jobCalls.map(call=>call.payload.rangeInput)).toEqual([FREQUENT_WINDOW,{from:'2026-10-02',to:'2026-10-02'}]);
+    expect(jobCalls[1].payload.restoreDeleted).toBe(false);
+    expect(store.state.unresolved['30100000011']).toBeUndefined();
+  });
+
+  it('không trừ lượt nhập bù khi tờ chưa có luồng, kể cả khi vừa vào danh sách chờ', async () => {
+    const pending = {number:'301000000110', mst:'0300000001', branch:'', date:'2026-09-30', source:'ecus', sourceId:'71', reason:'channel'};
+    const rows = [];
+    const {service,jobCalls,store} = createHarness({pendingDeclarations:{list:async()=>[...rows]},
+      inventory:[{so_tk:pending.number,ngay_dang_ky:pending.date,mst:pending.mst}],
+      fetchReadiness:async()=>[{...pending,id:'71',official:'EDC',channel:''}],
+      jobBehavior:(_,n)=>{ if(n===2)rows.push(pending);return {status:'completed'}; }});
+    for (const slot of ['1','2','3']) {
+      expect(await service.run('frequent',slot,FREQUENT_WINDOW)).toEqual({status:'ok'});
+      expect(store.state.unresolved['30100000011']).toBeUndefined();
+    }
+    expect(jobCalls).toHaveLength(4);
+  });
   it.each(['frequent', 'nightly', 'manual'])('lượt %s và nhập bù đều giữ nguyên tờ đã xóa', async (kind) => {
     const { service, jobCalls } = createHarness({
       inventory: [{ so_tk: '30100000011', ngay_dang_ky: '2026-10-08', mst: '0300000001' }],

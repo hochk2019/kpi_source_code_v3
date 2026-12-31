@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { rulesForRow } from "@/lib/rules.js";
 import DeclChannelBadge from "./DeclChannelBadge.jsx";
 import { useKpiRuleContext } from "./useKpiRuleContext.js";
-import { declarationLicenses } from "./model/rowView.js";
+import { declarationAgencyLabel, declarationLicenses } from "./model/rowView.js";
 import { COLUMNS, FILTERS, PANEL, RECONCILE } from "./declarationsCopy.js";
 
 const numberFormat = new Intl.NumberFormat("vi-VN");
@@ -60,8 +60,7 @@ export default function DeclDetailOverview({ row, onEditAgency, busy }) {
   const staff = row.nhan_vien ?? row.staff_name_snapshot;
   const team = row.team ?? row.team_name_snapshot;
   const pending = row.payerState === "pending";
-  const agency = pending ? "Chờ xác nhận" :
-    row.payerState === "direct" ? "Trực tiếp" : (row.agency ?? row.agency_text) || FILTERS.unassigned;
+  const agency = declarationAgencyLabel(row, FILTERS.unassigned);
 
   return (
     <>

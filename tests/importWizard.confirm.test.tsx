@@ -143,7 +143,8 @@ describe('ImportCommitDialog', () => {
     );
     const dlg = screen.getByRole('alertdialog');
     expect(dlg.textContent).not.toMatch(/không thể hoàn tác/i);
-    expect(dlg.textContent).toContain('2026-05-01');
+    expect(dlg.textContent).toContain('01/05/2026');
+    expect(dlg.textContent).toContain('07/05/2026');
   });
 
   it('pending: khóa 2 nút, Esc không đóng, không gửi trùng', () => {

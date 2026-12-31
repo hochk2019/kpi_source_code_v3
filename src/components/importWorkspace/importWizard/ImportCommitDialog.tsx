@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { formatCopy } from '../importWorkspaceFormat';
+import { formatDisplayDate } from '../../../../packages/domain/src/format.js';
 import type { ImportPreviewSummary } from '../importWorkspaceTypes';
 import type { ImportSourceKind } from './importWizardMachine';
 
@@ -45,9 +46,11 @@ export function ImportCommitDialog({
   if (!open) firedRef.current = false;
   const skippedRestore = !restoreDeleted ? (summary.restored ?? 0) : 0;
   const effectiveInsert = Math.max(0, summary.toInsert - skippedRestore);
+  const waiting = summary.pending ?? 0;
+  const waitingOnly = waiting > 0 && effectiveInsert + summary.toUpdate === 0;
   const description =
     source === 'ecus'
-      ? formatCopy(dialog.descriptionEcus, { from: range?.from ?? '', to: range?.to ?? '' })
+      ? formatCopy(dialog.descriptionEcus, { from: formatDisplayDate(range?.from ?? ''), to: formatDisplayDate(range?.to ?? '') })
       : formatCopy(dialog.description, { toInsert: effectiveInsert, toUpdate: summary.toUpdate });
 
   return (
@@ -70,9 +73,12 @@ export function ImportCommitDialog({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {formatCopy(dialog.title, { total: effectiveInsert + summary.toUpdate })}
+            {waitingOnly ? IMPORT_COPY.pending.save : formatCopy(dialog.title, { total: effectiveInsert + summary.toUpdate })}
           </AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {!waitingOnly && description}
+            {waiting > 0 && ' ' + formatCopy(IMPORT_COPY.pending.preview, { count: waiting })}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{dialog.cancel}</AlertDialogCancel>
@@ -85,7 +91,7 @@ export function ImportCommitDialog({
               onConfirm();
             }}
           >
-            {dialog.confirm}
+            {waitingOnly ? IMPORT_COPY.pending.save : dialog.confirm}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

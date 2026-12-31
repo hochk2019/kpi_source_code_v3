@@ -46,7 +46,17 @@ function errorText(job: ImportJob): string | null {
 }
 
 function count(job: ImportJob, key: 'imported' | 'updated' | 'skipped' | 'reviewLocked'): string {
+  if (job.result && key === 'skipped') return formatCount(Math.max(0, job.result.skipped - (job.result.pending ?? 0)));
   return job.result ? formatCount(job.result[key]) : '—';
+}
+
+function PendingCount({ job }: { job: ImportJob }) {
+  if (!job.result?.pending) return null;
+  return (
+    <span className="block text-xs text-ds-warning-text">
+      {formatCopy(IMPORT_COPY.pending.count, { count: job.result.pending })}
+    </span>
+  );
 }
 
 function UpdatedCount({ job, onShowUpdates }: { job: ImportJob; onShowUpdates?: (job: ImportJob) => void }) {
@@ -105,7 +115,7 @@ export function ImportHistoryTable({ jobs, onShowUpdates }: ImportHistoryTablePr
                     <td className="px-3 py-2">{history.source[job.source]}</td>
                     <td className="px-3 py-2">{job.actor || '—'}</td>
                     <td className="px-3 py-2 break-all">{scopeText(job)}</td>
-                    <td className="px-3 py-2"><StatusBadge status={job.status} /></td>
+                    <td className="px-3 py-2"><StatusBadge status={job.status} /><PendingCount job={job} /></td>
                     <td className={NUM}>{count(job, 'imported')}</td>
                     <td className={NUM}><UpdatedCount job={job} onShowUpdates={onShowUpdates} /></td>
                     <td className={NUM}>{count(job, 'skipped')}</td>
@@ -132,6 +142,7 @@ export function ImportHistoryTable({ jobs, onShowUpdates }: ImportHistoryTablePr
             <li key={job.id} className="rounded-lg border border-ds-border-subtle bg-ds-surface-card p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={job.status} />
+                <PendingCount job={job} />
                 <span className="font-medium">{history.source[job.source]}</span>
               </div>
               <p className="mt-1 text-ds-text-secondary">

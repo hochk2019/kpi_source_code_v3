@@ -21,7 +21,7 @@ function buildCards(props: ImportPreviewSummaryProps): Card[] {
     return [
       { label: IMPORT_COPY.result.stats.imported, value: result.imported },
       { label: IMPORT_COPY.result.stats.updated, value: result.updated },
-      { label: IMPORT_COPY.result.stats.skipped, value: result.skipped },
+      { label: IMPORT_COPY.result.stats.skipped, value: Math.max(0, result.skipped - (result.pending ?? 0)) },
       { label: stats.reviewLocked, value: result.reviewLocked, hint: stats.reviewLockedHint },
     ];
   }
@@ -60,6 +60,11 @@ export function ImportPreviewSummary(props: ImportPreviewSummaryProps) {
           </div>
         ))}
       </dl>
+      {mode === 'result' && !!props.result?.pending && (
+        <p className="text-sm text-ds-warning-text">
+          {formatCopy(IMPORT_COPY.pending.count, { count: props.result.pending })}. {IMPORT_COPY.pending.hint}
+        </p>
+      )}
       {mode === 'preview' && (summary.restored ?? 0) > 0 ? (
         <p className="rounded-md border border-ds-warning/40 bg-ds-warning-soft px-3 py-2 text-sm text-ds-warning-text">
           {formatCopy(IMPORT_COPY.review.restored, { count: summary.restored ?? 0 })}

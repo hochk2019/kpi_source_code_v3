@@ -171,9 +171,10 @@ export function useImportWizardCommitEffects(
       } catch {
         // làm mới danh sách lỗi không được chặn thông báo kết quả
       }
-      const vars = { imported: result.imported, updated: result.updated, skipped: result.skipped };
-      depsRef.current.announce(formatCopy(IMPORT_COPY.result.announceDone, vars));
-      toast.success(formatCopy(IMPORT_COPY.toast.importDone, vars), { prefix: false });
+      const vars = { imported: result.imported, updated: result.updated, skipped: Math.max(0, result.skipped - (result.pending ?? 0)) };
+      const pendingInfo = result.pending ? ' ' + formatCopy(IMPORT_COPY.pending.count, { count: result.pending }) + '.' : '';
+      depsRef.current.announce(formatCopy(IMPORT_COPY.result.announceDone, vars) + pendingInfo);
+      toast.success(formatCopy(IMPORT_COPY.toast.importDone, vars) + pendingInfo, { prefix: false });
       if (bgIdRef.current) {
         backgroundOperationsStore.complete(bgIdRef.current, 'success');
         bgIdRef.current = null;

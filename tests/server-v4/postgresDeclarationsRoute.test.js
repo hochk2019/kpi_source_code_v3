@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 
@@ -11,6 +12,14 @@ import { buildV4App } from "../../server-v4/src/index.ts";
 import { declarationsModule } from "../../server-v4/src/modules/declarations/declarations.module.ts";
 import { applyDeclarationPatch } from "../../server-v4/src/modules/declarations/declarationsStore.ts";
 import { LEGACY_BUSINESS_HOT_PATH_KEYS } from "../../server-v4/src/persistence/businessSnapshotReader.ts";
+
+const evidenceRunner = {
+  fetchReadiness: async () => [
+    ...await officialEcus("2026-02-14", "01012345671").fetchReadiness(["12345"]),
+    ...await officialEcus("2026-02-21", "0109999999").fetchReadiness(["99999"]),
+    ...await officialEcus("2026-02-20", "0107777777").fetchReadiness(["77777"]),
+  ],
+};
 
 describe("server-v4 postgres declarations route wiring", () => {
   it("routes declaration reads through the async persistence seam without requiring a raw sync runtime reader", async () => {
@@ -168,6 +177,7 @@ describe("server-v4 postgres declarations route wiring", () => {
       }),
     ]);
     const app = buildV4App({
+      declarations: { ecusImportRunner: evidenceRunner },
       modules: [declarationsModule],
       persistence: {
         mode: "postgres",
@@ -378,6 +388,7 @@ describe("server-v4 postgres declarations route wiring", () => {
       }),
     ]);
     const app = buildV4App({
+      declarations: { ecusImportRunner: evidenceRunner },
       modules: [declarationsModule],
       persistence: {
         mode: "postgres",
@@ -604,6 +615,7 @@ describe("server-v4 postgres declarations route wiring", () => {
       },
     ];
     const ecusImportRunner = {
+      ...evidenceRunner,
       fetch: vi.fn(async (range, options = {}) => ({
         rawRows,
         fetched: rawRows.length,
@@ -786,6 +798,7 @@ describe("server-v4 postgres declarations route wiring", () => {
 
     try {
       const app = buildV4App({
+        declarations: { ecusImportRunner: evidenceRunner },
         modules: [declarationsModule],
         persistence: {
           mode: "postgres",

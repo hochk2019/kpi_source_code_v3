@@ -177,6 +177,18 @@ describe('postgresDeclarationPageStore: readPageIds', () => {
 });
 
 describe('postgresDeclarationPageStore: readRowsByIds', () => {
+  it('trả tên viết tắt riêng, giữ nguyên nhãn gốc và MST bên thuê', async () => {
+    const pool = fakePool(() => ({rows:[{
+      declaration_id:'a', agency_text:'Tên đầy đủ trên tờ', payer_tax_code:'0109479729',
+      payer_state:'agency', agency_display_name:'PHOENIX',
+    }]}));
+    expect(await createPostgresDeclarationPageStore(pool).readRowsByIds(['a'])).toMatchObject([{
+      agency:'Tên đầy đủ trên tờ', payerTaxCode:'0109479729', agencyDisplayName:'PHOENIX',
+    }]);
+    expect(pool.calls[0].text).toContain("payer_decision->>'payerTaxCode'");
+    expect(pool.calls[0].text).toContain('partner_names');
+  });
+
   it('giu dung thu tu ids yeu cau khi pool tra thu tu khac', async () => {
     const pool = fakePool(() => ({
       rows: [

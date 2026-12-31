@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DeclarationsHttpError } from '../../server-v4/src/modules/declarations/declarationsService.ts';
@@ -16,7 +17,7 @@ const rangeB = { from: '2026-02-01', to: '2026-02-28' };
 function ecusRow(soTk: string) {
   return {
     so_tk: soTk,
-    ngay_dang_ky: '2026-01-15',
+    phan_luong: 'Xanh', ngay_dang_ky: '2026-01-15',
     loai_hinh: 'A11',
     mst: '0100000001',
     cong_ty: 'Công ty A',
@@ -33,6 +34,7 @@ function createHarness(rows: unknown[] = [ecusRow('10865541563')], options: { li
   let fetchCount = 0;
   const rawRows = rows;
   const runner = {
+    ...officialEcus('2026-01-15', '0100000001'),
     fetch: vi.fn(async (range, opts) => {
       fetchCount += 1;
       const limit = opts?.limit;

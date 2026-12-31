@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -168,6 +169,7 @@ function createSqliteHarness() {
   const importService = new DeclarationsImportService(
     new DeclarationsRepository(new SqliteBusinessSnapshotReader(dbFile)),
     new SqliteDeclarationsStore(dbFile),
+    officialEcus('2026-05-08', '0100000001') as never,
   );
   return { importService, jobService: new DeclarationsImportJobService(importService, new SqliteDeclarationsImportJobStore(dbFile)) };
 }

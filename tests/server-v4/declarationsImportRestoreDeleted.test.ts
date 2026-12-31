@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
@@ -24,7 +25,7 @@ const TEST_CSRF_TOKEN = 'test-csrf-token';
 
 function rawRow(soTk: string) {
   return {
-    so_tk: soTk,
+    so_tk: soTk, phan_luong: 'Xanh',
     nhanh: '1',
     date: '2026-05-08',
     mst: '0100000001',
@@ -65,7 +66,7 @@ function createHarness(options: { withRunner?: boolean } = {}) {
   const importService = new DeclarationsImportService(
     repository as never,
     store as never,
-    runner as never,
+    { ...runner, ...officialEcus('2026-05-08', '0100000001') } as never,
     undefined,
     undefined,
     undefined,
@@ -223,6 +224,7 @@ describe('schema route restoreDeleted (lô G)', () => {
     const commitImportedDeclarations = vi.fn(async () => {});
     const app = buildV4App({
       modules: [declarationsModule],
+      declarations: { ecusImportRunner: officialEcus('2026-05-08', '0100000001') as never },
       persistence: {
         mode: 'postgres',
         sourceKind: 'relational-store',

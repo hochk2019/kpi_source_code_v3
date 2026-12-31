@@ -1,6 +1,12 @@
 # Open Backlog
 
+## Nhập tờ khai
+
+Đã đóng cng-0452 trên môi trường thử. [Đối chiếu khai chính thức, phân luồng và ảnh hưởng KPI năm 2026](../.kiro/specs/declaration-readiness/investigation.md). Chưa triển khai Docker hoặc sửa lịch sử.
+
 ## Quy tắc KPI
+
+Đã cập nhật Docker cho cng-tjjz. Tờ mới nhận bốn nhãn cũ theo MST và ngày khai. Danh sách và chi tiết tờ khai hiện tên ngắn theo MST bên thuê. Xem kết quả đối chiếu Phoenix trong [Handoff](../task.md#handoff).
 
 Đã nghiệm thu cng-xjbr trên kho thử. [Ngoại lệ giấy phép theo khách hàng, cách thử và ba tờ cần xác nhận trước khi hồi tố](../.kiro/specs/license-exceptions/progress.md).
 

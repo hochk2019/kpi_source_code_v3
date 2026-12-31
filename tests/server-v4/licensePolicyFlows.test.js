@@ -8,6 +8,7 @@ import { previewPayers } from '../../server-v4/src/modules/mst-roles/declaration
 import { DeclarationsAlertsService } from '../../server-v4/src/modules/declarations/declarationsAlertsService.ts';
 import { readPartnerInsights } from '../../server-v4/src/modules/mst-roles/partnerInsights.ts';
 import { lockImportTargets } from '../../server-v4/src/modules/declarations/postgresDeclarationImportTargets.ts';
+import { evaluateStoredLicenses } from '../../packages/domain/src/licensePolicy.js';
 
 const agency = { taxCode: '0103440965', name: 'G&B' };
 const mst = '0104498189';
@@ -43,6 +44,59 @@ const baseRow = {
   agency:'', decision:awaiting, codes:raw.license_codes, included:[], stamp:'old', count:0,license_count:0,
 };
 describe('đối chiếu ngoại lệ khi nhập tờ', () => {
+  const start = '2027-01-01';
+  const legacyCases = [
+    { taxCode: '0101111111', legacyAgency: 'SOOSAN', codes: ['XJ02'] },
+    { taxCode: '0101111112', legacyAgency: 'YOUSTELL', codes: ['ZK02'] },
+    { taxCode: '0101111113', legacyAgency: 'BSSTELL', codes: ['ZK02'] },
+    { ...pair, legacyAgency: 'AK-G&B', codes: ['CZ02','CZ05','HY02','ZB02','ZB03'] },
+  ];
+  const legacyRules = { ...rules, license: { ...rules.license, exceptions: legacyCases.map(entry => ({
+    scope:'direct', action:'exclude', reason:'Khách tự xin', ...entry, from:start, to:'2027-01-31',
+  })) } };
+  const legacyTimeline = [{effectiveFrom:'2026-01-01', rules}, {effectiveFrom:start, rules:legacyRules}]
+    .map(entry => ({ entry, ruleSet:entry.rules, stamp:'s' }));
+  const legacyConfig = { ...active, ruleSet:legacyRules, timeline:legacyTimeline };
+  const datedRole = (taxCode, viaAgency = false) => ({
+    ...role, mst:taxCode, direct:!viaAgency, candidates:viaAgency ? [agency] : [],
+  });
+
+  it.each([true,false])('nhận đúng bên thuê và điểm cho bốn nhãn cũ khi strictDeclarationNumber=%s', async strictDeclarationNumber => {
+    for (const { taxCode, legacyAgency, codes } of legacyCases) {
+      const viaAgency = taxCode === mst;
+      const plan = await buildDeclarationImportPlan(importer(legacyConfig, [datedRole(taxCode, viaAgency)]), {
+        rawRows:[{...raw,date:start,mst:taxCode,agency:` ${legacyAgency.toLowerCase()} `,license_codes:[...codes,'HDGC']}], strictDeclarationNumber,
+      });
+      for (const row of [plan.previewRows[0], plan.commitEntries[0].nextRecord]) {
+        expect(row).toMatchObject({
+          payerDecision:{ rawAgency:legacyAgency.toLowerCase() }, payerState:viaAgency ? 'agency' : 'direct',
+          payerTaxCode:viaAgency ? agency.taxCode : null, agency:viaAgency ? agency.name : '',
+          licenseCodes:viaAgency ? codes : [], licenseExcludedCodes:viaAgency ? ['HDGC'] : ['HDGC',...codes],
+        });
+        const permits = evaluateStoredLicenses(row, legacyRules);
+        expect(permits.pendingCodes).toEqual([]);
+        expect(permits.decisions.reduce((sum, item) => sum + item.points, 0)).toBe(viaAgency ? 13 : 0);
+      }
+    }
+  });
+
+  it('chỉ chấp nhận nhãn cũ cùng MST, trong hiệu lực và với vai trò tương thích', async () => {
+    const {taxCode, legacyAgency} = legacyCases[0];
+    const directRole = datedRole(taxCode);
+    for (const [date, name, profile] of [
+      ['2026-12-31',legacyAgency,directRole], ['2027-02-01',legacyAgency,directRole],
+      [start,'Tên khác',directRole], [start,legacyAgency,datedRole('0101111114')],
+      [start,legacyAgency,{...directRole,candidates:[agency]}],
+      [start,legacyAgency,datedRole(taxCode,true)],
+      [start,'AK-G&B',{...datedRole(mst,true),candidates:[{...agency,taxCode:'0100000001'}]}],
+    ]) {
+      const plan = await buildDeclarationImportPlan(importer(legacyConfig,[profile]), {
+        rawRows:[{...raw,date,mst:profile.mst,agency:name}],
+      });
+      expect(plan.previewRows[0]).toMatchObject({payerState:'pending', payerTaxCode:null});
+    }
+  });
+
   it.each([true,false])('xem trước và ghi cùng bên thuê và mã khi strictDeclarationNumber=%s', async strictDeclarationNumber => {
     const plan = await buildDeclarationImportPlan(importer(), { rawRows:[raw], strictDeclarationNumber });
     for (const row of [plan.previewRows[0], plan.commitEntries[0].nextRecord]) {

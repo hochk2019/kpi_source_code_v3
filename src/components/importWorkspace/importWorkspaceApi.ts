@@ -14,6 +14,7 @@ import type {
   ImportJobStatus,
   ImportPreview,
   MappedImportRow,
+  PendingDeclaration,
 } from './importWorkspaceTypes';
 
 const BASE = '/api/v4/declarations/imports';
@@ -66,6 +67,7 @@ export interface ImportJobsQuery {
 }
 
 export interface ImportWorkspaceApi {
+  listPending(signal?: AbortSignal): Promise<{ rows: PendingDeclaration[] }>;
   previewFile(body: FilePreviewBody, signal?: AbortSignal): Promise<ImportPreview>;
   commitFile(body: FileCommitBody, signal?: AbortSignal): Promise<ImportCommitResult>;
   previewEcus(body: EcusPreviewBody, signal?: AbortSignal): Promise<ImportPreview>;
@@ -146,6 +148,7 @@ export function createImportWorkspaceApi(fetchFn: FetchFn = fetchWithAuth as Fet
   const put = <T = AnyRecord>(path: string, body: unknown) => request<T>('PUT', path, body);
 
   return {
+    listPending: (signal) => get<{ rows: PendingDeclaration[] }>('/pending', signal),
     async previewFile(body, signal) {
       return (await post('/file-preview', body, signal)).preview;
     },

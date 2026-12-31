@@ -18,12 +18,14 @@ import {
 } from './declarationsImportPlan.js';
 import {
   computeEcusPreviewHash,
+  readinessHash,
   toImportPreviewPayload,
   type ImportPreviewAction,
   type ImportPreviewPayload,
 } from './declarationsImportPreviewPayload.js';
 import { buildImportUpdateSummary, type ImportUpdateDetail } from './declarationsImportUpdates.js';
 import { resolveUnknownTypeCodesAfterCommit } from './importUnknownTypeCodes.js';
+import { recordReadiness } from './declarationReadiness.js';
 import { normalizeCustomsChannel } from '../../../../packages/domain/src/customsChannel.js';
 import { fixMixedUpperCase } from '../../../../packages/domain/src/companyNameCase.js';
 import type { UnclassifiedTypeCode } from '../../../../packages/domain/src/unclassifiedTypeCodes.js';
@@ -125,6 +127,7 @@ export type ImportLicenseReconcilePort = {
 };
 
 export type DeclarationsImportCommitResponse = {
+  pending?: number;
   fetched: number;
   imported: number;
   updated: number;
@@ -249,7 +252,7 @@ export class DeclarationsImportService {
     private readonly licenseRules?: ImportLicenseRulesLookup,
     private readonly licenseReconcile?: ImportLicenseReconcilePort,
     private readonly operators?: {
-      recordRange(range: DeclarationImportRange, actor: string, keys: readonly string[]): Promise<RecordRangeResult>;
+      recordRange(range: DeclarationImportRange, actor: string, keys: readonly string[], pending?: readonly string[]): Promise<RecordRangeResult>;
     },
     private readonly snapshotCache: ImportSnapshotCache = new ImportSnapshotCache(),
   ) {}
@@ -272,6 +275,7 @@ export class DeclarationsImportService {
     });
     const plan = await this.buildImportPlan({
       ...payload,
+      strictDeclarationNumber: false,
       rawRows: source.rawRows,
       rangeInput: source.range,
       useEcusPreferMonthFirst: true,
@@ -365,13 +369,13 @@ export class DeclarationsImportService {
 
     const plan = await this.buildImportPlan({
       ...payload,
+      strictDeclarationNumber: false,
       rawRows: source.rawRows,
       rangeInput: source.range,
       useEcusPreferMonthFirst: true,
       includeHardDeleted: true,
     });
-    if (payload.previewHash && (payload.restoreDeleted === true || (!usedPreviewSnapshot && !Array.isArray(payload.rawRows)))
-      && payload.previewHash !== computeEcusPreviewHash(source.rawRows, plan.restoredKeys)) {
+    if (payload.previewHash && payload.previewHash !== readinessHash(computeEcusPreviewHash(source.rawRows, plan.restoredKeys), plan)) {
       throw new DeclarationsHttpError(
         409,
         'preview_stale',
@@ -390,7 +394,7 @@ export class DeclarationsImportService {
     await emitStage({ stage: 'writing', written: 0, total: writingTotal });
 
     try {
-      await this.store.commitImportedDeclarations({
+      await recordReadiness(this.store, plan, payload.restoreDeleted === true, {
         entries: write.entries,
         restoreDeletedKeys: write.restored ? plan.restoredKeys : [],
         actor: commitActor,
@@ -431,7 +435,11 @@ export class DeclarationsImportService {
       const candidates = plan.previewRows.flatMap(row =>
         (row.status === 'new' || row.status === 'existing') &&
         typeof row.key === 'string' && !row.locked && !restoredKeys.has(row.key) ? [row.key] : []);
-      operators = await this.operators.recordRange(source.range, commitActor, candidates);
+      if (candidates.length) {
+        operators = plan.pendingRows?.length
+          ? await this.operators.recordRange(source.range, commitActor, candidates, plan.pendingRows.map(row => row.number))
+          : await this.operators.recordRange(source.range, commitActor, candidates);
+      }
     }
     const unknownTypeCodes = await resolveUnknownTypeCodesAfterCommit({
       licenseRules: this.licenseRules,
@@ -444,6 +452,7 @@ export class DeclarationsImportService {
 
     return {
       fetched: fetchedTotal,
+      ...(plan.pendingRows?.length ? { pending: plan.pendingRows.length } : {}),
       imported: write.imported,
       updated: write.updated,
       skipped: write.skipped,
@@ -511,7 +520,13 @@ export class DeclarationsImportService {
   /** Shared read-only planning step; callers MUST enforce permissions before committing. */
   buildImportPlan(payload: ImportPayload): Promise<ImportPlan> {
     return buildDeclarationImportPlan(
-      { store: this.store, repository: this.repository, assignees: this.assignees, licenseRules: this.licenseRules },
+      {
+        store: this.store, repository: this.repository, assignees: this.assignees, licenseRules: this.licenseRules,
+        readiness: {
+          source: payload.strictDeclarationNumber ? 'file' : 'ecus',
+          lookup: this.ecusImportRunner?.fetchReadiness?.bind(this.ecusImportRunner),
+        },
+      },
       payload,
     );
   }

@@ -33,6 +33,7 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
   const effectiveInsert = summary ? Math.max(0, summary.toInsert - skippedRestore) : 0;
   const skippedUpdates = skippedRestore && summary && 'restoreUpdates' in summary ? Number(summary.restoreUpdates) || 0 : 0;
   const effectiveUpdate = Math.max(0, (summary?.toUpdate ?? 0) - skippedUpdates);
+  const waiting = summary?.pending ?? 0;
 
   const sourceLine =
     source === 'ecus'
@@ -64,6 +65,9 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
           })}
         </p>
       ) : null}
+      {waiting > 0 && (
+        <p className="text-sm text-ds-warning-text">{formatCopy(IMPORT_COPY.pending.preview, { count: waiting })}</p>
+      )}
       <fieldset className="space-y-3 rounded-md border border-ds-border-subtle p-4" disabled={rechecking}>
         <legend className="px-1 text-sm font-medium text-ds-text-primary">{confirm.optionsTitle}</legend>
         {source === 'file' ? (
@@ -127,10 +131,10 @@ export function ImportConfirmStep({ state, dispatch, headingRef, now = Date.now 
           backLabel={wizard.back}
           onBack={() => dispatch({ type: 'BACK' })}
           backDisabled={rechecking}
-          primaryLabel={confirm.start}
+          primaryLabel={waiting && !effectiveInsert && !effectiveUpdate ? IMPORT_COPY.pending.save : confirm.start}
           primaryIcon={PlayCircle}
           onPrimary={() => dispatch({ type: 'OPEN_CONFIRM_DIALOG' })}
-          primaryDisabled={rechecking || !hasWork(preview) || effectiveInsert + effectiveUpdate === 0}
+          primaryDisabled={rechecking || !hasWork(preview) || effectiveInsert + effectiveUpdate + waiting === 0}
         />
       </div>
       {summary && source ? (

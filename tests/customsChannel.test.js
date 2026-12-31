@@ -9,6 +9,9 @@ import {
 describe("normalizeCustomsChannel (lô I1)", () => {
   it.each([
     ["Xanh", "xanh"],
+    ["Luồng Xanh", "xanh"],
+    ["luong vang", "vang"],
+    ["Luồng đỏ", "do"],
     ["VÀNG", "vang"],
     [" Đỏ ", "do"],
     ["Do", "do"],

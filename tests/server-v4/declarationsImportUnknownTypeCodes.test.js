@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DeclarationsFileImportService } from '../../server-v4/src/modules/declarations/declarationsFileImportService.ts';
@@ -16,7 +17,7 @@ const ACTOR = {
 
 function rawRow(overrides = {}) {
   return {
-    so_tk: '10512345671',
+    so_tk: '10512345671', phan_luong: 'Xanh',
     date: '2026-02-14',
     mst: '0999000012',
     cong_ty: 'Công ty thử',
@@ -57,7 +58,7 @@ function createHarness({ licenseRules } = {}) {
     listDeclarationsBySoTk: vi.fn(async () => []),
     coerceDeclarationRecord: vi.fn((row) => row),
   };
-  const importService = new DeclarationsImportService(repository, store, null, undefined, undefined, licenseRules);
+  const importService = new DeclarationsImportService(repository, store, officialEcus('2026-02-14', '0999000012'), undefined, undefined, licenseRules);
   const fileImportService = new DeclarationsFileImportService(importService, store, undefined, undefined, undefined, licenseRules);
   return { store, repository, importService, fileImportService };
 }

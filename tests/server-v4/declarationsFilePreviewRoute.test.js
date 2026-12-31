@@ -22,7 +22,7 @@ function mappedRow(overrides = {}) {
   return {
     date: "2026-02-14",
     raw_date: "14/02/2026",
-    so_tk: "00000012345",
+    so_tk: "00000012345", phan_luong: "Xanh",
     so_tk_full: "000000123452",
     so_tk_suffix: "2",
     soToKhai: "000000123452",
@@ -50,12 +50,12 @@ describe("server-v4 declarations file-preview route", () => {
     const previous = getItem(key);
     updateCachedItem(key, [{ mst, agent: "FCL", company: "Công ty theo hồ sơ" }]);
     const sheet = XLSX.utils.aoa_to_sheet([
-      ["Số tờ khai", "Ngày đăng ký", "MST", "Công ty", "Đại lý HQ"],
-      ["105123456710", "20/12/2026", mst, "Công ty trong file", ""],
-      ["105123456720", "29/12/2026", mst, "Công ty trong file", ""],
-      ["105123456730", "29/12/2026", mst, "Công ty trong file", "JNB"],
-      ["105123456740", "29/12/2026", mst, "Công ty trong file", "FCL"],
-      ["105123456750", "29/12/2026", mst, "Công ty trong file", "G&B"],
+      ["Số tờ khai", "Ngày đăng ký", "MST", "Công ty", "Đại lý HQ", "Phân luồng"],
+      ["105123456710", "20/12/2026", mst, "Công ty trong file", "", "Xanh"],
+      ["105123456720", "29/12/2026", mst, "Công ty trong file", "", "Xanh"],
+      ["105123456730", "29/12/2026", mst, "Công ty trong file", "JNB", "Xanh"],
+      ["105123456740", "29/12/2026", mst, "Công ty trong file", "FCL", "Xanh"],
+      ["105123456750", "29/12/2026", mst, "Công ty trong file", "G&B", "Xanh"],
     ]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, "ToKhai");
@@ -176,9 +176,9 @@ describe("server-v4 declarations file-preview route", () => {
 describe("file-preview: ô ngày dạng số serial Excel (cng-q2t)", () => {
   it("file xlsx có ô 46208 không định dạng: gửi ngày 2026-07-05, bước Kiểm tra cảnh báo, không lỗi ngày", async () => {
     const sheet = XLSX.utils.aoa_to_sheet([
-      ["Số tờ khai", "Ngày đăng ký", "MST"],
-      ["105123456780", 46208, "0101234567"],
-      ["105123456781", 73051, "0101234567"],
+      ["Số tờ khai", "Ngày đăng ký", "MST", "Phân luồng"],
+      ["105123456780", 46208, "0101234567", "Xanh"],
+      ["105123456781", 73051, "0101234567", "Xanh"],
     ]);
     expect(sheet.B2).toMatchObject({ t: "n", v: 46208 });
     expect(sheet.B2.z).toBeUndefined();
@@ -228,7 +228,7 @@ describe("server-v4 file-preview vs file-commit consistency property", () => {
       variant: fc.constantFrom("a", "b"),
     });
     const base = (id, variant) => ({
-      so_tk: `1051234560${id}`,
+      so_tk: `1051234560${id}`, phan_luong: "Xanh",
       nhanh: "1",
       date: "2026-05-08",
       mst: "0100000001",

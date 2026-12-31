@@ -11,6 +11,7 @@ import { ImportUpdatesDialog } from '../ImportUpdatesDialog';
 import { clearActiveImportJob, readActiveImportJob } from './activeImportJobStorage';
 import { EcusSourcePanel } from './EcusSourcePanel';
 import { ImportConfirmStep } from './ImportConfirmStep';
+import { ImportPending } from './ImportPending';
 import { ImportProgressStep } from './ImportProgressStep';
 import { ImportResultPanel } from './ImportResultPanel';
 import { ImportReviewStep } from './ImportReviewStep';
@@ -208,6 +209,7 @@ export function ImportWizard({ access, onCommitted, onOpenList, onOpenSettings }
         </p>
       ) : null}
       {body}
+      {step === 1 || state.status === 'done' ? <ImportPending api={api} /> : null}
       {state.status === 'done' ? (
         <ImportUpdatesDialog
           open={updatesOpen}

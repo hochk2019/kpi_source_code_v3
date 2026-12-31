@@ -6,10 +6,11 @@ import { IMPORT_COPY } from '../importWorkspaceCopy';
 import { formatCopy } from '../importWorkspaceFormat';
 import type { ImportPreview } from '../importWorkspaceTypes';
 import { ImportIssuesList } from './ImportIssuesList';
+import { PendingRows } from './ImportPending';
 import { ImportPreviewSummary } from './ImportPreviewSummary';
 import { ImportPreviewTable } from './ImportPreviewTable';
 import { ImportWizardFooter } from './ImportWizardFooter';
-import type { ReviewFilter } from './importWizardMachine';
+import { hasWork, type ReviewFilter } from './importWizardMachine';
 
 export interface ImportReviewStepProps {
   preview: ImportPreview;
@@ -34,9 +35,11 @@ export function ImportReviewStep({
 }: ImportReviewStepProps) {
   const { review, wizard } = IMPORT_COPY;
   const { summary } = preview;
-  const hasWork = summary.toInsert + summary.toUpdate > 0;
+  const canContinue = hasWork(preview);
+  const pending = summary.pending ?? 0;
+  const pendingRows = preview.pendingRows ?? [];
   const counts: Record<ReviewFilter, number> = {
-    all: summary.received,
+    all: summary.received - pending,
     insert: summary.toInsert,
     update: summary.toUpdate,
     unchanged: summary.unchanged,
@@ -53,16 +56,28 @@ export function ImportReviewStep({
         {review.title}
       </h2>
       <ImportPreviewSummary summary={summary} mode="preview" />
+      {pending > 0 && (
+        <details className="space-y-2 text-sm" open={!preview.rows.length}>
+          <summary className="cursor-pointer py-3 font-medium text-ds-warning-text">
+            {formatCopy(IMPORT_COPY.pending.preview, { count: pending })}
+          </summary>
+          {pendingRows.length < pending && (
+            <p>{formatCopy(IMPORT_COPY.pending.truncated, { shown: pendingRows.length, total: pending })}</p>
+          )}
+          {pendingRows.length > 0 && <PendingRows rows={pendingRows} />}
+        </details>
+      )}
       {preview.rowsTruncated ? (
         <ImportErrorSummary
           tone="warning"
-          title={formatCopy(review.rowsTruncated, { shown: preview.rows.length, total: summary.received })}
+          title={formatCopy(review.rowsTruncated, { shown: preview.rows.length, total: counts.all })}
           items={[]}
         />
       ) : null}
       {preview.limited ? <ImportErrorSummary tone="warning" title={review.limited} items={[]} /> : null}
       <ImportIssuesList issues={preview.issues} invalidCount={summary.invalid} truncated={preview.issuesTruncated} />
       <ImportIssuesList severity="warning" issues={preview.issues} invalidCount={summary.warnings ?? 0} truncated={preview.issuesTruncated} />
+      {(pending === 0 || preview.rows.length > 0) && <>
       <div className="overflow-x-auto">
         <ToggleGroup
           type="single"
@@ -86,7 +101,8 @@ export function ImportReviewStep({
         </p>
       ) : null}
       <ImportPreviewTable key={filter} rows={preview.rows} filter={filter} />
-      {!hasWork ? (
+      </>}
+      {!canContinue ? (
         <p id={NOTHING_ID} className="text-sm text-ds-text-secondary">
           {review.nothingToImport}
         </p>
@@ -97,8 +113,8 @@ export function ImportReviewStep({
         primaryLabel={wizard.next}
         primaryIcon={ArrowRight}
         onPrimary={onContinue}
-        primaryDisabled={!hasWork}
-        primaryDescribedBy={!hasWork ? NOTHING_ID : undefined}
+        primaryDisabled={!canContinue}
+        primaryDescribedBy={!canContinue ? NOTHING_ID : undefined}
       />
     </section>
   );

@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DeclarationsImportJobService } from '../../server-v4/src/modules/declarations/declarationsImportJobService.ts';
@@ -15,7 +16,7 @@ const range = { from: '2026-01-01', to: '2026-01-31' };
 function makeRawRows(count: number) {
   return Array.from({ length: count }, (_, index) => ({
     so_tk: `10865541${String(500 + index).padStart(3, '0')}`,
-    ngay_dang_ky: '2026-01-10',
+    phan_luong: 'Xanh', ngay_dang_ky: '2026-01-10',
     loai_hinh: 'A11',
     mst: '0100000001',
     cong_ty: 'Công ty',
@@ -32,6 +33,7 @@ function buildService(entryCount: number, storeOverrides: Record<string, unknown
   const rawRows = makeRawRows(entryCount);
   let fetchCalls = 0;
   const runner = {
+    ...officialEcus('2026-01-10', '0100000001'),
     fetch: vi.fn(async (r) => {
       fetchCalls += 1;
       return { rawRows, fetched: rawRows.length, limited: false, range: r };

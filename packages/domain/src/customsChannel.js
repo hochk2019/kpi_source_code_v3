@@ -6,7 +6,7 @@ import { fold } from "./operatorRules.js";
  * @returns {'xanh' | 'vang' | 'do' | ''}
  */
 export function normalizeCustomsChannel(value) {
-  const folded = fold(String(value ?? "").trim()).toLowerCase();
+  const folded = fold(String(value ?? "").trim()).toLowerCase().replace(/^luong\s+/, "");
   if (!folded) {
     return "";
   }

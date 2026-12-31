@@ -1,5 +1,23 @@
 ## Handoff
 
+Goal — cng-0452. Chặn tờ chưa khai chính thức hoặc thiếu luồng trước khi nhận từ ECUS, Excel và đối chiếu năm 2026.
+Done when — Tờ chờ hiện lý do và không phát sinh KPI mới. Nhận lại tờ đủ bằng chứng, giữ bản chính thức trong lúc chờ bản sửa.
+Open decisions — Chưa duyệt cập nhật lịch sử hoặc triển khai Docker.
+Done — Xác minh từng bản trên máy chủ, lưu chờ cùng giao dịch, tự tra lại ECUS theo số, cho xem lý do khi nhập và ở lịch sử. [Quyết định và kết quả](.kiro/specs/declaration-readiness/investigation.md).
+Verify — 31/12/2026, 11 giờ 40. Kho thử có 31.741 tờ năm 2026. Mô phỏng 24 tờ chỉ khai trước giảm 85,6 điểm, bổ sung luồng 301 tờ tăng 27,3 điểm. Riêng tháng 12 có 5 tờ chỉ khai trước, 15,2 điểm.
+Risk — 55 tờ chưa đủ bằng chứng và 53 tờ hủy cần giữ riêng. Không dùng số liệu kho thử để tự trừ điểm trên hệ thống đang vận hành.
+Decision — 1B và 2B. Tin XML do ECUS đánh dấu và file có luồng của người được phép khi thiếu riêng nhật ký. Không thay đổi nhận diện nhãn đại lý.
+Next — Lan xem báo cáo và thử giao diện. Chỉ xử lý lịch sử theo phạm vi được duyệt riêng.
+
+Goal — Xử lý cng-tjjz, gắn danh sách tờ Phoenix và hiển thị tên viết tắt đại lý theo MST.
+Done when — Tờ Phoenix đúng số, ngày, MST và điểm. Bốn nhãn cũ nhận đúng vai trò từ 01/01/2027 và không còn trong danh sách Chưa phân loại. Trang Tờ khai hiện tên ngắn trong bảng và khung chi tiết.
+Open decisions — Không có. Đối chiếu lịch sử theo nhãn đã lưu trên tờ.
+Done — Đã gán Phoenix cho 184/185 tờ, lưu vai trò của ba khách và cập nhật API, giao diện trên Docker. Bốn nhãn tạm đã ra khỏi danh sách Chưa phân loại.
+Verify — KPI 184 tờ là 384,9 điểm trước và sau. Đã rà 36 đại lý và xác minh tên ngắn cho 269 tờ đang lưu tên dài. API đang chạy trả đúng tên ngắn ở bảng và chi tiết. Mô phỏng nhập từ 01/01/2027 nhận đúng bốn nhãn theo MST và ngày khai. 180 ca trọng tâm đạt, hai kiểm tra kiểu dữ liệu đạt, lint 0 lỗi và 8 cảnh báo cũ. Lượt toàn bộ bị gián đoạn.
+Risk — Chưa tìm thấy tờ 108220809760 ngày 11/05/2026 của SAMMOON. Sáu tờ SAMMOON ngoài danh sách chưa được gán trong đợt này.
+Decision — Đọc tên ngắn theo MST bên thuê. Giữ tên dùng để tính KPI và tra lịch sử.
+Next — Trên Docker, mở tờ 107906301420 để thấy PHOENIX ở cột Đại lý và trong khung chi tiết.
+
 Goal — Phát hành phần ngoại lệ giấy phép và cải tiến Quy tắc KPI đã nghiệm thu.
 Done when — Commit và push nhánh hiện tại. Cập nhật API và giao diện Docker. Đối chiếu KPI và mốc vai trò của bốn MST.
 Open decisions — Mốc chuyển cho tờ khai từ 01/01/2027. Giữ lịch sử và các tờ cũ theo kỳ đã chốt.
@@ -1845,6 +1863,10 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-0452 đã đóng. Xem trước toàn tháng 12 trên API thử có 2.722 dòng nguồn, đúng 5 tờ chờ khai chính thức. Số bản ghi tờ khai trước và sau giữ ở 46.295.
+
+-- cng-tjjz đã nghiệm thu trên Docker. Xem Handoff đầu tệp.
 
 -- cng-kv8r đã nghiệm thu khung chi tiết tờ khai trên 4180. Xem Handoff.
 

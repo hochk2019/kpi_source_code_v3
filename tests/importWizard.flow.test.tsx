@@ -125,6 +125,43 @@ async function runExcelToConfirm(container: HTMLElement) {
 }
 
 describe('ImportWizard: luồng Excel', () => {
+  it('lô chỉ có tờ chờ vẫn lưu được và cho xem lại lý do mà chưa tính KPI', async () => {
+    const row = {
+      number: '108905776340', mst: '0101234567', branch: '', date: '2026-12-10',
+      source: 'file', reason: 'channel', rowNumber: 2, message: 'Chưa có luồng hợp lệ.', sourceId: '',
+    };
+    const p = preview('file');
+    const pending = { ...p, fetched: 1, pendingRows: [row], summary: { ...p.summary, received: 1, toInsert: 0, toUpdate: 0, pending: 1 } };
+    installServer({
+      'POST /file-preview': () => ({ json: { preview: pending } }),
+      'POST /file-commit': () => ({ json: { result: { ...result, fetched: 1, imported: 0, updated: 0, skipped: 1, pending: 1 } } }),
+      'GET /pending': () => ({ json: { rows: [row] } }),
+    });
+    const m = mount();
+    await chooseFile(m.view.container);
+    await click(IMPORT_COPY.source.submit);
+    await screen.findByRole('heading', { name: IMPORT_COPY.review.title });
+    expect(screen.getByText('108905776340')).toBeTruthy();
+    expect(screen.getByText('10/12/2026')).toBeTruthy();
+    expect(screen.getByText('Chưa có luồng hợp lệ.')).toBeTruthy();
+    await click(IMPORT_COPY.wizard.next);
+    await click('Lưu danh sách chờ');
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(/chưa tính KPI/)).toBeTruthy();
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu danh sách chờ' })); });
+    await screen.findByRole('heading', { name: IMPORT_COPY.result.doneTitle });
+    expect(callsTo('/file-commit')).toHaveLength(1);
+    expect(screen.getByText(/1 dòng chờ/)).toBeTruthy();
+    expect(callsTo('/pending')).toHaveLength(0);
+    await click(/Danh sách tờ khai chờ/);
+    expect(await screen.findByText('108905776340')).toBeTruthy();
+    expect(screen.getByText('Chờ phân luồng')).toBeTruthy();
+    routes['GET /pending'] = () => ({ json: { rows: [] } });
+    await click('Tải lại danh sách');
+    expect(await screen.findByText('Không có tờ khai nào đang chờ.')).toBeTruthy();
+    expect(screen.queryByText('108905776340')).toBeNull();
+  });
+
   it('chọn file → kiểm tra → xác nhận → hộp thoại → kết quả từ server → onCommitted trước nút mở danh sách', async () => {
     const m = mount();
     await runExcelToConfirm(m.view.container);

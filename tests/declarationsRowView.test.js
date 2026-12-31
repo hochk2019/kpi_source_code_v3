@@ -63,6 +63,14 @@ describe("formatLateNoteDate — ngày trong câu về muộn", () => {
 });
 
 describe("declRowView — map hàng server thành view", () => {
+  it("hiện tên viết tắt theo MST trên bảng và giữ tên nguồn để đối chiếu", () => {
+    const data = row({ agency_text:"CÔNG TY TNHH PHOENIX INTERNATIONAL FORWARDING", agencyDisplayName:"PHOENIX", payerState:"agency" });
+    expect(declRowView(data)).toMatchObject({ agency:data.agency_text, agencyLabel:"PHOENIX" });
+    expect(declRowView({ ...data, agencyDisplayName:"" }).agencyLabel).toBe(data.agency_text);
+    expect(declRowView({ ...data, payerState:"direct" }).agencyLabel).toBe("Trực tiếp");
+    expect(declRowView({ ...data, payerState:"pending" }).agencyLabel).toBe("Chờ xác nhận");
+  });
+
   it("giữ key của server, không tự ghép lại", () => {
     const view = declRowView(row());
     expect(view.key).toBe("30921364824_HCM");

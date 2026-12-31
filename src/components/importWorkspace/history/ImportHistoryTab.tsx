@@ -12,6 +12,7 @@ import { formatCopy } from '../importWorkspaceFormat';
 import type { ImportJob } from '../importWorkspaceTypes';
 import { ImportUpdatesDialog } from '../ImportUpdatesDialog';
 import { ImportHistoryTable } from './ImportHistoryTable';
+import { ImportPending } from '../importWizard/ImportPending';
 import { readHistoryFilters, useImportHistory } from './useImportHistory';
 import type { HistoryFilters } from './useImportHistory';
 
@@ -61,6 +62,7 @@ export function ImportHistoryTab({ access, onStartImport, api }: ImportHistoryTa
         </div>
       </div>
 
+      {canStartImport && <ImportPending api={resolvedApi} />}
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">
           <Label className="text-sm" htmlFor={`${uid}-source`}>{history.filters.source}</Label>

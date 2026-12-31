@@ -190,6 +190,11 @@ function buildOrderBy(sort: string): string {
 const READ_PAGE_ROWS_BY_IDS_SQL = READ_CANONICAL_DECLARATION_ROWS_SQL.replace(
   'license_reconciled_at FROM declarations d',
   'license_reconciled_at, d.late_arrival_at::text AS late_arrival_at, d.created_at::text AS created_at, d.deleted_at::text AS deleted_at, ' +
+    `CASE WHEN d.payer_decision->>'state' = 'agency' THEN COALESCE(
+      (SELECT NULLIF(trim(n.short_name), '') FROM partner_names n WHERE n.tax_code = d.payer_decision->>'payerTaxCode'),
+      (SELECT NULLIF(trim(a.short_name), '') FROM customs_agencies a
+        WHERE a.tax_code <> '' AND a.tax_code = d.payer_decision->>'payerTaxCode')
+    ) END AS agency_display_name, ` +
     'v.state AS op_state, v.actual_staff AS op_actual_staff, v.transmit_pc AS op_transmit_pc, v.transmit_source AS op_transmit_source, ' +
     'f.declaration_no AS op_facts_no, f.official_pc AS op_official_pc, f.official_at AS op_official_at, ' +
     'f.provisional_pc AS op_provisional_pc, f.provisional_at AS op_provisional_at, ' +
@@ -313,6 +318,7 @@ export function createPostgresDeclarationPageStore(pool: PoolLike): DeclarationP
           const draftFields = Number(op.op_draft_fields);
           ordered.push({
             ...buildCanonicalDeclaration(row),
+            agencyDisplayName: text(op.agency_display_name),
             late_arrival_at: text(audit.late_arrival_at),
             created_at: text(audit.created_at),
             deleted_at: text(audit.deleted_at),

@@ -244,6 +244,38 @@ const CUSTOMER_DIRECTORY_SQL = `
     JOIN tax_code_agency_binding_agents l ON l.binding_id = b.id
     JOIN customs_agencies a ON a.label_normalized = l.agent_name_normalized
     WHERE a.tax_code <> '' GROUP BY b.tax_code
+  ), legacy_license_aliases AS (
+    SELECT lower(trim(e->>'legacyAgency')) AS label_normalized, r.tax_code
+    FROM kpi_rule_sets k
+    CROSS JOIN LATERAL jsonb_array_elements(CASE
+      WHEN jsonb_typeof(k.rules_jsonb#>'{license,exceptions}') = 'array'
+      THEN k.rules_jsonb#>'{license,exceptions}' ELSE '[]'::jsonb END) e
+    JOIN LATERAL (
+      SELECT tax_code, role, opens_declarations, agency_tax_code, additional_agencies
+      FROM mst_commercial_roles
+      WHERE tax_code = replace(trim(e->>'taxCode'), '-', '')
+        AND to_char(effective_from, 'YYYY-MM-DD') <= e->>'from'
+      ORDER BY effective_from DESC, revision DESC LIMIT 1
+    ) r ON r.opens_declarations AND (
+      (e->>'scope' = 'direct' AND r.role = 'direct') OR
+      (e->>'scope' = 'agency' AND r.role = 'via_agency' AND (
+        r.agency_tax_code = replace(trim(e->>'agencyTaxCode'), '-', '') OR EXISTS (
+          SELECT 1 FROM jsonb_array_elements(r.additional_agencies) party
+          WHERE party->>'taxCode' = replace(trim(e->>'agencyTaxCode'), '-', '')
+        )
+      ))
+    )
+    WHERE k.is_active AND trim(e->>'legacyAgency') <> ''
+  ), retired_labels AS (
+    SELECT DISTINCT alias.label_normalized FROM legacy_license_aliases alias
+    WHERE NOT EXISTS (
+      SELECT 1 FROM tax_code_agency_binding_agents agent
+      JOIN tax_code_agency_bindings binding ON binding.id = agent.binding_id
+      WHERE agent.agent_name_normalized = alias.label_normalized AND NOT EXISTS (
+        SELECT 1 FROM legacy_license_aliases confirmed
+        WHERE confirmed.label_normalized = alias.label_normalized AND confirmed.tax_code = binding.tax_code
+      )
+    )
   )
   SELECT COALESCE('agency:' || a.id::text, 'mst:' || COALESCE(c.tax_code, s.tax_code)) AS id,
          COALESCE(n.full_name,a.label, NULLIF(c.company_name, ''), s.name, c.tax_code) AS name,
@@ -261,12 +293,17 @@ const CUSTOMER_DIRECTORY_SQL = `
   LEFT JOIN partner_names n ON n.tax_code = COALESCE(c.tax_code, s.tax_code, a.tax_code)
   LEFT JOIN history h ON h.tax_code = COALESCE(c.tax_code, s.tax_code, a.tax_code)
   LEFT JOIN links l ON l.tax_code = COALESCE(c.tax_code, s.tax_code, a.tax_code)
+  WHERE a.id IS NULL OR a.tax_code <> '' OR NOT EXISTS (
+    SELECT 1 FROM retired_labels t WHERE t.label_normalized = a.label_normalized
+  )
   UNION ALL
   SELECT 'unlisted:' || b.agent_name_normalized, min(b.agent_name), '', 'unlisted', FALSE,
          NULL, NULL, NULL, NULL, NULL, FALSE, FALSE, '{}', NULL
   FROM tax_code_agency_binding_agents b
   WHERE b.agent_name_normalized <> '' AND NOT EXISTS (
     SELECT 1 FROM customs_agencies a WHERE a.label_normalized = b.agent_name_normalized
+  ) AND NOT EXISTS (
+    SELECT 1 FROM retired_labels t WHERE t.label_normalized = b.agent_name_normalized
   )
   GROUP BY b.agent_name_normalized
   ORDER BY name, id`;

@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DeclarationsFileImportService } from '../../server-v4/src/modules/declarations/declarationsFileImportService.ts';
@@ -16,7 +17,7 @@ const ACTOR = {
 
 function rawRow(overrides = {}) {
   return {
-    so_tk: '10512345671',
+    so_tk: '10512345671', phan_luong: 'Xanh',
     date: '2026-02-14',
     mst: '0999000012',
     cong_ty: 'Công ty mới',
@@ -45,7 +46,13 @@ function createHarness({ port, licenseRules, licenseReconcile } = {}) {
     listDeclarationsBySoTk: vi.fn(async () => []),
     coerceDeclarationRecord: vi.fn((row) => row),
   };
-  const importService = new DeclarationsImportService(repository, store, null, undefined, port, licenseRules, licenseReconcile);
+  const runner = {
+    async fetchReadiness(numbers) {
+      const facts = await officialEcus('2026-02-14', '0999000012').fetchReadiness(numbers);
+      return facts.map(fact => fact.number === '10512345674' ? { ...fact, mst: '0999000013' } : fact);
+    },
+  };
+  const importService = new DeclarationsImportService(repository, store, runner, undefined, port, licenseRules, licenseReconcile);
   const fileImportService = new DeclarationsFileImportService(importService, store, undefined, port, licenseReconcile);
   return { store, repository, importService, fileImportService };
 }

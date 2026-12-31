@@ -28,6 +28,24 @@ const READ_ONLY = resolveImportWorkspaceAccess({ role: 'staff', permissions: {} 
 const makeApi = (listJobs: ReturnType<typeof vi.fn>) => ({ listJobs }) as unknown as ImportWorkspaceApi;
 
 describe('ImportHistoryTab', () => {
+  it('tải danh sách chờ hiện tại từ lịch sử khi người nhập yêu cầu', async () => {
+    const listPending = vi.fn().mockResolvedValue({ rows: [] });
+    const api = { ...makeApi(vi.fn().mockResolvedValue({ jobs: [], scope: 'all' })), listPending };
+    render(<ImportHistoryTab access={ACCESS} api={api} onStartImport={() => undefined} />);
+    expect(listPending).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: IMPORT_COPY.pending.title }));
+    expect(await screen.findByText(IMPORT_COPY.pending.empty)).toBeTruthy();
+    expect(listPending).toHaveBeenCalledTimes(1);
+  });
+  it('tách số dòng chờ khỏi các dòng bỏ qua khác trong lịch sử', async () => {
+    const job = { ...baseJob, result: { ...baseJob.result, skipped: 3, pending: 2 } };
+    const listJobs = vi.fn().mockResolvedValue({ jobs: [job], scope: 'all' });
+    render(<ImportHistoryTab access={ACCESS} api={makeApi(listJobs)} onStartImport={() => undefined} />);
+    const table = await screen.findByRole('table', { hidden: true });
+    expect(within(table).getByText('2 dòng chờ')).toBeTruthy();
+    expect(within(table).getByText('1')).toBeTruthy();
+  });
+
   beforeEach(() => {
     window.history.replaceState(null, '', '/?importTab=history');
     const proto = HTMLElement.prototype as unknown as Record<string, unknown>;

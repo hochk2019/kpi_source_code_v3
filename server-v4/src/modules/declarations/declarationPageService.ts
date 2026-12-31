@@ -189,21 +189,20 @@ export function createDeclarationPageService(options: ServiceOptions): Declarati
         throw new DeclarationsHttpError(500, 'internal_error', 'Máy chủ chưa nối kho tờ khai cho trang chi tiết.');
       }
       let row = await options.findByKey(normalizedKey);
-      // Repository chỉ đọc tờ còn sống; tờ đã xoá mềm vẫn phải mở được để "Khôi phục" (design 4.2).
-      if (!row && options.store?.readIdByKey) {
+      // Kho trang bổ sung dữ liệu hiển thị và cho phép mở cả tờ đã xoá mềm.
+      if (options.store?.readIdByKey && (!row || !('operator' in row) || !('agencyDisplayName' in row))) {
         const id = await options.store.readIdByKey(normalizedKey);
-        row = id ? (await options.store.readRowsByIds([id]))[0] ?? null : null;
+        const stored = id ? (await options.store.readRowsByIds([id]))[0] : undefined;
+        if (stored) {
+          row = row ? {
+            ...row,
+            ...(!('operator' in row) && 'operator' in stored && { operator: stored.operator }),
+            agencyDisplayName: stored.agencyDisplayName ?? row.agencyDisplayName,
+          } : stored;
+        }
       }
       if (!row) {
         throw new DeclarationsHttpError(404, 'not_found', 'Không tìm thấy tờ khai.');
-      }
-      // ecus-operator-attribution design 5.5: repository không có thông tin máy — lấy operator của kho.
-      if (!('operator' in row) && options.store?.readIdByKey) {
-        const id = await options.store.readIdByKey(normalizedKey);
-        const storeRow = id ? (await options.store.readRowsByIds([id]))[0] ?? null : null;
-        if (storeRow && 'operator' in storeRow) {
-          row = { ...row, operator: storeRow.operator };
-        }
       }
       const ctx = await loadContext(options.licenseRules);
       const number = textOf(row, 'so_tk');

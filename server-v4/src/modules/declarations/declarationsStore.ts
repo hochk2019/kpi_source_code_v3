@@ -123,6 +123,8 @@ export type DeclarationImportCommitInput = {
   reason: string;
   runAt: string;
   range: DeclarationImportRange;
+  /** Ghi cùng giao dịch với tờ chính thức, kể cả lô chỉ có tờ chờ. */
+  recordPending?: (queue: Pick<import('./declarationPending.js').PostgresDeclarationPending, 'record'>) => Promise<void>;
   onProgress?: (written: number, total: number) => void;
 };
 
@@ -133,6 +135,7 @@ export type ApplyDeclarationPatchResult = {
 };
 
 export interface DeclarationsStore {
+  readonly pendingDeclarations?: Pick<import('./declarationPending.js').PostgresDeclarationPending, 'list' | 'record'>;
   readPayerRoles?(codes: string[]): Promise<import('../mst-roles/declarationPayers.js').PayerRole[]>;
   patchDeclaration(
     target: DeclarationStoreTarget,

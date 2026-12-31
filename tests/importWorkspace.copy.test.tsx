@@ -58,6 +58,23 @@ const EXPECTED_KEYS = [
   'source.submit',
   'source.submitting',
   'source.cancel',
+  'pending.title',
+  'pending.count',
+  'pending.hint',
+  'pending.preview',
+  'pending.save',
+  'pending.loading',
+  'pending.refresh',
+  'pending.error',
+  'pending.empty',
+  'pending.source',
+  'pending.file',
+  'pending.ecus',
+  'pending.reason',
+  'pending.official',
+  'pending.channel',
+  'pending.verify',
+  'pending.truncated',
   'review.title',
   'review.stats.received',
   'review.stats.toInsert',
@@ -458,7 +475,7 @@ describe('IMPORT_COPY', () => {
     expect(flat['progress.ecus.finalizing']).toBe(
       'Đang hoàn tất: đăng ký MST mới, đối chiếu giấy phép, ghi nhận máy truyền…',
     );
-    expect(flat['progress.ecus.fromSnapshot']).toBe('Dùng lại dữ liệu đã kiểm tra, không truy vấn lại ECUS.');
+    expect(flat['progress.ecus.fromSnapshot']).toBe('Dùng lại dữ liệu đã xem trước và kiểm tra lại trạng thái khai chính thức, phân luồng.');
     expect(flat['progress.ecus.stageCount']).toBe('{written}/{total} tờ');
     expect([
       flat['progress.stages.fetch'],
@@ -493,7 +510,7 @@ describe('IMPORT_COPY', () => {
 
 describe('hộp thoại xác nhận nhập ECUS (spec ecus-import-overhaul §2.5)', () => {
   it('nói đúng: dùng lại dữ liệu vừa kiểm tra, không hứa lấy lại ECUS', () => {
-    expect(IMPORT_COPY.dialog.descriptionEcus).toBe('Hệ thống dùng lại dữ liệu ECUS vừa kiểm tra (khoảng {from} – {to}) và hợp nhất vào danh sách hiện có, không truy vấn lại ECUS. Nếu đã quá 30 phút kể từ lúc kiểm tra, hệ thống sẽ lấy lại dữ liệu và báo nếu có thay đổi. Tờ khai đã rà soát không bị ghi đè.');
+    expect(IMPORT_COPY.dialog.descriptionEcus).toBe('Hệ thống kiểm tra lại trạng thái khai chính thức và phân luồng trước khi lưu dữ liệu ECUS từ {from} đến {to}. Tờ khai đã rà soát không bị ghi đè.');
   });
 });
 

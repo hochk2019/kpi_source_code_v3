@@ -188,7 +188,7 @@ describe('ImportProgressStep nguồn ECUS: các bước thật (lô B, design §
   });
 
   it('B8: fromSnapshot = true → có dòng dùng lại dữ liệu; false/thiếu → không có', () => {
-    const sentence = 'Dùng lại dữ liệu đã kiểm tra, không truy vấn lại ECUS.';
+    const sentence = 'Dùng lại dữ liệu đã xem trước và kiểm tra lại trạng thái khai chính thức, phân luồng.';
     const { rerender } = render(
       <ImportProgressStep {...progressProps({ job: ecusJob({ step: 'planning', fromSnapshot: true }) })} />,
     );

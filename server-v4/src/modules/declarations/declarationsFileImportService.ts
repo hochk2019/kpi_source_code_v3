@@ -14,10 +14,12 @@ import {
 import type { DeclarationsImportJobService } from './declarationsImportJobService.js';
 import {
   computeRawRowsHash,
+  readinessHash,
   toImportPreviewPayload,
   type ImportPreviewPayload,
 } from './declarationsImportPreviewPayload.js';
 import { buildImportUpdateSummary } from './declarationsImportUpdates.js';
+import { recordReadiness } from './declarationReadiness.js';
 import { resolveUnknownTypeCodesAfterCommit } from './importUnknownTypeCodes.js';
 import { selectCommitEntries, type ImportLicenseRulesLookup } from './declarationsImportPlan.js';
 import type { UnclassifiedTypeCode } from '../../../../packages/domain/src/unclassifiedTypeCodes.js';
@@ -72,6 +74,7 @@ export type DeclarationsFileImportRequest = {
 };
 
 export type DeclarationsFileImportResponse = {
+  pending?: number;
   fetched: number;
   imported: number;
   updated: number;
@@ -139,7 +142,12 @@ export class DeclarationsFileImportService {
     requireFileImportPermission(actor);
 
     const rows = Array.isArray(request.rows) ? request.rows : [];
-    if (request.previewHash && computeRawRowsHash(rows) !== request.previewHash) {
+    const plan = await this.importService.buildImportPlan({
+      rawRows: rows,
+      strictDeclarationNumber: true,
+      autoAssignStaff: request.autoAssignStaff,
+    });
+    if (request.previewHash && readinessHash(computeRawRowsHash(rows), plan) !== request.previewHash) {
       throw new DeclarationsHttpError(
         409,
         'preview_stale',
@@ -167,14 +175,9 @@ export class DeclarationsFileImportService {
     });
 
     try {
-      const plan = await this.importService.buildImportPlan({
-        rawRows: rows,
-        strictDeclarationNumber: true,
-        autoAssignStaff: request.autoAssignStaff,
-      });
       const write = selectCommitEntries(plan, request.restoreDeleted);
       const runAt = new Date().toISOString();
-      await this.store.commitImportedDeclarations({
+      await recordReadiness(this.store, plan, request.restoreDeleted, {
         entries: write.entries,
         restoreDeletedKeys: write.restored ? plan.restoredKeys : [],
         actor: commitActor,
@@ -199,6 +202,7 @@ export class DeclarationsFileImportService {
       });
 
       const response: DeclarationsFileImportResponse = {
+        ...(plan.pendingRows?.length ? { pending: plan.pendingRows.length } : {}),
         fetched: rows.length,
         imported: write.imported,
         updated: write.updated,

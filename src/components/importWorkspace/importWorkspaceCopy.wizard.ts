@@ -70,7 +70,7 @@ export const WIZARD_COPY = {
   dialog: {
     title: 'Xác nhận nhập {total} tờ khai',
     description: 'Hệ thống sẽ thêm mới {toInsert} và cập nhật {toUpdate} tờ khai. Dữ liệu được hợp nhất vào danh sách hiện có; tờ khai đã rà soát không bị ghi đè.',
-    descriptionEcus: 'Hệ thống dùng lại dữ liệu ECUS vừa kiểm tra (khoảng {from} – {to}) và hợp nhất vào danh sách hiện có, không truy vấn lại ECUS. Nếu đã quá 30 phút kể từ lúc kiểm tra, hệ thống sẽ lấy lại dữ liệu và báo nếu có thay đổi. Tờ khai đã rà soát không bị ghi đè.',
+    descriptionEcus: 'Hệ thống kiểm tra lại trạng thái khai chính thức và phân luồng trước khi lưu dữ liệu ECUS từ {from} đến {to}. Tờ khai đã rà soát không bị ghi đè.',
     cancel: 'Hủy',
     confirm: 'Nhập dữ liệu',
   },
@@ -97,7 +97,7 @@ export const WIZARD_COPY = {
       writing: 'Đang ghi tờ khai…',
       writingCount: 'Đang ghi tờ khai: {written}/{total}',
       finalizing: 'Đang hoàn tất: đăng ký MST mới, đối chiếu giấy phép, ghi nhận máy truyền…',
-      fromSnapshot: 'Dùng lại dữ liệu đã kiểm tra, không truy vấn lại ECUS.',
+      fromSnapshot: 'Dùng lại dữ liệu đã xem trước và kiểm tra lại trạng thái khai chính thức, phân luồng.',
       stageCount: '{written}/{total} tờ',
     },
     stages: { fetch: 'Lấy dữ liệu', plan: 'Đối chiếu', write: 'Ghi tờ khai', finish: 'Hoàn tất' },

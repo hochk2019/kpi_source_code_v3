@@ -1,3 +1,4 @@
+import { officialEcus } from './fixtures/officialEcus.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DeclarationsImportService } from '../../server-v4/src/modules/declarations/declarationsImportService.ts';
@@ -16,7 +17,7 @@ const ACTOR = {
 
 function rawRow(overrides = {}) {
   return {
-    so_tk: '10512345671',
+    so_tk: '10512345671', phan_luong: 'Xanh',
     date: '2026-02-14',
     mst: '0999000012',
     cong_ty: 'Công ty mới',
@@ -41,6 +42,7 @@ function createHarness({ operators } = {}) {
     coerceDeclarationRecord: vi.fn((row) => row),
   };
   const runner = {
+    ...officialEcus('2026-02-14', '0999000012'),
     fetch: vi.fn(async (range) => ({
       rawRows: [rawRow()],
       fetched: 1,
@@ -64,6 +66,13 @@ function createHarness({ operators } = {}) {
 const RANGE_INPUT = { rangeInput: { from: '2026-02-01', to: '2026-02-14' } };
 
 describe('ghi nhận máy truyền ECUS sau commit (design 5.4)', () => {
+  it('không chia lại người làm khi cả đợt chỉ có tờ chờ', async () => {
+    const operators = { recordRange: vi.fn(async () => operatorsResult()) };
+    const { importService,runner } = createHarness({ operators });
+    runner.fetchReadiness = async () => [];
+    expect((await importService.commitEcusImport(ACTOR, RANGE_INPUT)).pending).toBe(1);
+    expect(operators.recordRange).not.toHaveBeenCalled();
+  });
   it('commit lấy từ ECUS: recordRange gọi đúng một lần với range của nguồn, response có operators', async () => {
     const operators = { recordRange: vi.fn(async () => operatorsResult()) };
     const { importService } = createHarness({ operators });

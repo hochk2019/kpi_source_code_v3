@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { DomainModule } from '../../app/domain-module.js';
 import { validateBody } from '../../middleware/validateBody.js';
 import type { AuthStore } from '../auth/authStore.js';
+import { readSessionAccount, readSessionTokenFromRequest } from '../auth/authSessionContext.js';
 import { allowPublicViewer } from '../auth/publicViewer.js';
 import { DeclarationsController } from './declarationsController.js';
 import { DeclarationsAlertsService } from './declarationsAlertsService.js';
@@ -227,6 +228,7 @@ export function buildDeclarationsRouter(
   // bi goi tru khi lich bat trong cau hinh (mac dinh tat).
   const autoSyncService = options.pool
     ? new EcusAutoSyncService({
+        pendingDeclarations: store.pendingDeclarations,
         store: new PostgresEcusAutoSyncStore(options.pool),
         jobService: importJobService,
         runner: ecusFetchRunner,
@@ -291,6 +293,25 @@ export function buildDeclarationsRouter(
     void controller.commitFileImport(req, res),
   );
   router.get('/imports/jobs', (req, res) => void importJobsController.listImportJobs(req, res));
+  router.get('/imports/pending', async (req, res) => {
+    try {
+      const account = await readSessionAccount(authStore, readSessionTokenFromRequest(req));
+      if (!account?.permissions?.syncManage && !account?.permissions?.importUpload) {
+        res.status(account ? 403 : 401).json({
+          ok: false, error: {
+            code: account ? 'forbidden' : 'auth_required',
+            message: account ? 'Bạn không có quyền xem tờ khai chờ.' : 'Bạn cần đăng nhập để xem tờ khai chờ.',
+          },
+        });
+        return;
+      }
+      const rows = await store.pendingDeclarations?.list() ?? [];
+      res.json({ ok: true, rows: account.permissions.syncManage ? rows :
+        rows.filter(row => row.source === 'file' && row.ownerUsername === account.username) });
+    } catch {
+      res.status(500).json({ ok: false, error: { code: 'internal_error', message: 'Chưa lấy được danh sách tờ khai chờ.' } });
+    }
+  });
   router.get('/imports/jobs/:jobId', (req, res) => void importJobsController.readImportJob(req, res));
   router.get('/imports/ecus-jobs/:jobId', (req, res) => void controller.readEcusImportJob(req, res));
   router.get('/imports/ecus-activity-log', (req, res) => void controller.readEcusSyncActivityLog(req, res));

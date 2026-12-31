@@ -112,13 +112,13 @@ describe('declarationPageService.readDetail — operator từ kho PostgreSQL', (
   const LIVE_ROW = { so_tk: '10887527550', branch: 'HCM', declared_at: '2026-12-01', company_name: 'Công ty Thử', licenseSourceCodes: [] };
   const OPERATOR = { state: 'mismatch', actualStaff: 'Nguyễn Văn Học', transmitPc: 'MRHOC' };
 
-  function storeWith(operator) {
+  function storeWith(operator, agencyDisplayName = '') {
     return {
       async readIdByKey(key) {
         return key === '10887527550_HCM' ? '42' : null;
       },
       async readRowsByIds(ids) {
-        return ids.includes('42') ? [{ ...LIVE_ROW, operator }] : [];
+        return ids.includes('42') ? [{ ...LIVE_ROW, operator, agencyDisplayName }] : [];
       },
       async readDuplicateNumbers() {
         return [];
@@ -132,6 +132,11 @@ describe('declarationPageService.readDetail — operator từ kho PostgreSQL', (
   it('repository thấy tờ sống: row.operator lấy từ kho', async () => {
     const result = await serviceWith(storeWith(OPERATOR)).readDetail('10887527550_HCM', { guest: false });
     expect(result.row.operator).toEqual(OPERATOR);
+  });
+
+  it('khung chi tiết nhận cùng tên đại lý ngắn với danh sách', async () => {
+    const result = await serviceWith(storeWith(OPERATOR, 'PHOENIX')).readDetail('10887527550_HCM', { guest: false });
+    expect(result.row.agencyDisplayName).toBe('PHOENIX');
   });
 
   it('kho không có thông tin máy: operator null', async () => {

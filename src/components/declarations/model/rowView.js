@@ -83,6 +83,12 @@ export function amendmentSuffixOf(number, full) {
   return main.length === 11 && digits.length === 12 && digits.startsWith(main) ? digits.slice(11) : "";
 }
 
+export function declarationAgencyLabel(row, fallback = "—") {
+  if (row.payerState === "pending") return "Chờ xác nhận";
+  if (row.payerState === "direct") return "Trực tiếp";
+  return text(row.agencyDisplayName) || text(row.agency_text ?? row.agency) || fallback;
+}
+
 export function declRowView(row, rules = null) {
   const source = row && typeof row === "object" ? row : {};
   const number = text(source.so_tk);
@@ -117,7 +123,7 @@ export function declRowView(row, rules = null) {
     staffLabel: staff || "—",
     team: text(source.team_name_snapshot),
     agency,
-    agencyLabel: source.payerState === "pending" ? "Chờ xác nhận" : source.payerState === "direct" ? "Trực tiếp" : agency || "—",
+    agencyLabel: declarationAgencyLabel(source),
     payerSuggestion: source.payerState === "pending" ? text(source.payerSuggestion) : "",
     reviewed: Boolean(source.reviewed),
     late: Boolean(source.late),
