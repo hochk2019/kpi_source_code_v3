@@ -2,7 +2,7 @@
 
 ## Trợ lý KPI
 
-Đã nghiệm thu cng-8eb6 trên môi trường thử. [Kết quả và giới hạn](../.kiro/specs/ai-assistant/progress.md). Chưa phát hành.
+Đã phát hành cng-8eb6 và cng-rhb9 trên Docker. BGE-M3 tìm trong hướng dẫn tích hợp. [Kết quả và giới hạn](../.kiro/specs/ai-assistant/progress.md).
 
 ## Nhập tờ khai
 

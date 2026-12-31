@@ -1,5 +1,14 @@
 ## Handoff
 
+Goal — cng-rhb9. Dùng Cloudflare BGE-M3 tìm hướng dẫn theo nghĩa trên Docker sau khi phát hành trợ lý 1dc969f1.
+Done when — Câu hỏi diễn đạt khác từ khóa trả đúng hướng dẫn có nguồn. Tắt AI thì không gọi Cloudflare. Khi bị giới hạn vẫn tra KPI nội bộ.
+Open decisions — Dùng kết nối đã bật và tài liệu ứng dụng, không gửi sổ tay, bộ lọc hoặc báo cáo cho BGE-M3.
+Done — Đã phát hành trợ lý và tìm theo nghĩa trên Docker. Hai câu mẫu từ kpi-api đều khớp qua Cloudflare thật. Web và API trả 200.
+Verify — 9.043 ca đạt trong lượt toàn bộ, hai ca PostgreSQL chạy riêng trên kho tạm đạt. Sau khi sửa ưu tiên hỏi thứ hạng và tên nguồn, 61 ca trợ lý đạt và 6 câu qua API thử đúng, đã dọn dữ liệu. Kiểm tra kiểu và lint đạt, còn 8 cảnh báo cũ.
+Risk — BGE-M3 dùng hạn mức Cloudflare hiện có, có thể bị giới hạn. Chỉ tra 10 hướng dẫn trong ứng dụng. Tệp aiService.ts có 803 dòng, nên tách phần điều phối khi mở rộng.
+Decision — Ưu tiên tra số liệu và hướng dẫn có sẵn. Chỉ tìm theo nghĩa khi bật AI. Hỏi lại nếu chưa chắc. Không thêm gói trả phí.
+Next — Theo dõi câu hỏi chưa có hướng dẫn để bổ sung tài liệu theo nhu cầu.
+
 Goal — cng-8eb6. Trợ lý AI hiểu kỳ, hạng, hướng dẫn sử dụng và câu hỏi thông thường.
 Done when — Hỏi người dẫn đầu hôm nay rồi hỏi người thứ năm dùng cùng ngày Việt Nam, tra lại báo cáo mới. Có thể bật, tắt và trở về mặc định chung.
 Open decisions — Lan chọn gửi câu hỏi nguyên văn khi bật AI, ẩn danh báo cáo, ưu tiên miễn phí.
@@ -7,7 +16,7 @@ Done — Trợ lý đọc lại dữ liệu trong phạm vi được phép, hi�
 Verify — 9.033 ca đạt trên 814 tệp. Hai ca PostgreSQL chạy riêng trong kho tạm đạt. Build an toàn, kiểm tra kiểu hai phía và lint đạt, còn 8 cảnh báo cũ. API thật trả lời phép tính, câu tiếp và email. Hạng 1, hạng 5 và 130 tờ ngày 25/12/2026 khớp báo cáo thử.
 Risk — Nội dung người dùng tự nhập có thể tới nhà cung cấp khi bật kết nối. Ghi nhớ tra theo từ khóa, hướng dẫn theo chức năng đã tích hợp. Không thay đổi công thức KPI.
 Decision — Dùng báo cáo và sổ tay nội bộ, chưa thêm dịch vụ tìm kiếm tài liệu. Các câu hỏi phổ thông không được sử dụng công cụ nghiệp vụ.
-Next — Lan thử ở 4180. Chưa commit, push hoặc cập nhật Docker vận hành.
+Next — Đã phát hành 1dc969f1 lên main và Docker, xem cng-rhb9 phía trên.
 
 Goal — Khép lỗi Excel khác nhánh `cng-t7rm`, dọn tệp thừa và phát hành theo yêu cầu của Lan.
 Done — Tra tờ xóa mềm theo số gốc, giữ đúng bản ghi khi một bên thiếu nhánh và chỉ có một ứng viên. Bản xem trước báo dòng cần đối chiếu khi nhánh mâu thuẫn. Đã dọn 787 tệp tạm cục bộ và ba ảnh logo cũ khỏi mã nguồn.
@@ -1891,6 +1900,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-rhb9 đã nghiệm thu trên API thử và Docker. Xem Handoff đầu tệp.
 
 -- cng-8eb6. Trợ lý KPI, nghiệm thu hội thoại trên API 5001. Xem Handoff đầu tệp và .kiro/specs/ai-assistant/progress.md.
 

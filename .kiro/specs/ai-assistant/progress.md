@@ -1,12 +1,20 @@
 # Nghiệm thu Trợ lý trên kho thử
 
+## Tìm hướng dẫn theo nghĩa cng-rhb9
+
+- Docker trả HTTP 200 trên trang chính và trạng thái trợ lý. Trong kpi-api, dùng kết nối đã cấu hình, truy cập cơ sở dữ liệu ở chế độ chỉ đọc và hỏi hai câu mẫu. Cloudflare BGE-M3 trả đúng hướng dẫn Chuyển giao và Xử lý lệch ECUS.
+
+- Đã thử BGE-M3 qua kết nối Workers AI với 10 câu tiếng Việt. Hai câu ngoài phạm vi có điểm gần nhau giữa các chủ đề. Máy chủ yêu cầu làm rõ khi điểm dưới 0,60 hoặc hai chủ đề dẫn đầu chênh dưới 0,035.
+- Sáu lượt trên API 5001 đều đúng nguồn. Câu “Chỉ mình ai dẫn đầu KPI hôm nay?” đọc báo cáo. BGE-M3 tìm được Chuyển giao, Xử lý lệch ECUS và hỏi lại khi người dùng muốn đổi ảnh đại diện. Tắt kết nối vẫn xem được hướng dẫn vai trò và xếp hạng. Đã dọn hội thoại thử và đối chiếu số bản ghi.
+- Dùng 10 hướng dẫn kèm ứng dụng, không lập chỉ mục hồ sơ hay báo cáo. Khi Cloudflare không báo số token, dự trù theo số byte UTF-8. Lượt đầu của một phiên máy chủ cần thêm nội dung hướng dẫn. Khi gặp giới hạn 429, ngừng tra theo nghĩa trong 60 giây và không gọi bù mô hình chat cho câu đó.
+
 ## Hội thoại cng-8eb6
 
 - Tài khoản quản trị trên API thử 5001 nhận mặc định bật. Thử ngày 25/12/2026 khi màn hình chọn cả tháng, kiểm tra tổng 130 tờ, người dẫn đầu và câu tiếp về hạng 5 đều đúng theo báo cáo ngày.
 - Hỏi hướng dẫn xử lý lệch ECUS và tắt AI dùng nguồn nội bộ. Bật AI kiểm tra kết nối thật với câu hỏi phổ thông, nhận 60 cho phép nhân 12 × 5, hỏi tiếp cộng 4 nhận 64, email hẹn đúng 15h.
 - Tải lại lịch sử đúng số lượt. Số liệu báo cáo trước và sau giống nhau. Đã xóa đúng dữ liệu thử, còn 14 tin nhắn, 4 hội thoại, 23 lượt sử dụng và 0 ghi nhớ như trước.
 - Kiểm thử thành phần cho lựa chọn từng tài khoản, đặt lại mặc định và thao tác bàn phím. Kiểm tra bằng API mô phỏng cho phân quyền, ẩn tên báo cáo, giới hạn công cụ và cập nhật thứ hạng khi số liệu đổi.
-- Chưa kết nối dịch vụ tìm kiếm tài liệu bên ngoài. Hướng dẫn tích hợp cần cập nhật khi đổi quy trình giao diện. Ghi nhớ tìm theo từ khóa, chỉ đọc mục cá nhân và mục chung đã được duyệt.
+- Hướng dẫn tích hợp cần cập nhật khi đổi quy trình giao diện. Ghi nhớ tìm theo từ khóa, chỉ đọc mục cá nhân và mục chung đã được duyệt.
 
 ## Kinh nghiệm vận hành ngày 28/12/2026
 

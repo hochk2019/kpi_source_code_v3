@@ -12,6 +12,10 @@ Tham khảo [lịch sử làm mới của Power BI](https://learn.microsoft.com/
 
 Quản trị viên có quyền dùng trợ lý mở Bản tin vận hành hoặc hỏi về ECUS, bên thuê, tờ lệch, lịch gửi hay sao lưu. Bản tin chỉ đọc dữ liệu tại chỗ, không gửi nội dung câu hỏi này đi và không lưu ảnh chụp trạng thái vào hội thoại. Phân quyền theo từng chức năng. Khi mở chuông, đọc lại cảnh báo và đối chiếu với hộp thư đồng bộ và quản trị. Khi màn hình đang hiển thị, định kỳ cập nhật. Không tạo thêm tiến trình nền trên máy chủ.
 
+## Tìm hướng dẫn theo nghĩa (cng-rhb9)
+
+Tái dùng kết nối Workers AI đã bật. Máy chủ gọi mô hình tìm kiếm BGE-M3 qua API embeddings, so độ tương đồng giữa câu hỏi và các mục trợ giúp ngay trong ứng dụng. Chỉ giữ kết quả mã hóa của hướng dẫn trong bộ nhớ, làm mới khi nội dung hoặc tài khoản Cloudflare đổi. Chỉ trả nguyên hướng dẫn khi đủ chắc chắn. Thiếu căn cứ thì hỏi lại. Không cho BGE-M3 gọi công cụ, ghi dữ liệu hay tính điểm.
+
 ## Hồ sơ và phân quyền
 Giữ cửa sổ Trợ lý hiện có. Quản trị viên đặt mặc định dùng AI, từng người chọn riêng theo tài khoản trên trình duyệt. Mở cuộc mới giữ lựa chọn. Tại từng hồ sơ, nút “Hỏi trợ lý” mở lựa chọn ngay trong hồ sơ, không chuyển màn hình. Máy chủ đọc lại dữ liệu và xác định quyền từ phiên.
 Dùng điểm trong báo cáo, không ghi lại tờ khai, phiếu hoặc quy tắc. Hiện nguồn, kỳ và điều kiện áp dụng. Tách ghi nhớ cá nhân qua định danh riêng trong kho hiện hành để không phải chuyển đổi dữ liệu cũ.

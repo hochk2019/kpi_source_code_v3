@@ -11,7 +11,7 @@ import { readTrends } from './aiTrends.js';
 import { patternsFor, decidePattern, savedRules } from './aiPatternRules.js';
 import { aliases, personal, scopedReport, scopeName, visible } from './aiPrivacy.js';
 import { allowTool, externalHistory, planQuestion, replyWithoutReport } from './aiConversation.js';
-import { GENERAL_PROMPT, internalAnswer, SYSTEM_GUIDE } from './aiGuidance.js';
+import { asksForGuide, createGuideLookup, GENERAL_PROMPT, internalAnswer, SYSTEM_GUIDE } from './aiGuidance.js';
 import { filtersFor, localOnly, localReply } from './aiLocal.js';
 import { reportAnswerCheck } from './aiReportVerification.js';
 
@@ -71,6 +71,7 @@ function maskConnection(connection: AiConnection) {
 }
 
 export class AiService {
+  private readonly findGuide = createGuideLookup();
   private readonly now: () => Date;
   private readonly newId: () => string;
 
@@ -224,8 +225,6 @@ export class AiService {
   // ---- hỏi đáp ----
   private async systemPrompt(actor: AiActor, context: AiChatContext, period: { from: string; to: string }): Promise<string> {
     const learnings = (await this.deps.store.listLearnings()).filter((item) => visible(item,actor) && !personal(item));
-    const notes = learnings.filter((item) => item.kind === 'note').slice(0, 40).map((item) => `- ${item.body}`);
-    const skills = learnings.filter((item) => item.kind === 'skill').slice(0, 30).map((item) => `- ${item.title}: ${item.body.split('\n')[0].slice(0, 160)}`);
     const page = /^(Báo cáo KPI( · (Tổng quan|Theo doanh nghiệp|Theo nhân viên|Theo tổ đội|Theo hải quan|Điểm cộng trừ))?|Gán MST và Đại lý|Tờ khai|Quy tắc KPI|Tổ đội|Điểm cộng trừ|Quản trị)$/.test(text(context.page)) ? text(context.page) : 'KPI';
     return [
       'Bạn là Trợ lý KPI. Giữ nguyên các bí danh dạng [Mã 1] để máy chủ đối chiếu. Trả lời bằng tiếng Việt.',
@@ -244,8 +243,8 @@ export class AiService {
       '9. Với câu hỏi tiếp nối, dùng chủ đề trước. Nếu thiếu đối tượng hoặc có nhiều cách hiểu, hãy hỏi lại một câu ngắn với hai lựa chọn cụ thể. Khi chưa rõ kết quả, gợi ý bước tiếp theo.',
       '10. Chỉ dùng công cụ ghi nhớ hoặc đề nghị thay đổi khi người dùng thực sự yêu cầu. Không bịa nút, liên kết hoặc thông tin của hệ thống.',
       SYSTEM_GUIDE,
-      notes.length ? 'Có ghi nhớ đã duyệt, xem nội bộ.' : 'Sổ tay: chưa có gì.',
-      skills.length ? 'Có cách làm đã duyệt, xem nội bộ.' : 'Cách làm đã học: chưa có.',
+      learnings.some(item => item.kind === 'note') ? 'Có ghi nhớ đã duyệt, xem nội bộ.' : 'Sổ tay: chưa có gì.',
+      learnings.some(item => item.kind === 'skill') ? 'Có cách làm đã duyệt, xem nội bộ.' : 'Cách làm đã học: chưa có.',
     ].join('\n');
   }
 
@@ -381,7 +380,11 @@ export class AiService {
     const filters = filtersFor(context.filters);
     if (context.page === 'Điểm cộng trừ' && context.local) filters.view = 'adjustments';
     const external = context.external === true || (context.external === undefined && !context.local && settings.externalDefault);
-    const immediate = await replyWithoutReport(question, plan, actor, this.deps.store, external);
+    let immediate = await replyWithoutReport(question, plan, actor, this.deps.store, external);
+    if (!immediate && external && !context.local && !plan.writing && !plan.explicitPeriod &&
+        !Object.keys(filters).length && asksForGuide(foldText(question)) && !(await this.monthlyBudgetExhausted(settings))) {
+      immediate = await this.findGuide(question, await this.activeConnections(), this.deps.fetchImpl);
+    }
     const local = Boolean(immediate || !external || (!plan.general && (localOnly(plan.query) || Object.keys(filters).length ||
       (plan.explicitPeriod && /^(?:kpi|tong diem(?: kpi)?)(?: the nao| ra sao)?[?.! ]*$/.test(plan.query)))));
     if (!immediate && plan.needsPeriod) throw new AiHttpError(400, 'need_period', 'Bạn đang xem tất cả kỳ. Chọn một kỳ hoặc ghi ngày cần xem trong câu hỏi.');

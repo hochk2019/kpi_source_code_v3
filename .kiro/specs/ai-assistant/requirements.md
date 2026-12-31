@@ -1,5 +1,9 @@
 # Trợ lý AI cho hệ thống KPI (cng-k93g)
 
+## Tìm hướng dẫn theo nghĩa (cng-rhb9)
+
+Sau khi đã thử trả lời bằng nguồn nội bộ, dùng [BGE-M3 đa ngôn ngữ](https://developers.cloudflare.com/workers-ai/models/bge-m3/) cho câu hỏi cách dùng hệ thống khi bật kết nối AI. Chỉ gửi câu hỏi hiện tại cùng hướng dẫn tính năng tĩnh. Báo cáo, sổ tay, dữ liệu tài khoản và hồ sơ không thuộc tập tài liệu. Không tự bật dịch vụ trả phí. [Hạn mức Cloudflare](https://developers.cloudflare.com/workers-ai/platform/pricing/) dùng chung theo tài khoản.
+
 ## Hội thoại và nguồn dữ liệu (cng-8eb6)
 
 Lan chọn mặc định bật kết nối cho tài khoản có quyền, quản trị viên có thể đổi mặc định. Mỗi tài khoản có lựa chọn riêng trên trình duyệt. Khi bật, nhà cung cấp được nhận nguyên văn câu người dùng gõ. Dữ liệu báo cáo phải ẩn danh. Câu đã hỏi ở chế độ nội bộ và hồ sơ chi tiết chỉ dùng trong hệ thống.

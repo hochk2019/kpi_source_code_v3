@@ -13,3 +13,9 @@
 - [x] Kiểm tra mặc định chung, tùy chọn cá nhân, chuyển tài khoản và bàn phím.
 - [x] Hỏi ngày cụ thể, hạng tiếp nối, nguồn báo cáo, lọc quyền, xử lý thiếu dữ liệu và kiểm tra AI với API mô phỏng.
 - [x] Đối chiếu trên hệ thống thử và ghi kết quả.
+
+## Tìm hướng dẫn theo nghĩa cng-rhb9
+
+- [x] Gọi BGE-M3 và kiểm tra dữ liệu trả về. Kiểm thử giới hạn kết nối, lỗi mạng và tái sử dụng tài liệu.
+- [x] Tích hợp vào hội thoại và xác minh bằng câu hỏi diễn đạt khác, trường hợp tắt AI, hỏi số và hết ngân sách.
+- [x] Kiểm tra API thử và xác minh bản triển khai Docker.
