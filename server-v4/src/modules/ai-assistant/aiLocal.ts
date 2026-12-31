@@ -1,4 +1,4 @@
-import { foldText, runAiTool, type AiToolContext } from './aiTools.js';
+import { foldText, runAiTool, type AiToolContext, type StaffPositions } from './aiTools.js';
 import { isAdmin, scopeName, visible } from './aiPrivacy.js';
 
 export type LocalFilters = Record<string, string>;
@@ -35,6 +35,21 @@ export function filtersFor(input: unknown): LocalFilters {
   return filters;
 }
 
+const positions: Record<string, number> = {
+  nhat: 1, mot: 1, nhi: 2, hai: 2, ba: 3, tu: 4, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10,
+};
+
+function staffPosition(q: string) {
+  if (/\b(?:phieu|cong tru|doanh nghiep|cong ty|khach|chi cuc|hai quan|nhap|xuat|chua gan|to doi|to \d+)\b/.test(q))
+    return null;
+  const match = q.match(/\b(top|hang(?: thu)?|(?:cao|dung|xep|nhieu|ai|nguoi) thu)\s*#?\s*(\d{1,5}|nhat|mot|nhi|hai|ba|tu|bon|nam|sau|bay|tam|chin|muoi)\b/);
+  if (!match) return null;
+  const position = positions[match[2]] ?? Number(match[2]);
+  const volume = /\b(?:to khai|so to|luong to|nhieu to|san luong)\b/.test(q);
+  if (!position || (!volume && !/\b(?:kpi|diem)\b/.test(q))) return null;
+  return { position, volume, top: match[1] === 'top' };
+}
+
 function staffLeadership(q: string) {
   if (
     !/\b(?:ai|nhan vien nao)\b/.test(q) ||
@@ -58,7 +73,7 @@ export function localOnly(question: string) {
   const q = foldText(question);
   const overview = /\btong quan\b/.test(q) && /\b(?:kpi|to khai)\b/.test(q) &&
     !/\b(?:so sanh|ky truoc|nhan vien|to doi|theo to|khach|doanh nghiep|hai quan|chi cuc|phieu|chua gan)\b/.test(q);
-  return overview || officeVolumeLeader(q) || Boolean(staffLeadership(q)) ||
+  return overview || officeVolumeLeader(q) || Boolean(staffLeadership(q) || staffPosition(q)) ||
     /\d{6}|(?:thang|ngay|nam|tuan)\s+\d|cua toi|(?:kpi|diem|phieu) cua |nhan vien (?!nao\b|dan dau\b)|cong ty (?!nao\b)|\bmst\b|mo ho so|so tay/.test(q);
 }
 const fmt = (v: unknown) => Number(v ?? 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
@@ -72,6 +87,27 @@ function leadershipLine(label: string, people: Row[], describe: (person: Row) =>
   return `**${title}** · ${names}${others}`;
 }
 
+function positionLines(request: NonNullable<ReturnType<typeof staffPosition>>, result: StaffPositions) {
+  const { position, volume, top } = request;
+  const metric = volume ? 'số tờ khai' : 'KPI';
+  if (!result.total) return [`Chưa có dữ liệu để xếp hạng ${metric} trong kỳ này.`];
+  const lines = result.rows.map(person => {
+    const value = volume
+      ? `${fmt(person.decls)} tờ khai${person.countOnly ? ' (chỉ đếm tờ)' : ''}`
+      : `${fmt(person.kpi)} điểm KPI, ${fmt(person.decls)} tờ khai`;
+    return `**Hạng ${person.rank}** · ${person.name} — ${value}`;
+  });
+  if (result.tied.length) {
+    const others = result.tied.length > 5 ? ` và ${result.tied.length - 5} người khác` : '';
+    lines.push(`Cùng ${volume ? 'số tờ' : 'điểm'} với ${result.tied.slice(0, 5).join(', ')}${others}.`);
+  }
+  if (position > result.total)
+    lines.push(`Kỳ này chỉ có ${result.total} người đủ điều kiện xếp hạng ${metric}, chưa có hạng ${position}.`);
+  if (top && result.rows.length < Math.min(position, result.total))
+    lines.push(`Đang hiển thị ${result.rows.length} người đầu tiên. Mở báo cáo để xem đầy đủ.`);
+  return lines;
+}
+
 export async function localReply(
   question: string,
   ctx: AiToolContext,
@@ -80,6 +116,7 @@ export async function localReply(
   read?: ReturnType<typeof import('./aiEvidence.js').createEvidenceReader>,
 ) {
   const q = foldText(question);
+  const position = staffPosition(q);
   const leadership = staffLeadership(q);
   const leadingOffice = officeVolumeLeader(q);
   const scoped = !isAdmin(ctx.actor) || filters.team || filters.staff;
@@ -91,7 +128,7 @@ export async function localReply(
     ?.split(/\s+(?:co|duoc|ky|thang|bao nhieu|la|trong)\b/)[0]
     .trim();
   const target =
-    named && !/^(?:toi|nao|dan dau|to|tat ca|nay|cong ty|nhan vien|giam|tang|chua gan)\b/.test(named) ? named : '';
+    !position && named && !/^(?:toi|nao|dan dau|to|tat ca|nay|cong ty|nhan vien|giam|tang|chua gan)\b/.test(named) ? named : '';
   const lookup = mst || filters.q || (q.includes('cong ty') ? target : '');
   const select = q.includes('giam')
     ? 'giam'
@@ -107,7 +144,7 @@ export async function localReply(
     ? 'diem_cong_tru'
     : /khach|doanh nghiep|chua gan|cong ty/.test(q) || typedMst
       ? 'kpi_doanh_nghiep'
-      : leadership || /nhan vien|dan dau|xep hang|cua toi|kpi cua|diem cua/.test(q)
+      : position || leadership || /nhan vien|dan dau|xep hang|cua toi|kpi cua|diem cua/.test(q)
         ? 'kpi_nhan_vien'
         : /chi cuc|hai quan/.test(q)
           ? 'kpi_hai_quan'
@@ -239,13 +276,20 @@ export async function localReply(
   }
   const out = await runAiTool(
     name,
-    { loc: select, tim: lookup, ten: name === 'kpi_nhan_vien' ? target || filters.q : people[0], dan_dau: Boolean(leadership) },
+    {
+      loc: select, tim: lookup, ten: name === 'kpi_nhan_vien' ? target || filters.q : people[0], dan_dau: Boolean(leadership),
+      tong_quan: Boolean(leadership?.kpi && /\b(?:the nao|ra sao|tong quan|tong diem)\b/.test(q)),
+      ...(position ? { vi_tri: position.position, theo_so_to: position.volume, top: position.top } : {}),
+    },
     ctx,
   );
   const data = out.result as Row;
   const lines: string[] = [];
-  if (name === 'kpi_nhan_vien' && leadership) {
+  if (name === 'kpi_nhan_vien' && position) {
+    lines.push(...positionLines(position, data.xep_hang as StaffPositions));
+  } else if (name === 'kpi_nhan_vien' && leadership) {
     const leaders = data.dan_dau as { kpi: Row[]; san_luong: Row[] };
+    if (data.tong_to != null) lines.push(fmt(data.tong_to) + ' tờ khai, ' + fmt(data.tong_kpi) + ' điểm KPI.');
     if (leadership.kpi) {
       lines.push(
         leadershipLine('KPI', leaders.kpi,

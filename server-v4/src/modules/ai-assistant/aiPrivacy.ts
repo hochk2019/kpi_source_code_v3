@@ -102,7 +102,7 @@ export const personal = (item: AiLearning) => item.id.startsWith('private-');
 export const visible = (item: AiLearning, actor: AiActor) =>
   item.status === 'approved' && (!personal(item) || item.createdBy === actor.username);
 
-// Không gửi câu người dùng, lịch sử, ghi chú hay giá trị lọc nguyên văn.
+// Chỉ giữ chủ đề khi nhắc lại câu trả lời có dữ liệu nội bộ cho mô hình.
 export function privateQuestion(input: string) {
   const q = foldText(input);
   const keywords = [

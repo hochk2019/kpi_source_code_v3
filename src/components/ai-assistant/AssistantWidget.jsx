@@ -16,8 +16,8 @@ const LINK = `rounded text-[13px] text-ds-accent underline underline-offset-2 ${
 const SMALL_BUTTON = `inline-flex min-h-8 items-center gap-1 rounded-md border border-ds-border-strong bg-ds-surface-card px-2.5 text-[13px] text-ds-text-primary transition-colors duration-150 hover:bg-ds-surface-muted disabled:opacity-50 ${FOCUS}`;
 const PRIMARY_BUTTON = `inline-flex min-h-8 items-center gap-1 rounded-md bg-ds-accent px-2.5 text-[13px] font-semibold text-ds-on-accent transition-colors duration-150 hover:bg-ds-accent-strong disabled:opacity-50 ${FOCUS}`;
 const STORAGE_KEY = "kpi_assistant_state_v1";
-const SUGGESTIONS = ["Kỳ đang xem khách nào giảm mạnh nhất?", "Còn tờ khai nào chưa gán nhân viên?", "Ai đang dẫn đầu KPI kỳ đang xem?"];
-const SCOPED_SUGGESTIONS = ["Tổng quan KPI kỳ đang xem", "Có bao nhiêu phiếu điểm?", "Xếp hạng KPI kỳ đang xem"];
+const SUGGESTIONS = ["Ai dẫn đầu KPI hôm nay?", "Còn tờ khai nào chưa gán nhân viên?", "Kỳ đang xem khách nào giảm mạnh nhất?"];
+const SCOPED_SUGGESTIONS = ["Tổng quan KPI hôm nay", "Có bao nhiêu phiếu điểm?", "Xem điểm KPI ở đâu?"];
 const LEARNING_STATUS = { pending: "Chờ quản trị viên duyệt", approved: "Đã áp dụng", rejected: "Không dùng" };
 const dmy = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso || "") ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
 
@@ -41,6 +41,15 @@ function writeStored(value) {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
   } catch {
     // Trình duyệt chặn lưu phiên: bỏ qua, chỉ mất việc mở lại sau khi chuyển trang.
+  }
+}
+
+function readPreference(userKey) {
+  try {
+    const saved = window.localStorage.getItem(`kpi_assistant_external_v1:${userKey}`);
+    return saved === "true" ? true : saved === "false" ? false : null;
+  } catch {
+    return null;
   }
 }
 
@@ -150,8 +159,10 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   const [operations, setOperations] = useState(0);
   const [learning, setLearning] = useState(null);
   const [notebook,setNotebook]=useState(false);
-  const [external,setExternal]=useState(false);
+  const [preference, setPreference] = useState(null);
+  const [storageError, setStorageError] = useState(false);
   const [status, setStatus] = useState(null);
+  const external = Boolean(status?.configured && (preference ?? (status.externalDefault !== false)));
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [conversationId, setConversationId] = useState("");
@@ -175,7 +186,8 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
     setBriefingBusy(false);
     setNotebook(false);
     setInput("");
-    setExternal(false);
+    setPreference(userKey ? readPreference(userKey) : null);
+    setStorageError(false);
     setBriefing(null);
     setMessages([]);
     setConversationId("");
@@ -220,6 +232,16 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   useEffect(() => {
     if (status?.canUse && status.userKey === userKey) writeStored({ user: userKey, open, conversationId });
   }, [status, userKey, open, conversationId]);
+
+  useEffect(() => {
+    const updateDefault = (event) => {
+      const externalDefault = event.detail?.externalDefault;
+      if (typeof externalDefault !== "boolean") return;
+      setStatus((current) => current ? { ...current, externalDefault } : current);
+    };
+    window.addEventListener("kpi:assistant-default", updateDefault);
+    return () => window.removeEventListener("kpi:assistant-default", updateDefault);
+  }, []);
 
   useEffect(() => {
     if (!open || !status?.canUse) return undefined;
@@ -294,7 +316,8 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
     setMessages((current) => [...current, { id: `local-${Date.now()}`, role: "user", text: question }]);
     try {
       const context=describePage(window.location.search);
-      if(status.localAvailable && (!external || !status.configured || context.filters)) {
+      if (external) context.external = true;
+      if (!external || context.filters) {
         context.local=true;
         const view=new URLSearchParams(window.location.search).get("view");
         if(view && context.page.startsWith("Báo cáo")) context.filters={...context.filters,view};
@@ -372,13 +395,24 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
   const startNew = () => {
     setLearning(null);
     setOperations(0);
-    setExternal(false);
     setBriefingBusy(false);
     sessionRef.current += 1;
     setMessages([]);
     setConversationId("");
     setBusy(false);
     inputRef.current?.focus();
+  };
+
+  const chooseConnection = (value) => {
+    setPreference(value);
+    const key = `kpi_assistant_external_v1:${userKey}`;
+    try {
+      if (value === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, String(value));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
   };
 
   if (!status?.canUse || status.userKey !== userKey) return null;
@@ -402,7 +436,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
             <section
               role="dialog"
               aria-label="Trợ lý KPI"
-              className="fixed inset-0 z-50 grid grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-ds-surface-card text-ds-text-primary shadow-ds-strong sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(40rem,calc(100vh-5.5rem))] sm:w-[26rem] sm:rounded-xl sm:border sm:border-ds-border-strong"
+              className="fixed inset-0 z-50 grid grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-ds-surface-card text-ds-text-primary shadow-ds-strong sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(40rem,calc(100vh-5.5rem))] sm:w-[26rem] sm:rounded-xl sm:border sm:border-ds-border-strong"
             >
               <header className="flex items-center gap-2 border-b border-ds-border-subtle px-3 py-2">
                 <Sparkles size={16} aria-hidden="true" className="text-ds-accent" />
@@ -414,7 +448,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
               </header>
               <p className="truncate border-b border-ds-border-subtle bg-ds-surface-muted px-3 py-1.5 text-xs text-ds-text-muted">{`Đang xem: ${page.page}`}</p>
 
-              <div ref={listRef} className="grid content-start gap-3 overflow-y-auto overscroll-contain px-3 py-3 text-[13.5px] leading-relaxed" aria-live="polite">
+              <div ref={listRef} className="grid min-w-0 grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain px-3 py-3 text-[13.5px] leading-relaxed [overflow-wrap:anywhere]" aria-live="polite">
                 {notebook?<Notebook key={userKey} api={api}/>:null}
                 {(status.operationsAvailable || status.learningAvailable) && (
                   <div className="min-w-0 border-b border-ds-border-subtle pb-2">
@@ -442,9 +476,9 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                   </div>
                 )}
                 {status.localAvailable ? <div className="grid gap-1 text-ds-text-secondary">
-                  <p>{status.scope || "Chưa liên kết nhân viên hoặc tổ"} — {external && status.configured && !page.filters ? "AI với dữ liệu đã ẩn tên" : "Tra cứu nội bộ"}</p>
-                  {page.filters?<p className="break-words">Đang lọc theo {Object.values(page.filters).join(", ")}</p>:null}
-                  {status.configured&&!page.filters?<label><input type="checkbox" checked={external} onChange={e=>setExternal(e.target.checked)}/> Dùng kết nối AI cho cuộc trò chuyện</label>:null}
+                  <p>{status.scope || "Chưa liên kết nhân viên hoặc tổ"}</p>
+                  {page.filters ? <p>Tra cứu nội bộ theo bộ lọc {Object.values(page.filters).join(", ")}.</p> : null}
+                  {!status.configured && <p>Đang tra cứu nội bộ. Chưa có kết nối AI.</p>}
                 </div> : !status.configured ? (
                   <div className="grid gap-1.5 rounded-lg border border-ds-warning bg-ds-warning-soft px-3 py-2 text-[13px]">
                     <p>Trợ lý chưa có kết nối AI nên chưa trả lời được.</p>
@@ -463,7 +497,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
 
                 {messages.length === 0 ? (
                   <div className="grid gap-2">
-                    <p className="text-ds-text-secondary">Chọn kỳ cần xem trên trang rồi hỏi về KPI, tờ khai, doanh nghiệp hoặc phiếu điểm.</p>
+                    <p className="text-ds-text-secondary">Bạn có thể hỏi về KPI, cách dùng hệ thống hoặc hỏi tiếp theo câu vừa trả lời.</p>
                     <div className="flex flex-wrap gap-1.5">
                       {(status.localAvailable && status.scope!=="Toàn công ty" ? SCOPED_SUGGESTIONS : SUGGESTIONS).map((item) => (
                         <button key={item} type="button" disabled={busy || !(status.configured||status.localAvailable)} className={`${SMALL_BUTTON} rounded-full`} onClick={() => send(item)}>{item}</button>
@@ -479,7 +513,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                   message.role === "user" ? (
                     <p key={message.id} className="max-w-[88%] justify-self-end whitespace-pre-line rounded-2xl rounded-br-sm bg-ds-accent px-3 py-1.5 text-ds-on-accent">{message.text}</p>
                   ) : (
-                    <div key={message.id} className="grid max-w-[94%] gap-2 justify-self-start">
+                    <div key={message.id} className="grid min-w-0 max-w-[94%] grid-cols-1 gap-2 justify-self-start">
                       {(message.steps ?? []).length ? (
                         <ul className="grid gap-0.5 text-xs text-ds-text-muted">
                           {message.steps.map((step, index) => (
@@ -495,7 +529,7 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                           : <LearningCard key={card.id} card={card} canManage={status.canManage} onReview={reviewLearning} />,
                       )}
                       {!message.error && !String(message.id).startsWith("local-") ? (
-                        <div className="flex items-center gap-3 text-xs text-ds-text-muted">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ds-text-muted">
                           {message.ratingBusy ? <span>Đang ghi nhận…</span> : message.ratingError ? (
                             <>
                               <span className="text-ds-destructive-text">{message.ratingError}</span>
@@ -513,16 +547,35 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                     </div>
                   ),
                 )}
-                {busy ? <p className="text-xs text-ds-text-muted">Đang đọc số liệu…</p> : null}
+                {busy ? <p className="text-xs text-ds-text-muted">Đang trả lời…</p> : null}
               </div>
 
               <form
-                className="flex items-end gap-2 border-t border-ds-border-subtle px-3 py-2.5"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t border-ds-border-subtle px-3 py-2.5"
                 onSubmit={(event) => {
                   event.preventDefault();
                   send();
                 }}
               >
+                {status.configured && (
+                  <div className="col-span-2 text-xs text-ds-text-secondary">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2">
+                      <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-[13px] font-medium text-ds-text-primary max-lg:min-h-11">
+                        <input type="checkbox" checked={external} onChange={(event) => chooseConnection(event.target.checked)} className={FOCUS} />
+                        Dùng kết nối AI
+                      </label>
+                      {preference !== null && (
+                        <button type="button" className={`${LINK} min-h-9 max-lg:min-h-11`} onClick={() => chooseConnection(null)}>
+                          Dùng mặc định ({status.externalDefault === false ? "tắt" : "bật"})
+                        </button>
+                      )}
+                    </div>
+                    {external
+                      ? <p>Nhà cung cấp AI có thể nhận nguyên văn câu hỏi. Dữ liệu báo cáo được ẩn tên.</p>
+                      : <p>Chỉ tra cứu nội bộ.</p>}
+                    {storageError && <p role="status">Trình duyệt chặn lưu. Lựa chọn chỉ áp dụng trong lần mở này.</p>}
+                  </div>
+                )}
                 <textarea
                   ref={inputRef}
                   rows={2}
@@ -535,9 +588,9 @@ export function AssistantWidget({ userKey = "", api = assistantApi }) {
                       send();
                     }
                   }}
-                  placeholder="Hỏi về KPI, tờ khai hoặc phiếu điểm…"
+                  placeholder={external ? "Hỏi về KPI, cách dùng hoặc chủ đề khác…" : "Hỏi về KPI, tờ khai hoặc cách dùng…"}
                   aria-label="Câu hỏi cho trợ lý"
-                  className={`min-h-11 flex-1 resize-none rounded-md border border-ds-border-strong bg-ds-surface-card px-2.5 py-1.5 text-sm text-ds-text-primary placeholder:text-ds-text-muted ${FOCUS}`}
+                  className={`min-h-11 min-w-0 resize-none rounded-md border border-ds-border-strong bg-ds-surface-card px-2.5 py-1.5 text-sm text-ds-text-primary placeholder:text-ds-text-muted ${FOCUS}`}
                 />
                 <button type="submit" disabled={busy || !input.trim() || !(status.configured||status.localAvailable)} aria-label="Gửi câu hỏi" className={`${PRIMARY_BUTTON} h-11 px-3`}>
                   <Send size={16} aria-hidden="true" />

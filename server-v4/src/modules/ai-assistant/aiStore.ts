@@ -13,6 +13,7 @@ export type AiConnection = {
 };
 
 export type AiSettings = {
+  externalDefault: boolean;
   /** Trần tổng lượt chữ (token) cả công ty mỗi tháng; 0 = không giới hạn. */
   monthlyTokenBudget: number;
   /** Số câu hỏi tối đa mỗi người mỗi ngày; 0 = không giới hạn. */
@@ -25,6 +26,7 @@ export type AiSettings = {
 };
 
 export const DEFAULT_AI_SETTINGS: AiSettings = Object.freeze({
+  externalDefault: true,
   monthlyTokenBudget: 3_000_000,
   dailyQuestionLimit: 80,
   learningApproval: 'admin',
@@ -130,6 +132,7 @@ export function normalizeAiSettings(input: unknown): AiSettings {
     return Number.isFinite(num) ? Math.min(max, Math.max(min, Math.trunc(num))) : fallback;
   };
   return {
+    externalDefault: source.externalDefault === undefined ? DEFAULT_AI_SETTINGS.externalDefault : source.externalDefault === true,
     monthlyTokenBudget: int(source.monthlyTokenBudget, DEFAULT_AI_SETTINGS.monthlyTokenBudget, 0, 2_000_000_000),
     dailyQuestionLimit: int(source.dailyQuestionLimit, DEFAULT_AI_SETTINGS.dailyQuestionLimit, 0, 100_000),
     learningApproval: source.learningApproval === 'auto' ? 'auto' : 'admin',

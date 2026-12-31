@@ -1,5 +1,14 @@
 ## Handoff
 
+Goal — cng-8eb6. Trợ lý AI hiểu kỳ, hạng, hướng dẫn sử dụng và câu hỏi thông thường.
+Done when — Hỏi người dẫn đầu hôm nay rồi hỏi người thứ năm dùng cùng ngày Việt Nam, tra lại báo cáo mới. Có thể bật, tắt và trở về mặc định chung.
+Open decisions — Lan chọn gửi câu hỏi nguyên văn khi bật AI, ẩn danh báo cáo, ưu tiên miễn phí.
+Done — Trợ lý đọc lại dữ liệu trong phạm vi được phép, hiểu kỳ và hạng khi hỏi tiếp, gợi ý cách dùng, tra sổ tay và hỗ trợ hội thoại thông thường. Mặc định bật và có lựa chọn theo tài khoản trên trình duyệt.
+Verify — 9.033 ca đạt trên 814 tệp. Hai ca PostgreSQL chạy riêng trong kho tạm đạt. Build an toàn, kiểm tra kiểu hai phía và lint đạt, còn 8 cảnh báo cũ. API thật trả lời phép tính, câu tiếp và email. Hạng 1, hạng 5 và 130 tờ ngày 25/12/2026 khớp báo cáo thử.
+Risk — Nội dung người dùng tự nhập có thể tới nhà cung cấp khi bật kết nối. Ghi nhớ tra theo từ khóa, hướng dẫn theo chức năng đã tích hợp. Không thay đổi công thức KPI.
+Decision — Dùng báo cáo và sổ tay nội bộ, chưa thêm dịch vụ tìm kiếm tài liệu. Các câu hỏi phổ thông không được sử dụng công cụ nghiệp vụ.
+Next — Lan thử ở 4180. Chưa commit, push hoặc cập nhật Docker vận hành.
+
 Goal — Khép lỗi Excel khác nhánh `cng-t7rm`, dọn tệp thừa và phát hành theo yêu cầu của Lan.
 Done — Tra tờ xóa mềm theo số gốc, giữ đúng bản ghi khi một bên thiếu nhánh và chỉ có một ứng viên. Bản xem trước báo dòng cần đối chiếu khi nhánh mâu thuẫn. Đã dọn 787 tệp tạm cục bộ và ba ảnh logo cũ khỏi mã nguồn.
 Verify — 9.005 ca đạt trên 812 tệp, hai ca PostgreSQL riêng không nằm trong lượt chính. Build, kiểm tra kiểu và định dạng đạt. PostgreSQL thử xác nhận khôi phục đúng kỳ KPI, đúng một bản ghi và không sửa dữ liệu khi có xung đột. Hai image Docker dựng thành công trên Linux sau khi sửa cách viết hoa đường dẫn của bộ điều khiển báo cáo.
@@ -1882,6 +1891,8 @@ Next: Lan duyet spec xong -> bat dau D1 theo tasks.md.
 - Next: D2 nghiem thu trinh duyet + UI review (can stack UI 4180 chay tren Windows, xem lai muc bao cao trinh duyet trong C2).
 
 ## Active Slice
+
+-- cng-8eb6. Trợ lý KPI, nghiệm thu hội thoại trên API 5001. Xem Handoff đầu tệp và .kiro/specs/ai-assistant/progress.md.
 
 -- cng-0452 đã đóng. Xem trước toàn tháng 12 trên API thử có 2.722 dòng nguồn, đúng 5 tờ chờ khai chính thức. Số bản ghi tờ khai trước và sau giữ ở 46.295.
 

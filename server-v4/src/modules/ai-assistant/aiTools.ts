@@ -200,6 +200,29 @@ async function toolTongQuan(args: Row, ctx: AiToolContext): Promise<AiToolOutcom
   };
 }
 
+// Xếp trên toàn bộ báo cáo đã giới hạn quyền, trước khi cắt số dòng trả cho mô hình.
+function staffPositions(people: ReturnType<typeof staffRows>, metric: 'total' | 'decls', position: number, top: boolean) {
+  const eligible = people.filter(row => row.name && (metric === 'decls'
+    ? row.decls > 0
+    : !row.countOnly && (row.decls > 0 || row.total !== 0)));
+  if (metric === 'decls') eligible.sort((a, b) => b.decls - a.decls || a.name.localeCompare(b.name, 'vi'));
+  const start = top ? 0 : position - 1;
+  const rows = eligible.slice(start, top ? Math.min(position, 40) : position);
+  const selected = rows[0];
+  const tied = selected && !top
+    ? eligible.filter(row => row !== selected && row[metric] === selected[metric]).map(row => row.name)
+    : [];
+  return {
+    total: eligible.length,
+    rows: rows.map((row, index) => ({
+      rank: start + index + 1, name: row.name, kpi: round1(row.total), decls: row.decls, countOnly: row.countOnly,
+    })),
+    tied,
+  };
+}
+
+export type StaffPositions = ReturnType<typeof staffPositions>;
+
 async function toolNhanVien(args: Row, ctx: AiToolContext): Promise<AiToolOutcome> {
   const period = resolvePeriod(args, ctx);
   const view = await ctx.readReport(period.from, period.to);
@@ -207,6 +230,18 @@ async function toolNhanVien(args: Row, ctx: AiToolContext): Promise<AiToolOutcom
   const all = staffRows(view).map((row) => ({ ...row, rank: row.countOnly ? null : ++rank }));
   const needle = foldText(args.ten);
   const picked = needle ? all.filter((row) => foldText(row.name).includes(needle)) : all;
+  const position = num(args.vi_tri);
+  if (Number.isSafeInteger(position) && position > 0) {
+    const metric = args.theo_so_to === true ? 'decls' : 'total';
+    return {
+      label: `Đọc bảng KPI nhân viên kỳ ${dmy(period.from)}–${dmy(period.to)}`,
+      result: {
+        ky: period,
+        xep_hang: staffPositions(picked, metric, position, args.top === true),
+        duong_dan: reportLink('staff', period),
+      },
+    };
+  }
   let leaders;
   if (args.dan_dau === true) {
     const named = picked.filter((row) => row.name);
@@ -225,6 +260,7 @@ async function toolNhanVien(args: Row, ctx: AiToolContext): Promise<AiToolOutcom
       ky: period,
       tong_so_nhan_vien: all.length,
       ...(leaders ? { dan_dau: leaders } : {}),
+      ...(args.tong_quan === true && !needle ? { tong_to: num(obj(view.summary.summary).decls), tong_kpi: round1(num(obj(view.summary.summary).kpi)) } : {}),
       nhan_vien: picked.slice(0, 40).map((row) => ({
         hang: row.rank,
         ten: row.name,

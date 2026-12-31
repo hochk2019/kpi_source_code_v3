@@ -89,6 +89,24 @@ describe("AdminAssistantView", () => {
     await waitFor(() => expect(api.deleteConnection).toHaveBeenCalledWith("c1"));
   });
 
+  it("mặc định bật AI, quản trị viên tắt được và báo cho cửa sổ trợ lý sau khi lưu", async () => {
+    const api = createApi();
+    const notify = vi.fn();
+    window.addEventListener("kpi:assistant-default", notify);
+    try {
+      render(<AdminAssistantView api={api} />);
+      const option = await screen.findByLabelText(/Bật kết nối AI mặc định/);
+      expect(option.checked).toBe(true);
+      fireEvent.click(option);
+      fireEvent.click(screen.getByRole("button", { name: "Lưu cài đặt" }));
+      await waitFor(() => expect(notify).toHaveBeenCalledOnce());
+      expect(notify.mock.calls[0][0].detail.externalDefault).toBe(false);
+      expect(api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ externalDefault: false }));
+    } finally {
+      window.removeEventListener("kpi:assistant-default", notify);
+    }
+  });
+
   it("đổi sang chế độ tự duyệt và lưu; duyệt, sửa một điều đã học", async () => {
     const api = createApi();
     render(<AdminAssistantView api={api} />);

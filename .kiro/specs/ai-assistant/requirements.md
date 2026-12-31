@@ -1,5 +1,11 @@
 # Trợ lý AI cho hệ thống KPI (cng-k93g)
 
+## Hội thoại và nguồn dữ liệu (cng-8eb6)
+
+Lan chọn mặc định bật kết nối cho tài khoản có quyền, quản trị viên có thể đổi mặc định. Mỗi tài khoản có lựa chọn riêng trên trình duyệt. Khi bật, nhà cung cấp được nhận nguyên văn câu người dùng gõ. Dữ liệu báo cáo phải ẩn danh. Câu đã hỏi ở chế độ nội bộ và hồ sơ chi tiết chỉ dùng trong hệ thống.
+
+Trợ lý cần đọc báo cáo mới mỗi lượt, hiểu kỳ và hạng khi hỏi tiếp, hỏi lại nếu thiếu tiêu chí, hỗ trợ thao tác theo đúng giao diện và trò chuyện thông thường. Dùng hạ tầng sẵn có để ưu tiên miễn phí. Tham khảo cách [Power BI dẫn lại báo cáo gốc](https://learn.microsoft.com/en-us/power-bi/explore-reports/copilot-pane-summarize-content).
+
 ## Quyết định ngày 28/12/2026
 
 Theo [kế hoạch đợt 5–7](learning.md), người quản trị duyệt việc gợi ý. Việc duyệt không thay thế xác nhận từng tờ. Phân công và phiếu đã duyệt chỉ để tham khảo. Hai chế độ dùng chung dữ liệu và ngưỡng, chỉ kết nối nhà cung cấp để diễn giải theo yêu cầu.
@@ -16,9 +22,9 @@ R2. Hỏi trực tiếp trong hồ sơ MST, tờ khai, phiếu và quy tắc. Gi
 Tham khảo [tóm tắt ngay trên hồ sơ trong Dynamics 365](https://learn.microsoft.com/dynamics365/sales/copilot-summarize-records) để chọn vị trí câu hỏi tiếp theo ngay cạnh dữ liệu gốc.
 
 Mockup: `mockup.html` (5 tình huống: hỏi số liệu, nhờ làm hộ, tự học, bản tin sáng, quản trị).
-Trạng thái: đã làm xong mã và nghiệm thu máy thử bằng AI giả ngày 21/12/2026; chờ Lan dán khoá thật và dùng thử.
+Đã nghiệm thu ban đầu bằng AI mô phỏng ngày 21/12/2026. Đợt cng-8eb6 đã thử thêm các câu hỏi phổ thông bằng API thật. Xem [kết quả mới](progress.md).
 
-## 1. Khảo sát
+## 1. Khảo sát ban đầu ngày 21/12/2026
 
 - F1. Repo chưa có mã AI nào; không có thư viện AI trong `package.json`.
 - F2. Máy chủ chạy Node 22 (Docker `node:22-bookworm-slim`) nên có sẵn `fetch` và đọc luồng — gọi API AI không cần thêm thư viện.
@@ -52,7 +58,7 @@ Một trợ lý dạng pop-up có mặt ở mọi trang, làm 4 việc:
 
 - T1. Chuẩn kết nối duy nhất: API kiểu OpenAI (`/chat/completions` có gọi công cụ, trả theo luồng). OpenAI, Gemini, DeepSeek, OpenRouter, 9router, máy chủ riêng đều theo chuẩn này. Không thêm thư viện.
 - T2. Nhiều kết nối xếp thứ tự, tự chuyển khi lỗi/hết lượt; khoá lưu mã hoá bằng `secretBox`, không bao giờ trả về trình duyệt.
-- T3. Công cụ đọc gói lại read model sẵn có, chạy với phiên của người hỏi; kết quả rút gọn trước khi gửi AI. Tuỳ chọn ẩn tên (đổi tên doanh nghiệp/MST thành mã trước khi gửi, đổi lại khi hiển thị).
+- T3. Công cụ tra cứu dùng phiên của người hỏi. Máy chủ rút gọn kết quả và thay tên, MST cùng các định danh trong báo cáo bằng mã tạm trước khi gửi AI. Chỉ giải mã khi hiển thị nội bộ.
 - T4. Bảng mới trong PostgreSQL: kết nối, hội thoại, tin nhắn, sổ tay, cách làm, lượt dùng. Migration đánh số tiếp theo.
 - T5. Trần ngân sách theo tháng và giới hạn câu hỏi mỗi người mỗi ngày; hết trần thì trợ lý báo rõ, không gọi tiếp.
 - T6. Quyền mới: dùng trợ lý, quản trị trợ lý. Việc ghi dữ liệu dùng đúng quyền sẵn có của chức năng gốc.
@@ -73,6 +79,6 @@ Một trợ lý dạng pop-up có mặt ở mọi trang, làm 4 việc:
 
 ## 5. Rủi ro đã thấy
 
-- R1. Dữ liệu gửi ra ngoài: tên doanh nghiệp, MST, tên nhân viên, số tờ khai đi qua nhà cung cấp AI. Kênh miễn phí của 9router đi qua bên thứ ba khó kiểm soát.
+- R1. Nội dung người dùng gõ khi bật kết nối có thể chứa tên, MST hoặc số tờ. Các dữ liệu người dùng trực tiếp đưa vào câu hỏi đó có thể đến nhà cung cấp AI. Giao diện nhắc trước khi gửi và cho phép chuyển sang tra cứu nội bộ.
 - R2. 9router dùng gói thuê bao cá nhân (Claude Code, Codex…) cho một hệ thống công ty có thể trái điều khoản của các gói đó và dễ bị ngắt.
 - R3. AI trả lời sai số: chặn bằng T3 (số chỉ đến từ công cụ) và hiển thị nguồn.

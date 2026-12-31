@@ -8,6 +8,7 @@ import { asksAboutOperations } from "@/components/ai-assistant/assistantModel.js
 afterEach(cleanup);
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.clear();
   window.history.replaceState({}, "", "/?tab=reports&view=companies&range=custom&from=2026-12-01&to=2026-12-31");
 });
 
@@ -47,6 +48,15 @@ describe("AssistantWidget", () => {
     expect(asksAboutOperations("Có bao nhiêu tờ khai bị lệch?")).toBe(true);
     expect(asksAboutOperations("Báo cáo đã được gửi chưa?")).toBe(true);
     expect(asksAboutOperations("Báo cáo KPI nhân viên")).toBe(false);
+    expect(asksAboutOperations("Làm thế nào để đồng bộ ECUS?")).toBe(false);
+    expect(asksAboutOperations("Hướng dẫn sao lưu dữ liệu")).toBe(false);
+    expect(asksAboutOperations("Cài lịch gửi báo cáo ở đâu?")).toBe(false);
+    expect(asksAboutOperations("Sao lưu gần nhất khi nào?")).toBe(true);
+    expect(asksAboutOperations("Tình trạng đồng bộ ECUS hiện nay như thế nào?")).toBe(true);
+    expect(asksAboutOperations("Mình cần làm gì khi đồng bộ ECUS lỗi?")).toBe(false);
+    expect(asksAboutOperations("Cách xử lý tờ khai bị lệch?")).toBe(false);
+    expect(asksAboutOperations("Soạn email gửi báo cáo KPI cho khách lúc 15h")).toBe(false);
+    expect(asksAboutOperations("Dịch câu đồng bộ ECUS sang tiếng Anh")).toBe(false);
   });
   it("thiếu quyền vận hành thì không trả thay bằng tổng KPI", async () => {
     const api=createApi({status:async()=>({canUse:true,localAvailable:true,configured:false})});
@@ -83,7 +93,7 @@ describe("AssistantWidget", () => {
     expect(screen.queryByRole("dialog",{name:"Trợ lý KPI"})).toBeNull();
     expect(JSON.parse(window.sessionStorage.getItem("kpi_assistant_state_v1")).open).toBe(false);
   });
-  it("cuộc mới dùng nội bộ, gợi ý theo quyền và xóa mục khác vẫn giữ bản nháp", async()=>{
+  it("mặc định bật AI, cuộc mới giữ lựa chọn, gợi ý theo quyền và xóa mục khác vẫn giữ bản nháp", async()=>{
     const api=createApi({
       status:async()=>({canUse:true,localAvailable:true,configured:true,scope:"Tổ phụ trách — A"}),
       notes:async()=>({notes:[{id:"1",body:"Mục cũ",scope:"private",own:true}]}),
@@ -91,8 +101,9 @@ describe("AssistantWidget", () => {
     });
     await openPanel(api);
     const opt=screen.getByLabelText(/Dùng kết nối AI/);
-    fireEvent.click(opt);
     expect(opt.checked).toBe(true);
+    expect(screen.getByText(/nhận nguyên văn câu hỏi/i)).toBeTruthy();
+    fireEvent.click(opt);
     fireEvent.click(screen.getByText("Cuộc mới"));
     expect(opt.checked).toBe(false);
     expect(screen.queryByText(/khách nào giảm/i)).toBeNull();
@@ -102,6 +113,76 @@ describe("AssistantWidget", () => {
     fireEvent.click(screen.getByText("Xóa ghi nhớ"));
     await waitFor(()=>expect(screen.queryByText("Mục cũ")).toBeNull());
     expect(screen.getByLabelText("Ghi nhớ mới").value).toBe("Đang viết");
+  });
+  it("ghi nhớ lựa chọn riêng khi đổi tài khoản và tải trang, có thể theo lại mặc định chung", async () => {
+    const api = createApi({ status: async () => ({ canUse: true, localAvailable: true, configured: true, externalDefault: false }) });
+    const view = render(<AssistantWidget userKey="lan" api={api} />);
+    const open = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /Trợ lý AI/ }));
+      return screen.findByLabelText(/Dùng kết nối AI/);
+    };
+    const opt = await open();
+    expect(opt.checked).toBe(false);
+    fireEvent.click(opt);
+    fireEvent.click(screen.getByText("Cuộc mới"));
+    expect(opt.checked).toBe(true);
+    view.rerender(<AssistantWidget userKey="khac" api={api} />);
+    expect((await open()).checked).toBe(false);
+    cleanup();
+    window.sessionStorage.clear();
+    render(<AssistantWidget userKey="lan" api={api} />);
+    const restored = await open();
+    expect(restored.checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Dùng mặc định/ }));
+    expect(restored.checked).toBe(false);
+    expect(screen.queryByRole("button", { name: /Dùng mặc định/ })).toBeNull();
+  });
+  it("áp dụng ngay mặc định mới, ưu tiên lựa chọn riêng đến khi đặt lại", async () => {
+    const api = createApi({ status: async () => ({ canUse: true, configured: true, localAvailable: true }) });
+    await openPanel(api);
+    const opt = screen.getByLabelText(/Dùng kết nối AI/);
+    const updateDefault = (externalDefault) => {
+      fireEvent(window, new CustomEvent("kpi:assistant-default", { detail: { externalDefault } }));
+    };
+    expect(opt.checked).toBe(true);
+    updateDefault(false);
+    expect(opt.checked).toBe(false);
+    fireEvent.click(opt);
+    updateDefault(true);
+    updateDefault(false);
+    expect(opt.checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Dùng mặc định (tắt)" }));
+    expect(opt.checked).toBe(false);
+  });
+  it("khi trình duyệt chặn lưu vẫn tắt được AI và gửi yêu cầu nội bộ", async () => {
+    const api = createApi({ status: async () => ({ canUse: true, localAvailable: true, configured: true }) });
+    const blocked = vi.spyOn(window, "localStorage", "get").mockImplementation(() => { throw new Error("blocked"); });
+    try {
+      await openPanel(api);
+      fireEvent.click(screen.getByLabelText(/Dùng kết nối AI/));
+      expect(screen.getByText(/chỉ áp dụng trong lần mở này/i)).toBeTruthy();
+      fireEvent.change(screen.getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "Ai dẫn đầu hôm nay?" } });
+      fireEvent.click(screen.getByLabelText("Gửi câu hỏi"));
+      await waitFor(() => expect(api.chat).toHaveBeenCalledOnce());
+      expect(api.chat.mock.calls[0][0].context.local).toBe(true);
+      expect(api.chat.mock.calls[0][0].context.external).not.toBe(true);
+    } finally {
+      blocked.mockRestore();
+    }
+  });
+  it("hỏi hướng dẫn khi đang lọc vẫn tới trò chuyện, dữ liệu lọc tra nội bộ", async () => {
+    window.history.replaceState({}, "", "/?tab=import&mst=0100000001");
+    const api = createApi({
+      status: async () => ({ canUse: true, localAvailable: true, configured: true, operationsAvailable: true }),
+      chat: vi.fn(async () => ({ conversationId: "c2", message: { id: "a", role: "assistant", text: "Mở trang Tờ khai." } })),
+    });
+    await openPanel(api);
+    expect(screen.getByText(/tra cứu nội bộ theo bộ lọc/i)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "Đồng bộ ECUS như thế nào?" } });
+    fireEvent.click(screen.getByLabelText("Gửi câu hỏi"));
+    expect(await screen.findByText("Mở trang Tờ khai.")).toBeTruthy();
+    expect(screen.queryByText(/Kỳ nguồn/)).toBeNull();
+    expect(api.chat.mock.calls[0][0].context).toMatchObject({ local: true, external: true, filters: { mst: "0100000001" } });
   });
   it("tra cứu nội bộ khi chưa cấu hình AI, giữ MST, không lộ sổ tay giữa tài khoản", async()=>{
     window.history.replaceState({}, "", "/?tab=mst-hq&mst=0100000001&q=ABC");
@@ -144,7 +225,7 @@ describe("AssistantWidget", () => {
     fireEvent.change(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "Kỳ này có bao nhiêu phiếu?" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Gửi câu hỏi" }));
     expect(await within(dialog).findByText("Tháng 01 có 4 phiếu.")).toBeTruthy();
-    expect(api.chat).toHaveBeenCalledWith({ conversationId: undefined, message: "Kỳ này có bao nhiêu phiếu?", context: { page: "Điểm cộng trừ", from: "2026-01-01", to: "2026-01-31" } });
+    expect(api.chat).toHaveBeenCalledWith({ conversationId: undefined, message: "Kỳ này có bao nhiêu phiếu?", context: { page: "Điểm cộng trừ", from: "2026-01-01", to: "2026-01-31", external: true } });
     expect(within(dialog).getByText("Kỳ nguồn: 01/01/2026–31/01/2026")).toBeTruthy();
   });
 
@@ -154,7 +235,7 @@ describe("AssistantWidget", () => {
     fireEvent.change(within(dialog).getByLabelText("Câu hỏi cho trợ lý"), { target: { value: "Khách nào giảm?" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Gửi câu hỏi" }));
     expect(await within(dialog).findByText("KOMOS")).toBeTruthy();
-    expect(api.chat).toHaveBeenCalledWith({ conversationId: undefined, message: "Khách nào giảm?", context: { page: "Báo cáo KPI · Theo doanh nghiệp", from: "2026-12-01", to: "2026-12-31" } });
+    expect(api.chat).toHaveBeenCalledWith({ conversationId: undefined, message: "Khách nào giảm?", context: { page: "Báo cáo KPI · Theo doanh nghiệp", from: "2026-12-01", to: "2026-12-31", external: true } });
     expect(within(dialog).getByText("Đọc doanh nghiệp kỳ 01/12/2026–31/12/2026 (lọc: giảm)")).toBeTruthy();
     expect(within(dialog).getByRole("link", { name: "Mở danh sách" }).getAttribute("href")).toBe("/?tab=reports&view=companies");
     expect(within(dialog).getByText("qua Chính")).toBeTruthy();

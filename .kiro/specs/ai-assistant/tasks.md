@@ -7,3 +7,9 @@
 3. Chạy pnpm test:safe:all, pnpm lint, kiểm tra kiểu hai phía, kiểm tra thao tác tại 4180. Không thay đổi bộ tính điểm hoặc triển khai.
 4. cng-0tgf. Đọc từ các nguồn sẵn có qua aiOperations, kết nối aiRoutes và AssistantWidget. Xác minh quản trị thấy đúng nguồn, khách và nhân viên không đọc được, một nguồn lỗi không mất nguồn khác. Kiểm tra đường dẫn mở danh sách lệch và hộp xác nhận bên thuê. Khó nhất là tách các lần thử khỏi trạng thái thật.
 5. cng-qpst. Nối bản tin vào NotificationCenter. Kiểm tra số trên chuông khi có cảnh báo trùng với quản trị và đồng bộ, khi mở lại, khi đã xử lý và khi mất quyền. Dùng tests/notificationCenter.test.jsx và kiểm tra trực tiếp ở 4180. Không ghi vào nhật ký nghiệp vụ hoặc gửi thư.
+
+## Cải tiến hội thoại cng-8eb6
+
+- [x] Kiểm tra mặc định chung, tùy chọn cá nhân, chuyển tài khoản và bàn phím.
+- [x] Hỏi ngày cụ thể, hạng tiếp nối, nguồn báo cáo, lọc quyền, xử lý thiếu dữ liệu và kiểm tra AI với API mô phỏng.
+- [x] Đối chiếu trên hệ thống thử và ghi kết quả.

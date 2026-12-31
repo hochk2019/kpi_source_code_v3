@@ -1,5 +1,9 @@
 # Open Backlog
 
+## Trợ lý KPI
+
+Đã nghiệm thu cng-8eb6 trên môi trường thử. [Kết quả và giới hạn](../.kiro/specs/ai-assistant/progress.md). Chưa phát hành.
+
 ## Nhập tờ khai
 
 Đã phát hành cng-0452 trên Docker cùng commit `ed61f418`. Đã đối chiếu và lưu phạm vi năm 2026 được duyệt. [Kết quả kiểm tra và hướng xử lý](../task.md#handoff).

@@ -1,5 +1,13 @@
 # Nghiệm thu Trợ lý trên kho thử
 
+## Hội thoại cng-8eb6
+
+- Tài khoản quản trị trên API thử 5001 nhận mặc định bật. Thử ngày 25/12/2026 khi màn hình chọn cả tháng, kiểm tra tổng 130 tờ, người dẫn đầu và câu tiếp về hạng 5 đều đúng theo báo cáo ngày.
+- Hỏi hướng dẫn xử lý lệch ECUS và tắt AI dùng nguồn nội bộ. Bật AI kiểm tra kết nối thật với câu hỏi phổ thông, nhận 60 cho phép nhân 12 × 5, hỏi tiếp cộng 4 nhận 64, email hẹn đúng 15h.
+- Tải lại lịch sử đúng số lượt. Số liệu báo cáo trước và sau giống nhau. Đã xóa đúng dữ liệu thử, còn 14 tin nhắn, 4 hội thoại, 23 lượt sử dụng và 0 ghi nhớ như trước.
+- Kiểm thử thành phần cho lựa chọn từng tài khoản, đặt lại mặc định và thao tác bàn phím. Kiểm tra bằng API mô phỏng cho phân quyền, ẩn tên báo cáo, giới hạn công cụ và cập nhật thứ hạng khi số liệu đổi.
+- Chưa kết nối dịch vụ tìm kiếm tài liệu bên ngoài. Hướng dẫn tích hợp cần cập nhật khi đổi quy trình giao diện. Ghi nhớ tìm theo từ khóa, chỉ đọc mục cá nhân và mục chung đã được duyệt.
+
 ## Kinh nghiệm vận hành ngày 28/12/2026
 
 Đợt 5–7 chưa commit. Chỉ cập nhật ứng dụng thử tại 4180/5001. Không push hoặc cập nhật Docker.

@@ -102,9 +102,11 @@ it('không lấy tổng khi có tên, ngày hoặc số tờ cụ thể', async 
   const one = await service.chat(lead, { message: 'KPI của Bình' });
   expect(one.message.text).toContain('Bình');
   expect(one.message.text).not.toContain('An —');
-  for (const message of ['Tờ khai 123456789012', 'KPI tháng 11/2026']) {
-    expect((await service.chat(lead, { message })).message.text).not.toContain('3 tờ khai');
-  }
+  expect((await service.chat(lead, { message: 'Tờ khai 123456789012' })).message.text).not.toContain('3 tờ khai');
+  const month = await service.chat(lead, { message: 'KPI tháng 11/2026' });
+  expect(month.period).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+  expect(month.message.text).toContain('3 tờ khai');
+  expect(month.message.text).not.toContain('6 tờ khai');
 });
 it('không thay tổng lọc theo loại hình bằng số toàn công ty', async () => {
   const service = new AiService({ store: createMemoryAiStore(), readReport: async () => view });

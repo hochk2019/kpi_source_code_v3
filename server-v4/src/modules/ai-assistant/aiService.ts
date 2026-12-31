@@ -9,7 +9,9 @@ import { vietnamDay } from '../ecus-operators/operatorEvidence.js';
 import { readHistory } from './aiHistory.js';
 import { readTrends } from './aiTrends.js';
 import { patternsFor, decidePattern, savedRules } from './aiPatternRules.js';
-import { aliases, personal, privateQuestion, scopedReport, scopeName, visible } from './aiPrivacy.js';
+import { aliases, personal, scopedReport, scopeName, visible } from './aiPrivacy.js';
+import { allowTool, externalHistory, planQuestion, replyWithoutReport } from './aiConversation.js';
+import { GENERAL_PROMPT, internalAnswer, SYSTEM_GUIDE } from './aiGuidance.js';
 import { filtersFor, localOnly, localReply } from './aiLocal.js';
 import { reportAnswerCheck } from './aiReportVerification.js';
 
@@ -48,11 +50,10 @@ export type AiServiceDeps = {
   events?: AiEventWriter;
 };
 
-export type AiChatContext = { page?: string; from?: string; to?: string; periodScope?: string; filters?:unknown; local?:boolean };
+export type AiChatContext = { page?: string; from?: string; to?: string; periodScope?: string; filters?:unknown; local?:boolean; external?:boolean };
 type Step = { label: string };
 const MAX_ROUNDS = 6;
 const HISTORY_MESSAGES = 12;
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ROLE_TEXT: Record<string, string> = { admin: 'quản trị viên', manager: 'quản lý', lead: 'trưởng tổ', staff: 'nhân viên' };
 const pad = (value: number) => String(value).padStart(2, '0');
 const localDay = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -113,7 +114,7 @@ export class AiService {
       canUse,
       ...(this.canLearn(actor) && this.deps.learning ? { learningAvailable: true } : {}),
       ...(canUse && actor?.role === 'admin' && this.deps.readOperations ? { operationsAvailable: true } : {}),
-      ...(canUse && actor ? {localAvailable:true,scope:scopeName(actor)}:{}),
+      ...(canUse && actor ? {localAvailable:true,scope:scopeName(actor),externalDefault:(await this.deps.store.readSettings()).externalDefault}:{}),
       canManage: Boolean(actor && actor.permissions.accountManage === true),
       configured,
       briefingUnread: Boolean(briefing && !briefing.readAt),
@@ -228,18 +229,21 @@ export class AiService {
     const page = /^(Báo cáo KPI( · (Tổng quan|Theo doanh nghiệp|Theo nhân viên|Theo tổ đội|Theo hải quan|Điểm cộng trừ))?|Gán MST và Đại lý|Tờ khai|Quy tắc KPI|Tổ đội|Điểm cộng trừ|Quản trị)$/.test(text(context.page)) ? text(context.page) : 'KPI';
     return [
       'Bạn là Trợ lý KPI. Giữ nguyên các bí danh dạng [Mã 1] để máy chủ đối chiếu. Trả lời bằng tiếng Việt.',
-      `Hôm nay: ${dmy(localDay(this.now()))}. Người hỏi: ${ROLE_TEXT[actor.role] ?? 'nhân viên'}.`,
+      `Hôm nay: ${dmy(vietnamDay(this.now()))}. Người hỏi: ${ROLE_TEXT[actor.role] ?? 'nhân viên'}.`,
       `Đang xem: ${page}. Kỳ mặc định khi không nêu ngày: ${period.from} đến ${period.to}.`,
       'Quy tắc bắt buộc:',
-      '1. Mọi con số phải lấy từ công cụ ngay trong lượt này. Không tự nhớ, không ước lượng. Công cụ không có thì nói rõ là hệ thống chưa có số đó.',
+      '1. Đối với báo cáo và dữ liệu nội bộ: Mọi con số phải lấy từ công cụ ngay trong lượt này. Không lấy số từ lịch sử. Thiếu dữ liệu thì nói rõ, đề xuất cách kiểm tra.',
       'Với câu hỏi tổng quan số tờ hoặc tổng điểm KPI của kỳ, dùng tong_quan_kpi. Chỉ dùng kpi_hai_quan khi người dùng hỏi theo hải quan hoặc chi cục. Khi nêu chi cục, dùng nguyên bí danh của trường ten để máy chủ hiển thị cả tên và mã hải quan.',
-      '2. Luôn nêu kỳ của số liệu; khi so sánh thì nói rõ so với kỳ nào.',
+      '2. Khi đọc báo cáo, dùng kỳ đã xác định ở trên và nêu kỳ của số liệu. Phân biệt số tờ và điểm KPI. Không tự đổi kỳ.',
       '3. Khi kết quả công cụ có "duong_dan", chèn liên kết dạng [chữ hiển thị](duong_dan). Không tự đặt ra đường dẫn.',
       '4. Trình bày: câu trả lời chính trước, sau đó tối đa 6 gạch đầu dòng bắt đầu bằng "- ". In đậm bằng **chữ**. Không dùng bảng, không dùng tiêu đề, không dùng biểu tượng cảm xúc.',
       '5. Việc có ghi dữ liệu: chỉ được dùng công cụ de_nghi_*. Không bao giờ nói đã làm xong khi người dùng chưa bấm Xác nhận trên thẻ.',
       '6. Khi người dùng sửa bạn, dặn điều cần nhớ hoặc giải thích cách gọi tên trong công ty: gọi de_nghi_ghi_nho. Khi vừa làm xong một việc nhiều bước mà người dùng muốn lặp lại: gọi de_nghi_luu_cach_lam.',
       '7. Câu hỏi khớp một cách làm đã học: gọi xem_cach_lam trước rồi làm đúng theo đó.',
-      '8. Chỉ trả lời về số liệu KPI và công việc trong hệ thống này; việc khác thì từ chối trong một câu.',
+      '8. Hãy trả lời cả câu hỏi đời thường, tính toán, Excel, soạn thảo và giải thích khái niệm. Trả lời tự nhiên, không gắn nguồn KPI cho các câu này. Không tự nhận đã truy cập internet hoặc có thông tin thời gian thực.',
+      '9. Với câu hỏi tiếp nối, dùng chủ đề trước. Nếu thiếu đối tượng hoặc có nhiều cách hiểu, hãy hỏi lại một câu ngắn với hai lựa chọn cụ thể. Khi chưa rõ kết quả, gợi ý bước tiếp theo.',
+      '10. Chỉ dùng công cụ ghi nhớ hoặc đề nghị thay đổi khi người dùng thực sự yêu cầu. Không bịa nút, liên kết hoặc thông tin của hệ thống.',
+      SYSTEM_GUIDE,
       notes.length ? 'Có ghi nhớ đã duyệt, xem nội bộ.' : 'Sổ tay: chưa có gì.',
       skills.length ? 'Có cách làm đã duyệt, xem nội bộ.' : 'Cách làm đã học: chưa có.',
     ].join('\n');
@@ -275,11 +279,12 @@ export class AiService {
   private async runAgent(
     connections: GatewayConnection[], messages: ChatMessage[], ctx: AiToolContext,
     readLocally: () => ReturnType<typeof localReply>,
+    plan: ReturnType<typeof planQuestion>,
   ) {
     const mask=aliases();
     const sources=new Set<string>();
     const reports: unknown[] = [];
-    const tools = buildAiTools(ctx);
+    const tools = plan.general ? [] : buildAiTools(ctx).filter(tool => allowTool(tool.function.name, plan.query));
     const steps: Step[] = [];
     const cards: AiCard[] = [];
     const skillIds: string[] = [];
@@ -296,14 +301,15 @@ export class AiService {
       usage.promptTokens += result.usage.promptTokens;
       usage.completionTokens += result.usage.completionTokens;
       connectionName = result.connectionName;
-      const calls = result.message.tool_calls ?? [];
+      const calls = plan.general ? [] : result.message.tool_calls ?? [];
       if (calls.length === 0 || round === MAX_ROUNDS) {
         const draft = text(result.message.content);
         const answer = mask.resolve(draft);
-        const unsupported = /\d/.test(answer) && !sources.size && !cards.length;
+        const dataClaim = plan.report || /\b(?:diem kpi|phieu diem|tong diem|xep hang|\d+ to khai)\b/.test(foldText(answer));
+        const unsupported = dataClaim && /\d/.test(answer) && !sources.size && !cards.length;
         const checked = reports.length ? reportAnswerCheck(draft, reports, sources, ctx.period) : null;
         if (unsupported || checked?.ok === false || /\[Mã[^\S\r\n]*\d+\]/i.test(answer)) {
-          const verified = await readLocally();
+          const verified = plan.general ? internalAnswer('Bạn muốn kiểm tra số liệu nào và trong kỳ nào?', 'Cần xác nhận số liệu') : await readLocally();
           const label = verified.text.includes('[Nguồn báo cáo KPI](')
             ? 'Đã tra lại số liệu trong báo cáo nội bộ'
             : 'Chưa đủ nguồn để xác nhận câu trả lời của AI';
@@ -330,6 +336,8 @@ export class AiService {
         }
         let outcome;
         try {
+          if (!tools.some(tool => tool.function.name === call.function.name)) throw new Error('Công cụ chưa được yêu cầu.');
+          if (plan.explicitPeriod && !call.function.name.startsWith('de_nghi_')) Object.assign(args, { tu_ngay: ctx.period.from, den_ngay: ctx.period.to });
           outcome = await runAiTool(call.function.name, args, ctx);
         } catch (error) {
           outcome = { label: `Công cụ ${call.function.name} gặp lỗi`, result: { loi: (error as Error)?.message || 'Lỗi không rõ.' } };
@@ -362,61 +370,56 @@ export class AiService {
       throw new AiHttpError(429, 'daily_limit', `Hôm nay bạn đã hỏi đủ ${settings.dailyQuestionLimit} câu. Mai hỏi tiếp, hoặc nhờ quản trị viên nâng giới hạn.`);
     }
     const context = input.context && typeof input.context === 'object' ? input.context : {};
-    const filters=filtersFor(context.filters);
-    if(context.page==='Điểm cộng trừ' && context.local)filters.view='adjustments';
-    const local=context.local===true || localOnly(question) || Object.keys(filters).length>0;
     if (!scopeName(actor)) throw new AiHttpError(403,'missing_scope','Hãy liên kết tài khoản với nhân viên hoặc tổ trước khi tra cứu.');
+    const id = text(input.conversationId);
+    const existing = id ? await this.deps.store.readConversation(id) : null;
+    if (id && existing?.username !== actor.username) throw new AiHttpError(404, 'conversation_not_found', 'Không tìm thấy cuộc trò chuyện.');
+    const history = id ? await this.deps.store.listMessages(id, HISTORY_MESSAGES) : [];
+    if (history.some(m => m.role === 'assistant' && m.payload.scope !== scopeName(actor)))
+      throw new AiHttpError(403,'changed_scope','Phạm vi dữ liệu đã thay đổi. Hãy mở cuộc mới.');
+    const plan = planQuestion(question, context, now, history);
+    const filters = filtersFor(context.filters);
+    if (context.page === 'Điểm cộng trừ' && context.local) filters.view = 'adjustments';
+    const external = context.external === true || (context.external === undefined && !context.local && settings.externalDefault);
+    const immediate = await replyWithoutReport(question, plan, actor, this.deps.store, external);
+    const local = Boolean(immediate || !external || (!plan.general && (localOnly(plan.query) || Object.keys(filters).length ||
+      (plan.explicitPeriod && /^(?:kpi|tong diem(?: kpi)?)(?: the nao| ra sao)?[?.! ]*$/.test(plan.query)))));
+    if (!immediate && plan.needsPeriod) throw new AiHttpError(400, 'need_period', 'Bạn đang xem tất cả kỳ. Chọn một kỳ hoặc ghi ngày cần xem trong câu hỏi.');
     if (!local && await this.monthlyBudgetExhausted(settings)) {
       throw new AiHttpError(429, 'monthly_budget', 'Trợ lý đã dùng hết ngân sách của tháng này. Quản trị viên có thể nâng ngân sách trong Quản trị → Trợ lý AI.');
     }
-    const connections = local?[]:await this.activeConnections();
-    if (!local && connections.length === 0) {
+    const connections = local ? [] : await this.activeConnections();
+    if (!local && !connections.length) {
       throw new AiHttpError(409, 'not_configured', 'Trợ lý chưa có kết nối AI. Quản trị viên vào Quản trị → Trợ lý AI để thêm kết nối.');
     }
 
-    if (text(context.periodScope) === 'all') {
-      throw new AiHttpError(400, 'need_period', 'Bạn đang xem tất cả kỳ. Chọn một kỳ cụ thể rồi hỏi lại.');
-    }
-
-    let conversationId = text(input.conversationId);
-    if (conversationId) {
-      const existing = await this.deps.store.readConversation(conversationId);
-      if (!existing || existing.username !== actor.username) throw new AiHttpError(404, 'conversation_not_found', 'Không tìm thấy cuộc trò chuyện.');
-      await this.deps.store.saveConversation({ ...existing, updatedAt: now.toISOString() });
-    } else {
-      conversationId = this.newId();
-      await this.deps.store.saveConversation({ id: conversationId, username: actor.username, title: question.slice(0, 80), updatedAt: now.toISOString() });
-    }
-
-    const period = ISO_DAY.test(text(context.from)) && ISO_DAY.test(text(context.to)) && text(context.from) <= text(context.to)
-      ? { from: text(context.from), to: text(context.to) }
-      : monthPeriod(now);
-    const history = await this.deps.store.listMessages(conversationId, HISTORY_MESSAGES);
-    if(history.some(m=>m.role==='assistant'&&m.payload.scope!==scopeName(actor)))throw new AiHttpError(403,'changed_scope','Phạm vi dữ liệu đã thay đổi. Hãy mở cuộc mới.');
-    const messages: ChatMessage[] = [
-      { role: 'system', content: await this.systemPrompt(actor, context, period) },
-      ...history.map((item): ChatMessage => ({ role: item.role, content: privateQuestion(item.content) })),
-      { role: 'user', content: privateQuestion(question) },
-    ];
-    await this.deps.store.addMessage({ id: this.newId(), conversationId, username: actor.username, role: 'user', content: question, payload: {}, helpful: null, createdAt: now.toISOString() });
-
+    const conversationId = id || this.newId();
+    await this.deps.store.saveConversation({ id: conversationId, username: actor.username, title: existing?.title ?? question.slice(0, 80), updatedAt: now.toISOString() });
+    await this.deps.store.addMessage({ id: this.newId(), conversationId, username: actor.username, role: 'user', content: question, payload: { external: !local }, helpful: null, createdAt: now.toISOString() });
     let outcome;
     try {
-      const ctx=this.toolContext(actor, settings, period, conversationId);
-      if(local) ctx.readReport=async(from,to)=>scopedReport(await this.deps.readReport(from,to,filters.ruleId),actor,filters, /\bcua toi\b/.test(foldText(question)));
-      const readLocally = () => localReply(question,ctx,filters,context.page,this.deps.readEvidence);
-      outcome = local ? await readLocally() : await this.runAgent(connections, messages, ctx, readLocally);
+      const ctx = this.toolContext(actor, settings, plan.period, conversationId);
+      if (local) ctx.readReport = async (from, to) => scopedReport(await this.deps.readReport(from, to, filters.ruleId), actor, filters, /\bcua toi\b/.test(plan.query));
+      const readLocally = () => localReply(plan.query, ctx, filters, context.page, this.deps.readEvidence);
+      outcome = immediate ?? (local ? await readLocally() : await this.runAgent(connections, [
+        { role: 'system', content: plan.general ? GENERAL_PROMPT : await this.systemPrompt(actor, context, plan.period) },
+        ...externalHistory(history),
+        { role: 'user', content: question },
+      ], ctx, readLocally, plan));
     } catch (error) {
       if (error instanceof AiGatewayError) throw new AiHttpError(502, 'ai_unreachable', error.message);
       throw error;
     }
+    const period = outcome.text.includes('[Nguồn báo cáo KPI](') ? plan.period : undefined;
     const chargedConnectionName = 'chargedConnectionName' in outcome && typeof outcome.chargedConnectionName === 'string'
       ? outcome.chargedConnectionName
       : undefined;
     await this.deps.store.addUsage({ username: actor.username, connectionName: chargedConnectionName ?? outcome.connectionName, kind: 'chat', ...outcome.usage });
     const reply: AiMessage = {
       id: this.newId(), conversationId, username: actor.username, role: 'assistant', content: outcome.text,
-      payload: { steps: outcome.steps, cards: outcome.cards, connectionName: outcome.connectionName, skillIds: outcome.skillIds, period, scope:scopeName(actor) },
+      payload: { steps: outcome.steps, cards: outcome.cards, connectionName: outcome.connectionName, skillIds: outcome.skillIds,
+        period, scope: scopeName(actor), focus: immediate && !plan.clarification ? undefined : plan.focus,
+        external: !local && outcome.connectionName !== 'Nội bộ', general: plan.general && !outcome.steps.length && !outcome.cards.length },
       helpful: null, createdAt: this.now().toISOString(),
     };
     await this.deps.store.addMessage(reply);

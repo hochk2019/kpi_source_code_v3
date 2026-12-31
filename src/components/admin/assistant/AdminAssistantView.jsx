@@ -102,7 +102,13 @@ export default function AdminAssistantView(props) {
   };
   const saveSettings = async (event) => {
     event.preventDefault();
-    if (await run("settings", () => api.saveSettings(settings), "Đã lưu cài đặt.")) load();
+    const saved = await run("settings", () => api.saveSettings(settings), "Đã lưu cài đặt.");
+    if (saved) {
+      window.dispatchEvent(new CustomEvent("kpi:assistant-default", {
+        detail: { externalDefault: saved.settings.externalDefault !== false },
+      }));
+      load();
+    }
   };
   const review = async (learning, patch, message) => {
     if (await run(`learning-${learning.id}`, () => api.reviewLearning(learning.id, patch), message)) {
@@ -251,6 +257,15 @@ export default function AdminAssistantView(props) {
           <p className="text-[13px] text-ds-text-muted">
             {`Tháng này đã dùng ${intFormat.format(used)} lượt chữ${budget > 0 ? ` trên ${intFormat.format(budget)} (${intFormat.format(Math.round((used / budget) * 100))}%)` : ""}. Ai được dùng trợ lý: bật quyền "Dùng trợ lý AI" trong Quản trị → Tài khoản.`}
           </p>
+          <label className="flex items-start gap-2 text-sm text-ds-text-primary">
+            <input type="checkbox" className="mt-1" checked={settings.externalDefault !== false}
+              onChange={(event) => setSettings({ ...settings, externalDefault: event.target.checked })} />
+            <span>Bật kết nối AI mặc định
+              <span className="block text-[13px] text-ds-text-muted">
+                Áp dụng cho người có quyền dùng trợ lý và chưa chọn bật hoặc tắt riêng.
+              </span>
+            </span>
+          </label>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className={LABEL}>Ngân sách mỗi tháng (lượt chữ, 0 = không giới hạn)
               <input className={INPUT} type="number" min="0" value={settings.monthlyTokenBudget} onChange={(event) => setSettings({ ...settings, monthlyTokenBudget: Number(event.target.value) })} />

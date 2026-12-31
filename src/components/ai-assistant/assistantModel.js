@@ -9,6 +9,10 @@ export function asksAboutOperations(input) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replaceAll("đ", "d");
+  // Câu hỏi cách dùng cần câu trả lời trong hội thoại, kể cả khi có tên một tác vụ.
+  if (/\b(?:soan|viet (?:email|thu|giup|mot|lai|bai|tin|cho)|dich (?:sang|giup|cau|doan|tu|van ban))\b/.test(text)) return false;
+  if (/\b(?:huong dan|lam (?:the )?nao|lam sao|lam gi|cach (?!day\b)|o dau|vao dau|nut nao|bam dau|giai thich|la gi)\b/.test(text)) return false;
+  if (/\bnhu (?:the )?nao\b/.test(text) && !/\b(?:tinh trang|trang thai|hien tai|hien nay|ket qua)\b/.test(text)) return false;
   return /ban tin van hanh|tinh trang he thong|dong bo (?:tu dong|ecus)|ecus.*(?:dong bo|chay|loi)|sao luu|gui (?:thu |email )?bao cao|bao cao.*(?:da (?:duoc )?gui|gui chua)|to (?:khai )?(?:bi )?lech|cho xac nhan ben thue/.test(
     text,
   );
